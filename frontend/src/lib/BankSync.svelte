@@ -6,6 +6,7 @@
 	import { dateTime, day } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { summarizeSync } from '#lib/syncSummary.ts';
+	import { syncProgress } from '#lib/syncProgress.ts';
 	import type { Bank, BankConnection, FintsStatus, SyncJob } from '#lib/types.ts';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Smartphone from '@lucide/svelte/icons/smartphone';
@@ -328,7 +329,7 @@
 				{/if}
 				{#if formOpen}
 					<form class="auto-form" onsubmit={(e) => enableAuto(e, c)}>
-						{#if !c.tan_mechanism_name}<p class="muted small">{t('bank.auto.enableFirstHint')}</p>{/if}
+						{#if !c.auto_sync_ready}<p class="muted small">{t('bank.auto.enableFirstHint')}</p>{/if}
 						<div class="row">
 							<label>
 								{t('bank.auto.pin')}
@@ -422,9 +423,29 @@
 						</div>
 					</div>
 				{:else if active}
-					<div class="tan">
-						<span class="spin"><LoaderCircle size={24} /></span>
-						<span>{job.message}</span>
+					{@const prog = syncProgress(job)}
+					<div class="progress-card" role="status">
+						<div class="progress-row">
+							<span class="progress-icon"><LoaderCircle size={20} /></span>
+							<div class="progress-text">
+								<strong class="progress-title">
+									{[t('bank.syncRunning'), prog.account && t('bank.syncAccount', prog.account)].filter(Boolean).join(' · ')}
+								</strong>
+								<span class="muted small progress-msg" title={job.message}>{job.message}</span>
+							</div>
+							<button type="button" class="ghost small" onclick={cancel}>{t('common.cancel')}</button>
+						</div>
+						<div
+							class="bar"
+							class:indeterminate={prog.percent === null}
+							role="progressbar"
+							aria-label={t('bank.syncRunning')}
+							aria-valuemin="0"
+							aria-valuemax="100"
+							aria-valuenow={prog.percent ?? undefined}
+						>
+							<span style:width={prog.percent === null ? undefined : `${prog.percent}%`}></span>
+						</div>
 					</div>
 				{:else if job.state === 'error'}
 					<div class="error"><CircleAlert size={18} /> {job.error}</div>
@@ -685,8 +706,7 @@
 		border-radius: 8px;
 		background: #fff;
 	}
-	.pulse,
-	.spin {
+	.pulse {
 		display: grid;
 		place-items: center;
 		width: 3rem;
@@ -699,8 +719,87 @@
 	.pulse {
 		animation: pulse 1.6s ease-in-out infinite;
 	}
-	.spin :global(svg) {
+	.progress-card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		padding: 0.85rem 1rem;
+		border-radius: var(--radius-sm);
+		background: var(--surface-2);
+	}
+	.progress-row {
+		display: flex;
+		align-items: center;
+		gap: 0.85rem;
+	}
+	.progress-row > button {
+		flex: none;
+	}
+	.progress-icon {
+		display: grid;
+		place-items: center;
+		width: 2.25rem;
+		height: 2.25rem;
+		border-radius: 999px;
+		background: var(--accent-soft);
+		color: var(--accent-strong);
+		flex: none;
+	}
+	.progress-icon :global(svg) {
 		animation: spin 1s linear infinite;
+	}
+	.progress-text {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+	}
+	.progress-title {
+		overflow-wrap: anywhere;
+	}
+	.progress-msg {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.bar {
+		height: 4px;
+		border-radius: 999px;
+		background: var(--border);
+		overflow: hidden;
+	}
+	.bar span {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--gradient);
+		transition: width 0.4s ease;
+	}
+	.bar.indeterminate span {
+		width: 35%;
+		animation: slide 1.4s ease-in-out infinite;
+	}
+	@keyframes slide {
+		from {
+			transform: translateX(-100%);
+		}
+		to {
+			transform: translateX(290%);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.progress-icon :global(svg),
+		.bar.indeterminate span,
+		.pulse {
+			animation: none;
+		}
+		.bar span {
+			transition: none;
+		}
+		.bar.indeterminate span {
+			width: 100%;
+			opacity: 0.5;
+		}
 	}
 	@keyframes pulse {
 		50% {

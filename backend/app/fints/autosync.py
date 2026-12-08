@@ -74,7 +74,7 @@ def next_run(interval_hours: int, failures: int = 0, now: datetime | None = None
 
 def has_client_state(connection: BankConnection) -> bool:
     """Unattended fetches need a first manual sync that stored a TAN mechanism."""
-    return connection.client_state_enc is not None and connection.tan_mechanism is not None
+    return connection.auto_sync_ready
 
 
 def enable(connection: BankConnection, interval_hours: int, now: datetime | None = None) -> None:

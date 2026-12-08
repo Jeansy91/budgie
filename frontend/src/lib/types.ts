@@ -235,6 +235,8 @@ export interface BankConnection {
 	auto_sync_enabled: boolean;
 	auto_sync_interval_hours: number;
 	has_stored_pin: boolean;
+	/** A manual sync stored the bank settings, so automatic fetching can start */
+	auto_sync_ready: boolean;
 	next_auto_sync_at: string | null;
 	/** Why automatic fetching is paused (needs the user), or null */
 	auto_sync_paused_reason: 'tan_required' | 'pin_rejected' | 'locked' | 'manual_sync_required' | null;
@@ -267,4 +269,7 @@ export interface SyncJob {
 	options: { id: string; name: string; decoupled: boolean }[];
 	error: string | null;
 	results: SyncResult[];
+	/** Accounts handled so far / in total (0 until the account list is known) */
+	progress_done: number;
+	progress_total: number;
 }

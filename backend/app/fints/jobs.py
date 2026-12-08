@@ -52,11 +52,20 @@ from .convert import to_parsed
 
 log = logging.getLogger(__name__)
 
-# First sync of an account: this many days back. Without renewed strong
-# customer authentication, banks often only return 90 days under PSD2.
-FIRST_SYNC_DAYS = 90
+# Without renewed strong customer authentication (SCA), banks only serve about
+# 90 days of history under PSD2 (ING: "rückwirkend für 90 Tage"); older ranges
+# may demand a TAN, which would pause an unattended sync. Default start dates
+# never reach further back than this (a little margin below 90 days).
+MAX_DAYS_WITHOUT_SCA = 89
+# First sync of an account: this many days back, inside the window above
+FIRST_SYNC_DAYS = MAX_DAYS_WITHOUT_SCA
 # Later syncs overlap with the previous one so late bookings are not missed
 OVERLAP_DAYS = 14
+# Security function of one-step PIN mode. Banks such as ING use PIN-only FinTS
+# and have no selectable TAN mechanisms; the second factor is handled in their
+# online banking. It is stored as the "mechanism" so the connection counts as
+# set up (a NULL mechanism means the user reset the choice).
+ONE_STEP_MECHANISM = "999"
 # Polling interval while waiting for app approval (seconds)
 DECOUPLED_POLL_SECONDS = 3
 # Finished jobs are forgotten after this time (seconds)
@@ -105,6 +114,9 @@ class SyncJob:
     choice_kind: str | None = None
     options: list[dict] = field(default_factory=list)
     results: list[dict] = field(default_factory=list)
+    # Accounts handled so far / to handle in total (0 until the account list is known)
+    progress_done: int = 0
+    progress_total: int = 0
     error: str | None = None
     updated: float = field(default_factory=time.monotonic)
     _tan: str | None = field(default=None, repr=False)
@@ -262,47 +274,53 @@ def _sync(db, job: SyncJob, connection: BankConnection, pin: str, start_date: da
         if not sepa_accounts:
             raise JobFailed(t("fints.no_accounts"))
 
-        for sepa in sepa_accounts:
+        todo = [(sepa, iban) for sepa in sepa_accounts if (iban := normalize_iban(sepa.iban or ""))]
+        job.set(progress_done=0, progress_total=len(todo))
+        for sepa, iban in todo:
             _check_cancel(job)
-            iban = normalize_iban(sepa.iban or "")
-            if not iban:
-                continue
-            account, created = _find_or_create_account(db, user, connection, iban)
-            if account is None:
-                job.results.append({"iban": iban, "skipped": t("fints.foreign_account")})
-                continue
-            since = start_date or _default_start(db, account)
-            job.set(message=t("fints.fetching_transactions", account=account.name))
-            raw = _resolve(job, client, client.get_transactions(sepa, since, date.today()))
-            parsed = to_parsed(raw or [])
-            batch = store_transactions(
-                db,
-                household_id=user.household_id,
-                user_id=user.id,
-                account=account,
-                parsed=parsed,
-                source="fints",
-                filename=t("fints.import_name", date=date_text(since)),
-            )
-            _update_balance(job, client, sepa, account)
-            db.flush()
-            job.results.append(
-                {
-                    "import_id": batch.id,
-                    "account_id": account.id,
-                    "account_name": account.name,
-                    "iban": iban,
-                    "account_created": created,
-                    "since": since.isoformat(),
-                    "rows_total": batch.rows_total,
-                    "rows_imported": batch.rows_imported,
-                    "rows_duplicate": batch.rows_duplicate,
-                    "rows_categorized": batch.rows_categorized,
-                }
-            )
+            _sync_account(db, job, client, user, connection, sepa, iban, start_date)
+            job.set(progress_done=job.progress_done + 1)
 
     # Remember system ID, bank parameters and TAN mechanism for the next sync (without the PIN)
     connection.client_state_enc = crypto.encrypt(client.deconstruct(including_private=True))
+
+
+def _sync_account(
+    db, job: SyncJob, client, user: User, connection: BankConnection, sepa, iban: str, start_date
+) -> None:
+    account, created = _find_or_create_account(db, user, connection, iban)
+    if account is None:
+        job.results.append({"iban": iban, "skipped": t("fints.foreign_account")})
+        return
+    since = start_date or _default_start(db, account)
+    job.set(message=t("fints.fetching_transactions", account=account.name))
+    raw = _resolve(job, client, client.get_transactions(sepa, since, date.today()))
+    parsed = to_parsed(raw or [])
+    batch = store_transactions(
+        db,
+        household_id=user.household_id,
+        user_id=user.id,
+        account=account,
+        parsed=parsed,
+        source="fints",
+        filename=t("fints.import_name", date=date_text(since)),
+    )
+    _update_balance(job, client, sepa, account)
+    db.flush()
+    job.results.append(
+        {
+            "import_id": batch.id,
+            "account_id": account.id,
+            "account_name": account.name,
+            "iban": iban,
+            "account_created": created,
+            "since": since.isoformat(),
+            "rows_total": batch.rows_total,
+            "rows_imported": batch.rows_imported,
+            "rows_duplicate": batch.rows_duplicate,
+            "rows_categorized": batch.rows_categorized,
+        }
+    )
 
 
 def _choose_tan_mechanism(job: SyncJob, client, connection: BankConnection) -> None:
@@ -336,6 +354,10 @@ def _choose_tan_mechanism(job: SyncJob, client, connection: BankConnection) -> N
     if current in mechanisms:
         connection.tan_mechanism = current
         connection.tan_mechanism_name = getattr(mechanisms[current], "name", None) or current
+    elif not mechanisms and current in (ONE_STEP_MECHANISM, None, ""):
+        # One-step PIN mode (e.g. ING): nothing to choose, remember that the setup is done
+        connection.tan_mechanism = ONE_STEP_MECHANISM
+        connection.tan_mechanism_name = None
 
     if reset:
         client.selected_tan_medium = None
@@ -457,14 +479,26 @@ def _find_or_create_account(db, user: User, connection: BankConnection, iban: st
 
 
 def _default_start(db, account: Account) -> date:
-    last = db.scalar(
+    """Start of an automatic range: just before the last sync, never beyond the SCA-free window.
+
+    Based on the later of the last FinTS booking and the last FinTS import batch
+    (a batch exists after every sync, even without new rows), so quiet accounts
+    do not reach back further and further.
+    """
+    last_booking = db.scalar(
         select(func.max(Transaction.booking_date))
         .join(ImportBatch, ImportBatch.id == Transaction.import_id)
         .where(Transaction.account_id == account.id, ImportBatch.source == "fints")
     )
-    if last is None:
-        return date.today() - timedelta(days=FIRST_SYNC_DAYS)
-    return last - timedelta(days=OVERLAP_DAYS)
+    last_batch = db.scalar(
+        select(func.max(ImportBatch.created_at)).where(
+            ImportBatch.account_id == account.id, ImportBatch.source == "fints"
+        )
+    )
+    candidates = [d for d in (last_booking, last_batch.date() if last_batch else None) if d is not None]
+    today = date.today()
+    start = max(candidates) - timedelta(days=OVERLAP_DAYS) if candidates else today - timedelta(days=FIRST_SYNC_DAYS)
+    return max(start, today - timedelta(days=MAX_DAYS_WITHOUT_SCA))
 
 
 def _update_balance(job: SyncJob, client, sepa, account: Account) -> None:
