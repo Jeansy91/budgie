@@ -353,7 +353,8 @@ def test_rejected_pair_is_not_suggested_again(admin, account_id, merchant):
     store(account_id, parsed_tx("Amazon", "-17.40", date(2025, 3, 8), "x"))
     t = admin.get("/api/transactions").json()["items"][0]
     (link,) = orders_of(admin, t["id"])
-    assert admin.delete(f"/api/order-links/{link['link_id']}").status_code == 204
+    resp = admin.delete(f"/api/order-links/{link['link_id']}")
+    assert resp.status_code == 204
     assert orders_of(admin, t["id"]) == []
     # a re-import triggers matching for all transactions again
     assert upload(admin, merchant, OLD_CSV.encode()).status_code == 200
@@ -380,9 +381,12 @@ def test_merchant_crud(admin):
     assert admin.patch(f"/api/merchants/{created['id']}", json={"match_pattern": "["}).status_code == 400
     assert [m["id"] for m in admin.get("/api/merchants").json()] == [created["id"]]
 
-    assert admin.delete(f"/api/merchants/{created['id']}").status_code == 204
+    resp = admin.delete(f"/api/merchants/{created['id']}")
+
+    assert resp.status_code == 204
     assert admin.get("/api/merchants").json() == []
-    assert admin.delete(f"/api/merchants/{created['id']}").status_code == 404
+    resp = admin.delete(f"/api/merchants/{created['id']}")
+    assert resp.status_code == 404
 
 
 def test_error_messages_are_translated(admin):
@@ -504,13 +508,15 @@ def test_confirm_reject_and_manual_link(admin, account_id, merchant):
     assert len(orders_of(admin, other["id"])) == 1
 
     # reject, then link manually again: rejected becomes confirmed/manual
-    assert admin.delete(f"/api/order-links/{r.json()['link_id']}").status_code == 204
+    resp = admin.delete(f"/api/order-links/{r.json()['link_id']}")
+    assert resp.status_code == 204
     assert orders_of(admin, other["id"]) == []
     again = admin.post(f"/api/transactions/{other['id']}/orders", json={"order_id": order_id})
     assert again.json()["status"] == "confirmed" and again.json()["method"] == "manual"
 
     assert admin.post("/api/order-links/9999/confirm").status_code == 404
-    assert admin.delete("/api/order-links/9999").status_code == 404
+    resp = admin.delete("/api/order-links/9999")
+    assert resp.status_code == 404
     assert admin.post(f"/api/transactions/{other['id']}/orders", json={"order_id": 9999}).status_code == 404
     assert admin.get("/api/transactions/9999/orders").status_code == 404
 
@@ -543,7 +549,8 @@ def test_deleting_merchant_removes_orders_and_links(admin, account_id, merchant)
     store(account_id, parsed_tx("Amazon", "-1.00", date(2025, 3, 8), "111-1111111-1111111"))
     t = admin.get("/api/transactions").json()["items"][0]
     assert t["order_link"] == "confirmed"
-    assert admin.delete(f"/api/merchants/{merchant}").status_code == 204
+    resp = admin.delete(f"/api/merchants/{merchant}")
+    assert resp.status_code == 204
     assert admin.get("/api/transactions").json()["items"][0]["order_link"] is None
     with SessionLocal() as db:
         assert db.scalars(select(MerchantOrder)).all() == []
@@ -566,7 +573,8 @@ def test_household_isolation(admin, account_id):
 
     assert admin.get("/api/merchants").json() == []
     assert admin.patch(f"/api/merchants/{foreign_id}", json={"name": "x"}).status_code == 404
-    assert admin.delete(f"/api/merchants/{foreign_id}").status_code == 404
+    resp = admin.delete(f"/api/merchants/{foreign_id}")
+    assert resp.status_code == 404
     assert upload(admin, foreign_id, OLD_CSV.encode()).status_code == 404
     assert admin.get(f"/api/merchants/{foreign_id}/orders").status_code == 404
 
