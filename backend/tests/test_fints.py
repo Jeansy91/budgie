@@ -47,12 +47,14 @@ class FakeBank:
     decoupled = True
     polls_until_approved = 2
     wrong_pin = False
+    # Mechanism restored from a stored client state
+    stored_mechanism = "902"
     instances: ClassVar[list["FakeBank"]] = []
 
     def __init__(self, bank_code, login, pin, server, customer_id=None, product_id=None, from_data=None):
         self.bank_code, self.login, self.pin, self.server = bank_code, login, pin, server
         self.product_id, self.from_data = product_id, from_data
-        self.mechanism = "902" if from_data else None
+        self.mechanism = self.stored_mechanism if from_data else None
         self.selected_tan_medium = None
         self.init_tan_response = None
         self.polls = 0

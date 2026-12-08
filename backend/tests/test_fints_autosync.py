@@ -331,9 +331,7 @@ def test_locale_of_user_is_used(admin, synced, monkeypatch):
 class OneStepBank(QuietBank):
     """python-fints in one-step PIN mode: security function 999, no TAN mechanisms."""
 
-    def __init__(self, *args, from_data=None, **kwargs):
-        super().__init__(*args, from_data=from_data, **kwargs)
-        self.mechanism = "999" if from_data else None
+    stored_mechanism = "999"
 
     def fetch_tan_mechanisms(self):
         self.mechanism = "999"
