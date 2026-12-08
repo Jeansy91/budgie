@@ -323,3 +323,40 @@ def test_locale_of_user_is_used(admin, synced, monkeypatch):
         db.commit()
     scheduler.run_due_once()
     assert "manual fetch" in row(synced).last_error
+
+
+# --- One-step PIN banks (e.g. ING) --------------------------------------------------------
+
+
+class OneStepBank(QuietBank):
+    """python-fints in one-step PIN mode: security function 999, no TAN mechanisms."""
+
+    stored_mechanism = "999"
+
+    def fetch_tan_mechanisms(self):
+        self.mechanism = "999"
+
+    def get_tan_mechanisms(self):
+        return {}
+
+
+def test_one_step_bank_becomes_ready_for_unattended_sync(admin, monkeypatch):
+    monkeypatch.setattr(jobs, "client_factory", OneStepBank)
+    conn = connect(admin)
+    assert conn["auto_sync_ready"] is False
+    manual_sync(admin, conn["id"])
+    c = row(conn["id"])
+    assert c.tan_mechanism == "999" and c.tan_mechanism_name is None
+    assert autosync.has_client_state(c)
+    assert admin.get("/api/fints/connections").json()[0]["auto_sync_ready"] is True
+
+    # A second manual sync must not be treated as a reset of the TAN choice
+    manual_sync(admin, conn["id"])
+    assert row(conn["id"]).tan_mechanism == "999"
+
+    enable(admin, conn["id"])
+    make_due(conn["id"])
+    assert scheduler.run_due_once() == 1
+    c = row(conn["id"])
+    assert c.auto_sync_paused_reason is None and c.last_error is None and c.auto_sync_failures == 0
+    assert c.next_auto_sync_at is not None

@@ -187,7 +187,9 @@ const en: Messages = {
 		intro:
 			'Via FinTS, with almost all German banks and savings banks. You enter your PIN for every sync. It is only stored if you turn on automatic fetching.',
 		notConfigured: 'FinTS is not set up yet. Missing in',
-		login: 'Login …{hint}',
+		login: 'Login ••••{hint}',
+		syncRunning: 'Sync in progress',
+		syncAccount: 'Account {done} of {total}',
 		lastSync: 'last synced {when}',
 		sync: 'Sync transactions',
 		remove: 'Remove',
@@ -257,7 +259,7 @@ const en: Messages = {
 				'The PIN is stored encrypted with the secret key of this server (BUDGIE_SECRET_KEY) and is deleted when you turn automatic fetching off. Anyone with access to the server and its key could read it.',
 			enable: 'Turn on',
 			savePin: 'Save PIN',
-			enableFirstHint: 'Run a first fetch manually so Budgie learns your TAN method. Automatic fetching starts after that.',
+			enableFirstHint: 'Run a first fetch manually so Budgie learns the settings of your bank. Automatic fetching starts after that.',
 			next: 'Next fetch: {when}',
 			last: 'Last fetch: {when}',
 			paused: {

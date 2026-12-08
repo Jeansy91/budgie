@@ -492,6 +492,8 @@ class BankConnectionOut(ORM):
     auto_sync_enabled: bool
     auto_sync_interval_hours: int
     has_stored_pin: bool
+    # A manual sync already stored the bank settings (see autosync.has_client_state)
+    auto_sync_ready: bool
     next_auto_sync_at: datetime | None
     # "tan_required", "pin_rejected", "locked" or "manual_sync_required"
     auto_sync_paused_reason: str | None
@@ -544,3 +546,5 @@ class SyncJobOut(BaseModel):
     options: list[ChoiceOption] = []
     error: str | None
     results: list[SyncResult]
+    progress_done: int = 0
+    progress_total: int = 0

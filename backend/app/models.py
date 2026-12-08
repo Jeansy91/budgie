@@ -191,6 +191,11 @@ class BankConnection(Base):
     def has_stored_pin(self) -> bool:
         return self.pin_enc is not None
 
+    @property
+    def auto_sync_ready(self) -> bool:
+        """A manual sync stored the bank settings, so unattended fetches can run."""
+        return self.client_state_enc is not None and self.tan_mechanism is not None
+
 
 class Category(Base):
     """Main categories and subcategories. A main category has parent_id = NULL."""

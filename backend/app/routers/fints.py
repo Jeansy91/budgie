@@ -66,6 +66,8 @@ def _job_out(job: jobs.SyncJob) -> SyncJobOut:
         options=list(job.options),
         error=job.error,
         results=list(job.results),
+        progress_done=job.progress_done,
+        progress_total=job.progress_total,
     )
 
 

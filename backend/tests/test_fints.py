@@ -3,7 +3,7 @@
 import dataclasses
 import time
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import ClassVar
 
@@ -47,12 +47,14 @@ class FakeBank:
     decoupled = True
     polls_until_approved = 2
     wrong_pin = False
+    # Mechanism restored from a stored client state
+    stored_mechanism = "902"
     instances: ClassVar[list["FakeBank"]] = []
 
     def __init__(self, bank_code, login, pin, server, customer_id=None, product_id=None, from_data=None):
         self.bank_code, self.login, self.pin, self.server = bank_code, login, pin, server
         self.product_id, self.from_data = product_id, from_data
-        self.mechanism = "902" if from_data else None
+        self.mechanism = self.stored_mechanism if from_data else None
         self.selected_tan_medium = None
         self.init_tan_response = None
         self.polls = 0
@@ -237,7 +239,8 @@ def test_sync_with_app_approval(admin):
     assert job["results"][0]["rows_imported"] == 0 and job["results"][0]["rows_duplicate"] == 5
     second = FakeBank.instances[1]
     assert second.from_data == b"gespeicherter-zustand"
-    assert second.ranges[0][0] == date(2026, 11, 2)  # last transaction Nov 16 minus 14 days
+    # The first sync just ran (later than the last booking on Nov 16): today minus the overlap
+    assert second.ranges[0][0] == date.today() - timedelta(days=jobs.OVERLAP_DAYS)
 
 
 def test_sync_with_tan_input(admin):
@@ -442,3 +445,88 @@ def test_cancel_while_choosing(admin):
     admin.post(f"/api/fints/jobs/{job['id']}/cancel")
     job = wait(admin, job["id"])
     assert job["state"] == "cancelled" and job["options"] == []
+
+
+# --- Start date -------------------------------------------------------------------------
+
+
+def _account_id(db, conn_id):
+    from app.models import Account
+
+    return db.scalar(select(Account.id).where(Account.bank_connection_id == conn_id))
+
+
+def _set_last_sync(conn_id, booking: date | None, batch_age_days: int | None) -> None:
+    """Shifts the data of the last sync into the past."""
+    from datetime import UTC, datetime
+
+    from app.models import ImportBatch, Transaction
+
+    with SessionLocal() as db:
+        acc = _account_id(db, conn_id)
+        if booking is None:
+            for tx in db.scalars(select(Transaction).where(Transaction.account_id == acc)):
+                db.delete(tx)
+        else:
+            for tx in db.scalars(select(Transaction).where(Transaction.account_id == acc)):
+                tx.booking_date = booking
+        for b in db.scalars(select(ImportBatch).where(ImportBatch.account_id == acc)):
+            b.created_at = datetime.now(UTC) - timedelta(days=batch_age_days or 0)
+        db.commit()
+
+
+def _start(conn_id):
+    from app.models import Account
+
+    with SessionLocal() as db:
+        return jobs._default_start(db, db.get(Account, _account_id(db, conn_id)))
+
+
+def test_default_start_first_sync_stays_in_window(admin):
+    conn = connect(admin)
+    wait(admin, admin.post(f"/api/fints/connections/{conn['id']}/sync", json={"pin": "12345"}).json()["id"])
+    since = date.fromisoformat(FakeBank.instances[0].ranges[0][0].isoformat())
+    assert since == date.today() - timedelta(days=jobs.MAX_DAYS_WITHOUT_SCA)
+
+
+def test_default_start_uses_last_batch_and_clamps(admin):
+    conn = connect(admin)
+    wait(admin, admin.post(f"/api/fints/connections/{conn['id']}/sync", json={"pin": "12345"}).json()["id"])
+    today = date.today()
+
+    # Quiet account: last booking a year ago, but synced yesterday
+    _set_last_sync(conn["id"], today - timedelta(days=365), 1)
+    assert _start(conn["id"]) == today - timedelta(days=1 + jobs.OVERLAP_DAYS)
+    # Recent booking wins over an older batch
+    _set_last_sync(conn["id"], today - timedelta(days=3), 60)
+    assert _start(conn["id"]) == today - timedelta(days=3 + jobs.OVERLAP_DAYS)
+    # Everything long ago: clamped to the window
+    _set_last_sync(conn["id"], today - timedelta(days=365), 200)
+    assert _start(conn["id"]) == today - timedelta(days=jobs.MAX_DAYS_WITHOUT_SCA)
+    # Batch without bookings still counts
+    _set_last_sync(conn["id"], None, 5)
+    assert _start(conn["id"]) == today - timedelta(days=5 + jobs.OVERLAP_DAYS)
+
+
+def test_explicit_start_date_is_not_clamped(admin):
+    conn = connect(admin)
+    job = admin.post(f"/api/fints/connections/{conn['id']}/sync", json={"pin": "12345", "start_date": "2020-01-01"})
+    wait(admin, job.json()["id"])
+    assert FakeBank.instances[0].ranges[0][0] == date(2020, 1, 1)
+
+
+# --- Progress ---------------------------------------------------------------------------
+
+
+def test_progress_counts_accounts(admin, monkeypatch):
+    other = SEPAAccount(
+        iban="DE02120300000000202051", bic="BYLADEM1001", accountnumber="202051", subaccount=None, blz="12030000"
+    )
+    nameless = SEPAAccount(iban="", bic=None, accountnumber="1", subaccount=None, blz="12030000")
+    first = FakeBank.get_sepa_accounts(None)[0]
+    monkeypatch.setattr(FakeBank, "get_sepa_accounts", lambda self: [first, nameless, other])
+    # Decoupled approval is fast; the progress is observed on the finished job
+    conn = connect(admin)
+    job = wait(admin, admin.post(f"/api/fints/connections/{conn['id']}/sync", json={"pin": "12345"}).json()["id"])
+    assert job["state"] == "done"
+    assert job["progress_total"] == 2 and job["progress_done"] == 2

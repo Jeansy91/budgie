@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Automatic fetching now works for banks that use PIN-only FinTS without selectable TAN methods (for example ING). Before, every automatic run paused with "manual fetch required", and every manual sync was treated as a reset of the TAN choice. Existing connections of such banks are fixed by their next successful manual sync.
+- Default start dates of a sync no longer reach back further than 89 days and are based on the last sync, not only on the last booking, so quiet accounts do not trigger TAN requests for old date ranges. A start date chosen by hand is used as entered.
+
+### Changed
+
+- While a bank sync runs, a compact card shows the account being fetched, a progress bar and a cancel button.
+- The login hint of a bank connection is shown as a masked value ("Login ••••1234").
+- The hint for turning on automatic fetching is shown until a manual sync stored the bank settings, whatever the bank's TAN method.
+
 ## [0.3.0] - 2026-11-27
 
 ### Added

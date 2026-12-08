@@ -200,7 +200,9 @@ const de = {
 		intro:
 			'Per FinTS, bei fast allen deutschen Banken und Sparkassen. Die PIN gibst du bei jedem Abruf ein. Gespeichert wird sie nur, wenn du den automatischen Abruf einschaltest.',
 		notConfigured: 'FinTS ist noch nicht eingerichtet. Es fehlt in der',
-		login: 'Zugang …{hint}',
+		login: 'Zugang ••••{hint}',
+		syncRunning: 'Abruf läuft',
+		syncAccount: 'Konto {done} von {total}',
 		lastSync: 'zuletzt abgerufen {when}',
 		sync: 'Umsätze abrufen',
 		remove: 'Entfernen',
@@ -271,7 +273,8 @@ const de = {
 				'Die PIN wird mit dem geheimen Schlüssel dieses Servers (BUDGIE_SECRET_KEY) verschlüsselt gespeichert und gelöscht, sobald du den automatischen Abruf ausschaltest. Wer Zugriff auf den Server und den Schlüssel hat, könnte sie lesen.',
 			enable: 'Einschalten',
 			savePin: 'PIN speichern',
-			enableFirstHint: 'Ruf zuerst einmal manuell ab, damit Budgie dein TAN-Verfahren kennt. Danach startet der automatische Abruf.',
+			enableFirstHint:
+				'Ruf zuerst einmal manuell ab, damit Budgie die Einstellungen deiner Bank kennt. Danach startet der automatische Abruf.',
 			next: 'Nächster Abruf: {when}',
 			last: 'Letzter Abruf: {when}',
 			paused: {
