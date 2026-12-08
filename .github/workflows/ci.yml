@@ -142,6 +142,10 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,format=short
+      # Changes daily, so the OS package upgrade layer is rebuilt at least once a day
+      - name: Date for OS package upgrades
+        id: date
+        run: echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       - name: Build image for scanning
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -151,6 +155,7 @@ jobs:
           push: false
           tags: budgie-${{ matrix.name }}:scan
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: OS_UPGRADE_DATE=${{ steps.date.outputs.today }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
       - name: Scan image with Trivy
@@ -179,6 +184,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: OS_UPGRADE_DATE=${{ steps.date.outputs.today }}
           cache-from: type=gha,scope=${{ matrix.name }}
 
   # GitHub release for a version tag, published once the images are on GHCR.

@@ -3,8 +3,11 @@ FROM python:3.13-slim@sha256:7249d5587b78209a006dc4a3b5340678f84ea729239193aa559
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 
-# Apply pending security updates of the base image
-RUN apt-get update \
+# Apply pending security updates of the base image.
+# CI passes the current date, so the build cache never keeps outdated packages.
+ARG OS_UPGRADE_DATE=unset
+RUN echo "OS packages upgraded on $OS_UPGRADE_DATE" \
+    && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
