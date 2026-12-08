@@ -1,0 +1,318 @@
+"""Merchant accounts (Amazon): order import and linking of orders to transactions."""
+
+import re
+from decimal import Decimal
+from typing import Annotated
+
+from fastapi import APIRouter, File, Query, UploadFile, status
+from sqlalchemy import exists, func, or_, select
+from sqlalchemy.orm import Session, selectinload
+
+from ..deps import DB, CurrentUser, visible_account_ids
+from ..i18n import http_error
+from ..merchants.amazon import UnknownFormatError, parse_export
+from ..merchants.matching import match
+from ..merchants.store import store_export
+from ..models import (
+    MerchantAccount,
+    MerchantOrder,
+    MerchantOrderItem,
+    OrderLinkMethod,
+    OrderLinkStatus,
+    Transaction,
+    TransactionOrderLink,
+    User,
+)
+from ..schemas import (
+    LinkedOrderOut,
+    MerchantAccountIn,
+    MerchantAccountOut,
+    MerchantAccountPatch,
+    MerchantImportOut,
+    MerchantOrderItemOut,
+    MerchantOrderSummaryOut,
+    TransactionOrderIn,
+    TransactionOrderLinkOut,
+)
+from .imports import _read
+from .transactions import get_transaction
+
+router = APIRouter(tags=["merchants"])
+
+DEFAULT_PATTERN = "amazon|amzn"
+
+
+def _check_pattern(pattern: str) -> None:
+    try:
+        re.compile(pattern)
+    except re.error as e:
+        raise http_error(status.HTTP_400_BAD_REQUEST, "merchants.invalid_pattern", error=str(e)) from None
+
+
+def _get_merchant(db: Session, user: User, merchant_id: int) -> MerchantAccount:
+    merchant = db.scalar(
+        select(MerchantAccount).where(
+            MerchantAccount.id == merchant_id, MerchantAccount.household_id == user.household_id
+        )
+    )
+    if merchant is None:
+        raise http_error(status.HTTP_404_NOT_FOUND, "merchants.not_found")
+    return merchant
+
+
+def _merchant_out(db: Session, merchants: list[MerchantAccount]) -> list[MerchantAccountOut]:
+    ids = [m.id for m in merchants]
+    orders = {
+        row[0]: row[1:]
+        for row in db.execute(
+            select(
+                MerchantOrder.merchant_account_id,
+                func.count(),
+                func.min(MerchantOrder.order_date),
+                func.max(MerchantOrder.order_date),
+            )
+            .where(MerchantOrder.merchant_account_id.in_(ids))
+            .group_by(MerchantOrder.merchant_account_id)
+        )
+    }
+    counts: dict[tuple[int, OrderLinkStatus], int] = {
+        (merchant_id, link_status): n
+        for merchant_id, link_status, n in db.execute(
+            select(MerchantOrder.merchant_account_id, TransactionOrderLink.status, func.count())
+            .join(MerchantOrder, MerchantOrder.id == TransactionOrderLink.order_id)
+            .where(MerchantOrder.merchant_account_id.in_(ids))
+            .group_by(MerchantOrder.merchant_account_id, TransactionOrderLink.status)
+        )
+    }
+    out = []
+    for m in merchants:
+        n, first, last = orders.get(m.id, (0, None, None))
+        out.append(
+            MerchantAccountOut(
+                id=m.id,
+                kind=m.kind,
+                name=m.name,
+                match_pattern=m.match_pattern,
+                orders_count=n,
+                linked_count=counts.get((m.id, OrderLinkStatus.confirmed), 0),
+                suggested_count=counts.get((m.id, OrderLinkStatus.suggested), 0),
+                last_import_at=m.last_import_at,
+                first_order_date=first,
+                last_order_date=last,
+            )
+        )
+    return out
+
+
+@router.get("/merchants", response_model=list[MerchantAccountOut])
+def list_merchants(db: DB, user: CurrentUser):
+    merchants = db.scalars(
+        select(MerchantAccount).where(MerchantAccount.household_id == user.household_id).order_by(MerchantAccount.id)
+    ).all()
+    return _merchant_out(db, list(merchants))
+
+
+@router.post("/merchants", response_model=MerchantAccountOut, status_code=201)
+def create_merchant(data: MerchantAccountIn, db: DB, user: CurrentUser):
+    pattern = (data.match_pattern or DEFAULT_PATTERN).strip()
+    _check_pattern(pattern)
+    merchant = MerchantAccount(
+        household_id=user.household_id, kind=data.kind, name=data.name.strip() or "Amazon", match_pattern=pattern
+    )
+    db.add(merchant)
+    db.commit()
+    return _merchant_out(db, [merchant])[0]
+
+
+@router.patch("/merchants/{merchant_id}", response_model=MerchantAccountOut)
+def update_merchant(merchant_id: int, data: MerchantAccountPatch, db: DB, user: CurrentUser):
+    merchant = _get_merchant(db, user, merchant_id)
+    if data.name is not None and data.name.strip():
+        merchant.name = data.name.strip()
+    if data.match_pattern is not None and data.match_pattern.strip() != merchant.match_pattern:
+        pattern = data.match_pattern.strip()
+        _check_pattern(pattern)
+        merchant.match_pattern = pattern
+        db.flush()
+        match(db, user.household_id)
+    db.commit()
+    return _merchant_out(db, [merchant])[0]
+
+
+@router.delete("/merchants/{merchant_id}", status_code=204)
+def delete_merchant(merchant_id: int, db: DB, user: CurrentUser):
+    db.delete(_get_merchant(db, user, merchant_id))
+    db.commit()
+
+
+@router.post("/merchants/{merchant_id}/import", response_model=MerchantImportOut)
+async def import_orders(merchant_id: int, db: DB, user: CurrentUser, file: Annotated[UploadFile, File()]):
+    merchant = _get_merchant(db, user, merchant_id)
+    raw = await _read(file)
+    try:
+        parsed = parse_export(raw)
+    except UnknownFormatError:
+        raise http_error(status.HTTP_400_BAD_REQUEST, "merchants.unknown_format") from None
+    result = store_export(db, merchant, parsed)
+    confirmed, suggested = match(db, user.household_id)
+    db.commit()
+    return MerchantImportOut(
+        orders_total=result.orders_total,
+        orders_new=result.orders_new,
+        orders_updated=result.orders_updated,
+        items=result.items,
+        refunds=result.refunds,
+        links_confirmed=confirmed,
+        links_suggested=suggested,
+    )
+
+
+@router.get("/merchants/{merchant_id}/orders", response_model=list[MerchantOrderSummaryOut])
+def list_orders(
+    merchant_id: int,
+    db: DB,
+    user: CurrentUser,
+    q: str | None = Query(None, description="Order number or item name"),
+    amount: Decimal | None = Query(None, description="Order total"),
+    limit: int = Query(50, ge=1, le=500),
+):
+    _get_merchant(db, user, merchant_id)
+    query = select(MerchantOrder).where(MerchantOrder.merchant_account_id == merchant_id)
+    if q and q.strip():
+        like = f"%{q.strip()}%"
+        query = query.where(
+            or_(
+                MerchantOrder.order_number.ilike(like),
+                exists().where(MerchantOrderItem.order_id == MerchantOrder.id, MerchantOrderItem.name.ilike(like)),
+            )
+        )
+    if amount is not None:
+        query = query.where(MerchantOrder.total == amount)
+    orders = db.scalars(
+        query.options(selectinload(MerchantOrder.items))
+        .order_by(MerchantOrder.order_date.desc(), MerchantOrder.id.desc())
+        .limit(limit)
+    ).all()
+    linked = set(
+        db.scalars(
+            select(TransactionOrderLink.order_id).where(
+                TransactionOrderLink.order_id.in_([o.id for o in orders]),
+                TransactionOrderLink.status == OrderLinkStatus.confirmed,
+            )
+        )
+    )
+    return [
+        MerchantOrderSummaryOut(
+            id=o.id,
+            order_number=o.order_number,
+            order_date=o.order_date,
+            total=o.total,
+            currency=o.currency,
+            status=o.status,
+            item_count=len(o.items),
+            first_item=o.items[0].name if o.items else None,
+            linked=o.id in linked,
+        )
+        for o in orders
+    ]
+
+
+# --- Links between transactions and orders --------------------------------
+
+
+def _link_out(link: TransactionOrderLink) -> TransactionOrderLinkOut:
+    order = link.order
+    return TransactionOrderLinkOut(
+        link_id=link.id,
+        status=link.status.value,
+        method=link.method.value,
+        order=LinkedOrderOut(
+            id=order.id,
+            merchant_id=order.merchant.id,
+            merchant_name=order.merchant.name,
+            order_number=order.order_number,
+            order_date=order.order_date,
+            total=order.total,
+            currency=order.currency,
+            status=order.status,
+            payment_method=order.payment_method,
+            refunded=order.refunded,
+            items=[MerchantOrderItemOut.model_validate(i) for i in order.items],
+        ),
+    )
+
+
+def _link_options():
+    return (
+        selectinload(TransactionOrderLink.order).selectinload(MerchantOrder.items),
+        selectinload(TransactionOrderLink.order).selectinload(MerchantOrder.merchant),
+    )
+
+
+def _get_link(db: Session, user: User, link_id: int) -> TransactionOrderLink:
+    link = db.scalar(
+        select(TransactionOrderLink)
+        .join(Transaction, Transaction.id == TransactionOrderLink.transaction_id)
+        .join(MerchantOrder, MerchantOrder.id == TransactionOrderLink.order_id)
+        .join(MerchantAccount, MerchantAccount.id == MerchantOrder.merchant_account_id)
+        .where(
+            TransactionOrderLink.id == link_id,
+            Transaction.account_id.in_(visible_account_ids(user)),
+            MerchantAccount.household_id == user.household_id,
+        )
+        .options(*_link_options())
+    )
+    if link is None:
+        raise http_error(status.HTTP_404_NOT_FOUND, "merchants.link_not_found")
+    return link
+
+
+@router.get("/transactions/{transaction_id}/orders", response_model=list[TransactionOrderLinkOut])
+def transaction_orders(transaction_id: int, db: DB, user: CurrentUser):
+    t = get_transaction(db, user, transaction_id)
+    links = db.scalars(
+        select(TransactionOrderLink)
+        .where(TransactionOrderLink.transaction_id == t.id, TransactionOrderLink.status != OrderLinkStatus.rejected)
+        .options(*_link_options())
+    ).all()
+    # confirmed first, then by order date
+    links = sorted(links, key=lambda x: (x.status != OrderLinkStatus.confirmed, x.order.order_date, x.id))
+    return [_link_out(link) for link in links]
+
+
+@router.post("/transactions/{transaction_id}/orders", response_model=TransactionOrderLinkOut, status_code=201)
+def add_transaction_order(transaction_id: int, data: TransactionOrderIn, db: DB, user: CurrentUser):
+    t = get_transaction(db, user, transaction_id)
+    order = db.scalar(
+        select(MerchantOrder)
+        .join(MerchantAccount, MerchantAccount.id == MerchantOrder.merchant_account_id)
+        .where(MerchantOrder.id == data.order_id, MerchantAccount.household_id == user.household_id)
+    )
+    if order is None:
+        raise http_error(status.HTTP_404_NOT_FOUND, "merchants.order_not_found")
+    link = db.scalar(
+        select(TransactionOrderLink).where(
+            TransactionOrderLink.transaction_id == t.id, TransactionOrderLink.order_id == order.id
+        )
+    )
+    if link is None:
+        link = TransactionOrderLink(transaction_id=t.id, order_id=order.id)
+        db.add(link)
+    link.method, link.status = OrderLinkMethod.manual, OrderLinkStatus.confirmed
+    db.commit()
+    return _link_out(_get_link(db, user, link.id))
+
+
+@router.post("/order-links/{link_id}/confirm", response_model=TransactionOrderLinkOut)
+def confirm_link(link_id: int, db: DB, user: CurrentUser):
+    link = _get_link(db, user, link_id)
+    link.status = OrderLinkStatus.confirmed
+    db.commit()
+    return _link_out(_get_link(db, user, link_id))
+
+
+@router.delete("/order-links/{link_id}", status_code=204)
+def reject_link(link_id: int, db: DB, user: CurrentUser):
+    link = _get_link(db, user, link_id)
+    link.status = OrderLinkStatus.rejected
+    db.commit()

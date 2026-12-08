@@ -476,6 +476,78 @@ const de = {
 		train: 'Jetzt neu trainieren',
 		recategorize: 'Offene Buchungen neu einordnen'
 	},
+	merchants: {
+		title: 'Händlerkonten',
+		intro:
+			'Lade deine Amazon-Bestellungen hoch, damit Budgie Buchungen den passenden Bestellungen zuordnet. Gespeichert werden nur Bestellnummer, Datum, Betrag, Status, Zahlungsart und Artikel, keine Adressen oder Namen.',
+		empty: 'Noch kein Händlerkonto.',
+		add: 'Amazon-Konto hinzufügen',
+		nameLabel: 'Name des Händlerkontos',
+		stats: {
+			orders: { one: '{count} Bestellung', other: '{count} Bestellungen' },
+			linked: '{count} zugeordnet',
+			suggested: { one: '{count} Vorschlag offen', other: '{count} Vorschläge offen' },
+			period: 'Zeitraum {from} – {to}',
+			lastImport: 'Letzter Import {when}',
+			neverImported: 'Noch nichts importiert'
+		},
+		advanced: 'Erweitert',
+		patternLabel: 'Suchmuster für Buchungen',
+		patternHint:
+			'Budgie prüft nur Buchungen, deren Empfänger oder Verwendungszweck zu diesem Muster passen (regulärer Ausdruck, Groß- und Kleinschreibung egal). Standard: amazon|amzn.',
+		save: 'Speichern',
+		saved: 'Gespeichert.',
+		edit: 'Bearbeiten',
+		deleteConfirm: '„{name}“ mit allen Bestellungen und Zuordnungen löschen? Die Buchungen bleiben erhalten.',
+		deleteYes: 'Endgültig löschen'
+	},
+	amazon: {
+		title: 'Amazon-Bestellungen',
+		intro: 'Lade deinen Bestellverlauf hoch. Budgie ordnet Buchungen den Bestellungen zu und zeigt die Artikel in der Buchung.',
+		stepsTitle: 'So bekommst du die Datei',
+		step1: 'Öffne bei Amazon „Meine Daten anfordern“ (Link unten) und melde dich an.',
+		step2: 'Wähle „Ihre Bestellungen“ und fordere die Daten an.',
+		step3: 'Nach einigen Tagen kommt eine E-Mail. Lade die ZIP-Datei herunter und lade sie hier hoch, ohne sie zu entpacken.',
+		openLink: 'Amazon: Meine Daten anfordern',
+		drop: 'ZIP- oder CSV-Datei hier ablegen',
+		importing: 'Importiere …',
+		merchant: 'Händlerkonto',
+		create: 'Amazon-Konto anlegen',
+		createHint: 'Für den Import brauchst du ein Händlerkonto.',
+		resultTitle: 'Import abgeschlossen',
+		stat: {
+			ordersNew: { one: 'Bestellung neu', other: 'Bestellungen neu' },
+			ordersUpdated: { one: 'aktualisiert', other: 'aktualisiert' },
+			items: { one: 'Artikel', other: 'Artikel' },
+			refunds: { one: 'Erstattung', other: 'Erstattungen' },
+			linked: { one: 'automatisch zugeordnet', other: 'automatisch zugeordnet' },
+			suggested: { one: 'Vorschlag zu prüfen', other: 'Vorschläge zu prüfen' }
+		},
+		toTransactions: 'Zu den Buchungen'
+	},
+	orders: {
+		title: 'Bestellung',
+		suggestion: 'Vorschlag',
+		suggestionHint: 'Passt nach Betrag und Datum',
+		matches: 'Passt',
+		matchesNot: 'Passt nicht',
+		remove: 'Zuordnung entfernen',
+		refunded: 'Erstattet {amount}',
+		total: 'Summe',
+		noItems: 'Keine Artikel gespeichert',
+		methodNumber: 'Über die Bestellnummer erkannt',
+		methodManual: 'Von Hand zugeordnet',
+		assign: 'Bestellung zuordnen',
+		searchLabel: 'Bestellung suchen',
+		searchPlaceholder: 'Bestellnummer oder Artikel',
+		sameAmount: 'Bestellungen mit gleichem Betrag. Tippe, um alle zu durchsuchen.',
+		methodAmount: 'Passt nach Betrag und Datum',
+		searchEmpty: 'Keine Bestellung gefunden',
+		searching: 'Suche …',
+		alreadyLinked: 'schon zugeordnet',
+		listConfirmed: 'Bestellung zugeordnet',
+		listSuggested: 'Bestellung vorgeschlagen'
+	},
 	errors: {
 		validation: {
 			missing: 'Pflichtfeld fehlt: {field}',

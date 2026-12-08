@@ -64,6 +64,21 @@ MESSAGES: dict[str, dict[str, str]] = {
         "de": "Kein Empfänger für die Regel vorhanden",
         "en": "There is no payee to create a rule from",
     },
+    # Merchant accounts and orders
+    "merchants.not_found": {"de": "Händlerkonto nicht gefunden", "en": "Merchant account not found"},
+    "merchants.order_not_found": {"de": "Bestellung nicht gefunden", "en": "Order not found"},
+    "merchants.link_not_found": {"de": "Verknüpfung nicht gefunden", "en": "Link not found"},
+    "merchants.invalid_pattern": {
+        "de": "Ungültiger regulärer Ausdruck: {error}",
+        "en": "Invalid regular expression: {error}",
+    },
+    "merchants.unknown_format": {
+        "de": (
+            "Diese Datei sieht nicht nach einem Bestellexport aus. "
+            "Bitte die ZIP-Datei oder die Bestellhistorie (CSV) hochladen."
+        ),
+        "en": "This file does not look like an order export. Please upload the ZIP file or the order history (CSV).",
+    },
     # Transfers
     "transfers.name_required": {
         "de": "Bitte einen Namen für das Konto angeben",

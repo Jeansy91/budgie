@@ -373,3 +373,91 @@ class TransferSettings(Base):
     auto_detect: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Own accounts that are not tracked in Budgie: [{"name": ..., "iban": <normalized IBAN>}]
     extra_accounts: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list, server_default="[]")
+
+
+class OrderLinkMethod(str, enum.Enum):
+    """How a transaction was linked to a merchant order."""
+
+    order_number = "order_number"  # the order number appears in payee or purpose
+    amount = "amount"  # amount and date fit
+    manual = "manual"  # chosen by the user
+
+
+class OrderLinkStatus(str, enum.Enum):
+    confirmed = "confirmed"
+    suggested = "suggested"  # waiting for the user to confirm or reject
+    rejected = "rejected"  # kept so the pair is never suggested again
+
+
+class MerchantAccount(Base):
+    """A shop account whose order history is imported (currently only Amazon)."""
+
+    __tablename__ = "merchant_accounts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20), default="amazon")
+    name: Mapped[str] = mapped_column(String(100))
+    # Case-insensitive regex matched against payee and purpose of a transaction
+    match_pattern: Mapped[str] = mapped_column(String(255), default="amazon|amzn")
+    last_import_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    orders: Mapped[list[MerchantOrder]] = relationship(
+        back_populates="merchant", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class MerchantOrder(Base):
+    """An imported order. Addresses, buyer names and tracking numbers are deliberately not stored."""
+
+    __tablename__ = "merchant_orders"
+    __table_args__ = (UniqueConstraint("merchant_account_id", "order_number"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    merchant_account_id: Mapped[int] = mapped_column(ForeignKey("merchant_accounts.id", ondelete="CASCADE"), index=True)
+    order_number: Mapped[str] = mapped_column(String(40))
+    order_date: Mapped[date] = mapped_column(Date)
+    total: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    currency: Mapped[str] = mapped_column(String(3), default="EUR")
+    status: Mapped[str] = mapped_column(String(100), default="")
+    payment_method: Mapped[str] = mapped_column(String(100), default="")
+    refunded: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+
+    merchant: Mapped[MerchantAccount] = relationship(back_populates="orders")
+    items: Mapped[list[MerchantOrderItem]] = relationship(
+        back_populates="order",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="MerchantOrderItem.position",
+    )
+
+
+class MerchantOrderItem(Base):
+    __tablename__ = "merchant_order_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("merchant_orders.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    name: Mapped[str] = mapped_column(Text)
+    asin: Mapped[str | None] = mapped_column(String(20))
+    quantity: Mapped[int] = mapped_column(Integer, default=1)
+    # Line total including tax
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    ship_date: Mapped[date | None] = mapped_column(Date)
+
+    order: Mapped[MerchantOrder] = relationship(back_populates="items")
+
+
+class TransactionOrderLink(Base):
+    __tablename__ = "transaction_order_links"
+    __table_args__ = (UniqueConstraint("transaction_id", "order_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    transaction_id: Mapped[int] = mapped_column(ForeignKey("transactions.id", ondelete="CASCADE"), index=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("merchant_orders.id", ondelete="CASCADE"), index=True)
+    method: Mapped[OrderLinkMethod] = mapped_column(_enum(OrderLinkMethod, "order_link_method"))
+    status: Mapped[OrderLinkStatus] = mapped_column(_enum(OrderLinkStatus, "order_link_status"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    order: Mapped[MerchantOrder] = relationship()

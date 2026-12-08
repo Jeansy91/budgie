@@ -3,6 +3,7 @@
 	import CsvMapping from '#lib/CsvMapping.svelte';
 	import { MiddleTruncate, Select, type SelectOption } from '#lib/ui/index.ts';
 	import BankSync from '#lib/BankSync.svelte';
+	import AmazonImport from '#lib/AmazonImport.svelte';
 	import { iban, money } from '#lib/format.ts';
 	import { groupAccountsByBank } from '#lib/accounts.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
@@ -177,6 +178,8 @@
 			</div>
 		{/if}
 	{/each}
+
+	<AmazonImport />
 
 	{#if profiles.length}
 		<h2 class="section">{t('import.profiles')}</h2>

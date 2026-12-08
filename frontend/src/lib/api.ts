@@ -1,5 +1,6 @@
 import { goto } from '$app/navigation';
 import { getLocale, t } from './i18n/index.svelte';
+import type { MerchantAccount, MerchantImportResult, MerchantOrderSummary, TransactionOrderLink } from './types';
 
 export class ApiError extends Error {
 	constructor(
@@ -83,3 +84,35 @@ export async function api<T = unknown>(
 	}
 	return body as T;
 }
+
+// --- Merchant accounts (Amazon orders) -----------------------------------------
+
+export const AMAZON_EXPORT_URL = 'https://www.amazon.de/hz/privacy-central/data-requests/preview.html';
+
+export const listMerchants = () => api<MerchantAccount[]>('/merchants');
+
+export const createMerchant = (body: { kind: 'amazon'; name?: string; match_pattern?: string }) =>
+	api<MerchantAccount>('/merchants', { method: 'POST', body });
+
+export const updateMerchant = (id: number, body: { name?: string; match_pattern?: string }) =>
+	api<MerchantAccount>(`/merchants/${id}`, { method: 'PATCH', body });
+
+export const deleteMerchant = (id: number) => api<void>(`/merchants/${id}`, { method: 'DELETE' });
+
+export function importMerchantOrders(id: number, file: File) {
+	const form = new FormData();
+	form.append('file', file);
+	return api<MerchantImportResult>(`/merchants/${id}/import`, { method: 'POST', form });
+}
+
+export const searchMerchantOrders = (id: number, params: { q?: string; amount?: string; limit?: number }) =>
+	api<MerchantOrderSummary[]>(`/merchants/${id}/orders`, { params });
+
+export const transactionOrders = (txId: number) => api<TransactionOrderLink[]>(`/transactions/${txId}/orders`);
+
+export const linkOrder = (txId: number, orderId: number) =>
+	api<TransactionOrderLink>(`/transactions/${txId}/orders`, { method: 'POST', body: { order_id: orderId } });
+
+export const confirmOrderLink = (linkId: number) => api<TransactionOrderLink>(`/order-links/${linkId}/confirm`, { method: 'POST' });
+
+export const removeOrderLink = (linkId: number) => api<void>(`/order-links/${linkId}`, { method: 'DELETE' });

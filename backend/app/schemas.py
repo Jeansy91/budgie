@@ -193,6 +193,8 @@ class TransactionOut(ORM):
     category_confidence: float | None = None
     suggested_category_id: int | None = None
     suggestion_confidence: float | None = None
+    # Linked merchant order: "confirmed" wins over "suggested"
+    order_link: Literal["confirmed", "suggested"] | None = None
 
 
 class TransactionAccount(ORM):
@@ -548,3 +550,85 @@ class SyncJobOut(BaseModel):
     results: list[SyncResult]
     progress_done: int = 0
     progress_total: int = 0
+
+
+# --- Merchant accounts and orders -----------------------------------------
+
+
+class MerchantAccountIn(BaseModel):
+    kind: Literal["amazon"] = "amazon"
+    name: str = Field("Amazon", min_length=1, max_length=100)
+    match_pattern: str | None = Field(None, min_length=1, max_length=255)
+
+
+class MerchantAccountPatch(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=100)
+    match_pattern: str | None = Field(None, min_length=1, max_length=255)
+
+
+class MerchantAccountOut(BaseModel):
+    id: int
+    kind: str
+    name: str
+    match_pattern: str
+    orders_count: int
+    linked_count: int  # confirmed links
+    suggested_count: int
+    last_import_at: datetime | None
+    first_order_date: date | None
+    last_order_date: date | None
+
+
+class MerchantImportOut(BaseModel):
+    orders_total: int
+    orders_new: int
+    orders_updated: int
+    items: int
+    refunds: int
+    links_confirmed: int
+    links_suggested: int
+
+
+class MerchantOrderSummaryOut(BaseModel):
+    id: int
+    order_number: str
+    order_date: date
+    total: Decimal
+    currency: str
+    status: str
+    item_count: int
+    first_item: str | None
+    linked: bool
+
+
+class MerchantOrderItemOut(ORM):
+    name: str
+    asin: str | None
+    quantity: int
+    amount: Decimal | None
+    ship_date: date | None
+
+
+class LinkedOrderOut(BaseModel):
+    id: int
+    merchant_id: int
+    merchant_name: str
+    order_number: str
+    order_date: date
+    total: Decimal
+    currency: str
+    status: str
+    payment_method: str
+    refunded: Decimal | None
+    items: list[MerchantOrderItemOut]
+
+
+class TransactionOrderLinkOut(BaseModel):
+    link_id: int
+    status: Literal["confirmed", "suggested"]
+    method: Literal["order_number", "amount", "manual"]
+    order: LinkedOrderOut
+
+
+class TransactionOrderIn(BaseModel):
+    order_id: int

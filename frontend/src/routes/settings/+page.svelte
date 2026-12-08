@@ -14,6 +14,7 @@
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import BudgetMonthSettings from '#lib/BudgetMonthSettings.svelte';
 	import TransferSettings from '#lib/TransferSettings.svelte';
+	import MerchantSettings from '#lib/MerchantSettings.svelte';
 
 	let { data } = $props();
 	let users = $state<User[]>([]);
@@ -243,6 +244,8 @@
 		</section>
 
 		<TransferSettings />
+
+		<MerchantSettings />
 
 		<BudgetMonthSettings />
 
