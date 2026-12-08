@@ -1,3 +1,5 @@
+export type OrderLinkStatus = 'confirmed' | 'suggested';
+
 export type Kind = 'expense' | 'income' | 'transfer';
 
 export interface Me {
@@ -73,6 +75,8 @@ export interface Transaction {
 	category_confidence: number | null;
 	suggested_category_id: number | null;
 	suggestion_confidence: number | null;
+	/** Linked merchant order: confirmed wins over suggested */
+	order_link: OrderLinkStatus | null;
 }
 
 /** Everything stored about a transaction (GET /transactions/{id}) */
@@ -272,4 +276,69 @@ export interface SyncJob {
 	/** Accounts handled so far / in total (0 until the account list is known) */
 	progress_done: number;
 	progress_total: number;
+}
+
+export interface MerchantAccount {
+	id: number;
+	kind: 'amazon';
+	name: string;
+	match_pattern: string;
+	orders_count: number;
+	/** Orders with a confirmed link */
+	linked_count: number;
+	suggested_count: number;
+	last_import_at: string | null;
+	first_order_date: string | null;
+	last_order_date: string | null;
+}
+
+export interface MerchantImportResult {
+	orders_total: number;
+	orders_new: number;
+	orders_updated: number;
+	items: number;
+	refunds: number;
+	links_confirmed: number;
+	links_suggested: number;
+}
+
+export interface MerchantOrderSummary {
+	id: number;
+	order_number: string;
+	order_date: string;
+	total: string;
+	currency: string;
+	status: string;
+	item_count: number;
+	first_item: string | null;
+	linked: boolean;
+}
+
+export interface MerchantOrderItem {
+	name: string;
+	asin: string | null;
+	quantity: number;
+	amount: string | null;
+	ship_date: string | null;
+}
+
+export interface MerchantOrder {
+	id: number;
+	merchant_id: number;
+	merchant_name: string;
+	order_number: string;
+	order_date: string;
+	total: string;
+	currency: string;
+	status: string;
+	payment_method: string;
+	refunded: string | null;
+	items: MerchantOrderItem[];
+}
+
+export interface TransactionOrderLink {
+	link_id: number;
+	status: OrderLinkStatus;
+	method: 'order_number' | 'amount' | 'manual';
+	order: MerchantOrder;
 }

@@ -10,6 +10,7 @@
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { avatarColor, colorFor, initials } from '#lib/colors.ts';
 	import Search from '@lucide/svelte/icons/search';
+	import Package from '@lucide/svelte/icons/package';
 	import Check from '@lucide/svelte/icons/check';
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import Wand from '@lucide/svelte/icons/wand-sparkles';
@@ -239,6 +240,12 @@
 							<span class="payee" title={tx.custom_name || tx.payee || tx.booking_text}>
 								{tx.custom_name || tx.payee || tx.booking_text}
 							</span>
+							{#if tx.order_link}
+								{@const label = tx.order_link === 'confirmed' ? t('orders.listConfirmed') : t('orders.listSuggested')}
+								<span class="order-icon" class:suggested={tx.order_link === 'suggested'} title={label} role="img" aria-label={label}>
+									<Package size={13} />
+								</span>
+							{/if}
 							<BudgetMonthMenu {tx} onchange={(n) => Object.assign(tx, n)} onerror={(m) => (error = m)} />
 						</div>
 						<div
@@ -425,6 +432,19 @@
 		align-items: center;
 		gap: 0.5rem;
 		min-width: 0;
+	}
+	.order-icon {
+		flex: none;
+		display: inline-grid;
+		place-items: center;
+		color: var(--accent-strong);
+	}
+	.order-icon.suggested {
+		color: var(--muted);
+		opacity: 0.85;
+		padding: 1px;
+		border: 1px dashed var(--border-strong, var(--muted));
+		border-radius: 6px;
 	}
 	.payee {
 		min-width: 0;

@@ -117,6 +117,23 @@ Categories can be changed at any time in the UI. The default categories carry a 
 | Umbuchungen | Transfers zwischen eigenen Konten (transfers between own accounts; counted as neither income nor expense) |
 | Sonstiges | Bargeld, Unkategorisiert |
 
+## Merchant accounts and orders
+
+A bank statement only says "AMAZON PAYMENTS"; a merchant account adds what was actually bought. Currently the only kind is Amazon.
+
+**Import.** The user requests their personal data from Amazon ("Request my data" → "Your Orders") and uploads the ZIP (or the order-history CSV inside it) to a merchant account. `app/merchants/amazon.py` reads the order-history files (`Retail.OrderHistory*.csv`, `Order History*.csv`), also from nested ZIPs, and optional refund files. Columns are mapped by header name, never by position, because Amazon changed the layout in February 2026 (alphabetically sorted columns, renamed headers). Delimiter, encoding, number formats (`12.99`, `1.234,56`) and date formats are detected. A simple generic CSV (order id, date, total, items) is accepted as well. ZIP members are read in memory, never written to disk, and members above 50 MB are skipped. One CSV row is one line item; items are grouped into orders by order number. Importing the same or a newer export again updates orders by order number and replaces their items.
+
+**Matching.** `app/merchants/matching.py` links bank transactions to orders. Only transactions whose payee or purpose matches the account's pattern (case-insensitive regex, default `amazon|amzn`) are considered.
+
+1. *Order number* (confirmed link): the order number (`123-1234567-1234567`) appears in the purpose or payee. Wrapped purposes are searched with whitespace removed, too. This works for debits and refunds.
+2. *Amount and date* (suggestion): a debit equals the order total, or the subtotal of one shipment for orders shipped in parts, to the cent, and is booked between 2 days before and 30 days after the order date. Cancelled orders and orders already fully covered by confirmed links are skipped. If several orders fit, the one closest in date is suggested; on a tie nothing is suggested.
+
+The user confirms or rejects suggestions in the transaction details and can link an order by hand. Rejected links are kept so a pair is never suggested again. Matching runs after every order import (for all transactions of the household) and after every transaction import (`store_transactions`, only for the new ones). It never changes categories and never touches confirmed or manual links.
+
+**What is not stored.** Only what is needed to recognize an order: order number, date, total, currency, status, payment type (for example "Visa - 1234" as Amazon names it), refunded amount and per item name, ASIN, quantity, line total and ship date. Shipping and billing addresses, buyer and gift fields and tracking numbers are skipped while parsing and never reach the database. Deleting a merchant account deletes its orders, items and links.
+
+**Why no scraping.** Budgie does not log in to Amazon, stores no Amazon credentials and reads no email. Scraping would need the password, breaks whenever the site changes and violates the terms of use; the official data export is stable, contains everything needed and keeps the data under the user's control.
+
 ## Languages
 
 The UI is available in German (default) and English.

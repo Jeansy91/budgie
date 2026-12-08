@@ -7,13 +7,14 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from './api';
+	import { api, confirmOrderLink, linkOrder, listMerchants, removeOrderLink, searchMerchantOrders, transactionOrders } from './api';
 	import CategorySelect from './CategorySelect.svelte';
-	import { RadioGroup, Select, Switch, type SelectOption } from './ui';
+	import { Popover, RadioGroup, Select, Switch, type SelectOption } from './ui';
+	import { orderSearchAmount, showOrderSection, sortLinks } from './merchants';
 	import { avatarColor, initials } from './colors';
 	import { categoryLabels, dateFormat, dateTime, day, money, monthLabel, percent, shiftMonth } from './format';
 	import { t } from './i18n/index.svelte';
-	import type { Category, Rule, Transaction, TransactionDetail } from './types';
+	import type { Category, MerchantOrderSummary, Rule, Transaction, TransactionDetail, TransactionOrderLink } from './types';
 	import X from '@lucide/svelte/icons/x';
 	import Check from '@lucide/svelte/icons/check';
 	import Hand from '@lucide/svelte/icons/hand';
@@ -25,6 +26,8 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import CloudDownload from '@lucide/svelte/icons/cloud-download';
 	import FileSpreadsheet from '@lucide/svelte/icons/file-spreadsheet';
+	import Package from '@lucide/svelte/icons/package';
+	import Search from '@lucide/svelte/icons/search';
 
 	let {
 		id,
@@ -66,7 +69,16 @@
 		tx = null;
 		notice = '';
 		ruleOpen = false;
+		links = [];
+		searchOpen = false;
+		loadLinks();
 		load();
+	});
+
+	onMount(() => {
+		listMerchants()
+			.then((m) => (merchantIds = m.map((x) => x.id)))
+			.catch(() => {});
 	});
 
 	onMount(() => {
@@ -249,6 +261,88 @@
 		}
 	}
 
+	// --- Merchant orders ------------------------------------------------------
+	let links = $state<TransactionOrderLink[]>([]);
+	let merchantIds = $state<number[]>([]);
+	let searchOpen = $state(false);
+	let searchAnchor = $state<HTMLElement>();
+	let query = $state('');
+	let found = $state<MerchantOrderSummary[]>([]);
+	let searching = $state(false);
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	let searchSeq = 0;
+	let orderSection = $derived(tx ? showOrderSection(tx, links, merchantIds.length) : false);
+
+	async function loadLinks() {
+		const forId = id;
+		try {
+			const res = await transactionOrders(forId);
+			if (forId === id) links = sortLinks(res);
+		} catch {
+			// The order section is optional; the rest of the panel keeps working
+		}
+	}
+
+	/** The list shows an icon per transaction: keep it in sync with the links */
+	function syncOrderLink() {
+		if (!tx) return;
+		tx.order_link = links.some((l) => l.status === 'confirmed') ? 'confirmed' : links.length ? 'suggested' : null;
+		onchange?.(tx);
+	}
+
+	async function orderAction(fn: () => Promise<unknown>) {
+		try {
+			await fn();
+			await loadLinks();
+			syncOrderLink();
+			error = '';
+		} catch (e) {
+			error = (e as Error).message;
+		}
+	}
+
+	const confirmLink = (l: TransactionOrderLink) => orderAction(() => confirmOrderLink(l.link_id));
+	const dropLink = (l: TransactionOrderLink) => orderAction(() => removeOrderLink(l.link_id));
+
+	async function runSearch() {
+		if (!tx) return;
+		const seq = ++searchSeq;
+		searching = true;
+		const q = query.trim();
+		// Without a search text, offer the orders with the same amount
+		const params = q ? { q, limit: 20 } : { amount: orderSearchAmount(tx.amount), limit: 20 };
+		try {
+			const lists = await Promise.all(merchantIds.map((m) => searchMerchantOrders(m, params)));
+			if (seq !== searchSeq) return;
+			found = lists.flat().sort((a, b) => b.order_date.localeCompare(a.order_date));
+		} catch (e) {
+			if (seq === searchSeq) error = (e as Error).message;
+		} finally {
+			if (seq === searchSeq) searching = false;
+		}
+	}
+
+	function toggleSearch() {
+		searchOpen = !searchOpen;
+		if (!searchOpen) return;
+		query = '';
+		found = [];
+		runSearch();
+	}
+
+	function onQuery() {
+		clearTimeout(searchTimer);
+		searchTimer = setTimeout(runSearch, 250);
+	}
+
+	const pickOrder = (o: MerchantOrderSummary) =>
+		orderAction(async () => {
+			await linkOrder(id, o.id);
+			searchOpen = false;
+		});
+
+	const focusOnMount = (node: HTMLElement) => node.focus();
+
 	// --- Formatting -----------------------------------------------------------
 	const iban = (v: string) => v.replace(/(.{4})/g, '$1 ').trim();
 	let longDay = $derived(dateFormat({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
@@ -387,6 +481,116 @@
 					<section>
 						<h3>{t('detail.purpose')}</h3>
 						<p class="purpose">{tx.purpose}</p>
+					</section>
+				{/if}
+
+				<!-- Orders -->
+				{#if orderSection}
+					<section class="orders">
+						<h3>{t('orders.title')}</h3>
+						{#each links as l (l.link_id)}
+							{@const o = l.order}
+							<article class="order" class:suggested={l.status === 'suggested'}>
+								<div class="o-head">
+									<Package size={16} />
+									<div class="o-id">
+										<strong class="truncate" title={o.merchant_name}>{o.merchant_name}</strong>
+										<span class="mono faint-inline">{o.order_number}</span>
+									</div>
+									{#if l.status === 'suggested'}
+										<span class="badge sug-badge" title={t('orders.suggestionHint')}>{t('orders.suggestion')}</span>
+									{/if}
+								</div>
+								<div class="o-meta">
+									<span>{day(o.order_date)}</span>
+									<span class="amount">{money(o.total, o.currency)}</span>
+									{#if o.status}<span class="chip">{o.status}</span>{/if}
+									{#if o.payment_method}<span class="chip">{o.payment_method}</span>{/if}
+									{#if o.refunded && Number(o.refunded) !== 0}
+										<span class="chip refund">{t('orders.refunded', { amount: money(o.refunded, o.currency) })}</span>
+									{/if}
+								</div>
+								{#if l.status === 'suggested'}
+									<p class="hint o-hint">{t('orders.suggestionHint')}</p>
+								{:else if l.method !== 'amount'}
+									<p class="hint o-hint">{l.method === 'manual' ? t('orders.methodManual') : t('orders.methodNumber')}</p>
+								{/if}
+								{#if o.items.length}
+									<ul class="items">
+										{#each o.items as item, i (i)}
+											<li>
+												<span class="qty">{item.quantity > 1 ? `${item.quantity}×` : ''}</span>
+												<span class="iname clamp-2" title={item.name}>{item.name}</span>
+												<span class="iamt amount">{item.amount !== null ? money(item.amount, o.currency) : ''}</span>
+											</li>
+										{/each}
+									</ul>
+								{:else}
+									<p class="hint o-hint">{t('orders.noItems')}</p>
+								{/if}
+								<div class="o-actions">
+									{#if l.status === 'suggested'}
+										<button type="button" class="confirm" onclick={() => confirmLink(l)}>
+											<Check size={15} />
+											{t('orders.matches')}
+										</button>
+										<button type="button" class="reject" onclick={() => dropLink(l)}>
+											<X size={15} />
+											{t('orders.matchesNot')}
+										</button>
+									{:else}
+										<button type="button" class="reject" onclick={() => dropLink(l)}>
+											<X size={15} />
+											{t('orders.remove')}
+										</button>
+									{/if}
+								</div>
+							</article>
+						{/each}
+						{#if merchantIds.length}
+							<button
+								type="button"
+								class="secondary wide assign"
+								bind:this={searchAnchor}
+								aria-expanded={searchOpen}
+								onclick={toggleSearch}
+							>
+								<Search size={16} />
+								{t('orders.assign')}
+							</button>
+							<Popover bind:open={searchOpen} anchor={searchAnchor} label={t('orders.searchLabel')} minWidth={300}>
+								<div class="o-search">
+									<input
+										type="text"
+										bind:value={query}
+										oninput={onQuery}
+										use:focusOnMount
+										placeholder={t('orders.searchPlaceholder')}
+										aria-label={t('orders.searchLabel')}
+										autocomplete="off"
+										spellcheck="false"
+									/>
+									{#if !query.trim()}<p class="hint">{t('orders.sameAmount')}</p>{/if}
+									<div class="o-results" aria-busy={searching}>
+										{#each found as o (o.id)}
+											<button type="button" class="o-res" onclick={() => pickOrder(o)}>
+												<span class="r-top">
+													<span class="mono">{o.order_number}</span>
+													<span class="amount">{money(o.total, o.currency)}</span>
+												</span>
+												<span class="r-sub clamp-2">{o.first_item ?? ''}</span>
+												<span class="r-sub">
+													{day(o.order_date)}{#if o.linked}
+														· {t('orders.alreadyLinked')}{/if}
+												</span>
+											</button>
+										{:else}
+											<p class="hint">{searching ? t('orders.searching') : t('orders.searchEmpty')}</p>
+										{/each}
+									</div>
+								</div>
+							</Popover>
+						{/if}
 					</section>
 				{/if}
 
@@ -895,6 +1099,174 @@
 		display: flex;
 		justify-content: flex-end;
 		gap: 0.5rem;
+	}
+	.orders .order {
+		display: grid;
+		gap: 0.5rem;
+		padding: 0.75rem;
+		margin-bottom: 0.6rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		min-width: 0;
+	}
+	.orders .order.suggested {
+		border-style: dashed;
+		border-color: var(--warn);
+		background: var(--warn-soft);
+	}
+	.o-head {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		color: var(--accent-strong);
+	}
+	.o-head > :global(svg) {
+		flex: none;
+	}
+	.o-id {
+		flex: 1;
+		min-width: 0;
+		display: grid;
+		color: var(--text);
+	}
+	.faint-inline {
+		color: var(--muted);
+		font-size: 0.8rem;
+	}
+	.sug-badge {
+		flex: none;
+		background: var(--surface);
+		color: var(--warn);
+	}
+	.o-meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.3rem 0.5rem;
+		font-size: 0.85rem;
+		color: var(--muted);
+	}
+	.o-meta .amount {
+		color: var(--text);
+		font-weight: 650;
+	}
+	.chip.refund {
+		background: var(--accent-soft);
+		color: var(--accent-strong);
+	}
+	.o-meta .chip {
+		max-width: 100%;
+		overflow-wrap: anywhere;
+	}
+	.o-hint {
+		margin: 0;
+	}
+	.items {
+		list-style: none;
+		margin: 0;
+		padding: 0.4rem 0 0;
+		border-top: 1px solid var(--border);
+		display: grid;
+		gap: 0.4rem;
+		font-size: 0.85rem;
+	}
+	.items li {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		gap: 0.5rem;
+		align-items: baseline;
+	}
+	.items .qty:empty {
+		display: none;
+	}
+	.items li:has(.qty:empty) {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	.items .qty {
+		color: var(--muted);
+		font-variant-numeric: tabular-nums;
+	}
+	.items .iamt {
+		white-space: nowrap;
+		color: var(--muted);
+	}
+	.o-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+	.o-actions button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		padding: 0.35rem 0.75rem;
+		border-radius: 999px;
+		font-size: 0.82rem;
+		box-shadow: none;
+	}
+	.o-actions .reject {
+		background: var(--surface-2);
+		color: var(--muted);
+	}
+	.o-actions .reject:hover {
+		background: var(--surface-3);
+		filter: none;
+	}
+	.assign {
+		margin-top: 0.2rem;
+	}
+	.o-search {
+		display: grid;
+		gap: 0.5rem;
+		padding: 0.6rem;
+	}
+	.o-search input {
+		width: 100%;
+	}
+	.o-search .hint {
+		margin: 0;
+	}
+	.o-results {
+		display: grid;
+		gap: 0.2rem;
+		max-height: 18rem;
+		overflow-y: auto;
+	}
+	.o-res {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		justify-content: stretch;
+		align-items: start;
+		gap: 0.1rem;
+		width: 100%;
+		padding: 0.45rem 0.6rem;
+		border-radius: var(--radius-sm);
+		background: transparent;
+		color: var(--text);
+		box-shadow: none;
+		text-align: left;
+		font-weight: 400;
+		min-width: 0;
+	}
+	.o-res:hover {
+		box-shadow: none;
+		background: var(--surface-2);
+		filter: none;
+	}
+	.r-top {
+		display: flex;
+		justify-content: space-between;
+		gap: 0.5rem;
+		font-size: 0.85rem;
+	}
+	.r-top .amount {
+		font-weight: 650;
+	}
+	.r-sub {
+		font-size: 0.78rem;
+		color: var(--muted);
+		overflow-wrap: anywhere;
 	}
 	.loading {
 		display: grid;

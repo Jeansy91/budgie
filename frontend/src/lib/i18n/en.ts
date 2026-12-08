@@ -463,6 +463,78 @@ const en: Messages = {
 		train: 'Retrain now',
 		recategorize: 'Recategorize open transactions'
 	},
+	merchants: {
+		title: 'Merchant accounts',
+		intro:
+			'Upload your Amazon orders so Budgie can match transactions to orders. Only order number, date, amount, status, payment method and items are stored, never addresses or names.',
+		empty: 'No merchant account yet.',
+		add: 'Add Amazon account',
+		nameLabel: 'Merchant account name',
+		stats: {
+			orders: { one: '{count} order', other: '{count} orders' },
+			linked: '{count} linked',
+			suggested: { one: '{count} suggestion open', other: '{count} suggestions open' },
+			period: 'Period {from} – {to}',
+			lastImport: 'Last import {when}',
+			neverImported: 'Nothing imported yet'
+		},
+		advanced: 'Advanced',
+		patternLabel: 'Match pattern for transactions',
+		patternHint:
+			'Budgie only checks transactions whose payee or purpose match this pattern (regular expression, case-insensitive). Default: amazon|amzn.',
+		save: 'Save',
+		saved: 'Saved.',
+		edit: 'Edit',
+		deleteConfirm: 'Delete "{name}" with all orders and links? Your transactions are kept.',
+		deleteYes: 'Delete for good'
+	},
+	amazon: {
+		title: 'Amazon orders',
+		intro: 'Upload your order history. Budgie matches transactions to orders and shows the items in the transaction.',
+		stepsTitle: 'How to get the file',
+		step1: 'At Amazon open "Request my data" (link below) and sign in.',
+		step2: 'Choose "Your Orders" and request the data.',
+		step3: 'After a few days you get an email. Download the ZIP file and upload it here as it is, no need to unzip it.',
+		openLink: 'Amazon: Request my data',
+		drop: 'Drop a ZIP or CSV file here',
+		importing: 'Importing …',
+		merchant: 'Merchant account',
+		create: 'Create Amazon account',
+		createHint: 'You need a merchant account for the import.',
+		resultTitle: 'Import finished',
+		stat: {
+			ordersNew: { one: 'new order', other: 'new orders' },
+			ordersUpdated: { one: 'updated', other: 'updated' },
+			items: { one: 'item', other: 'items' },
+			refunds: { one: 'refund', other: 'refunds' },
+			linked: { one: 'linked automatically', other: 'linked automatically' },
+			suggested: { one: 'suggestion to review', other: 'suggestions to review' }
+		},
+		toTransactions: 'Go to transactions'
+	},
+	orders: {
+		title: 'Order',
+		suggestion: 'Suggestion',
+		suggestionHint: 'Fits by amount and date',
+		matches: 'Matches',
+		matchesNot: 'Does not match',
+		remove: 'Remove link',
+		refunded: 'Refunded {amount}',
+		total: 'Total',
+		noItems: 'No items stored',
+		methodNumber: 'Found by order number',
+		methodManual: 'Linked manually',
+		assign: 'Link an order',
+		searchLabel: 'Search orders',
+		searchPlaceholder: 'Order number or item',
+		sameAmount: 'Orders with the same amount. Type to search all orders.',
+		methodAmount: 'Fits by amount and date',
+		searchEmpty: 'No order found',
+		searching: 'Searching …',
+		alreadyLinked: 'already linked',
+		listConfirmed: 'Order linked',
+		listSuggested: 'Order suggested'
+	},
 	errors: {
 		validation: {
 			missing: 'Required field missing: {field}',

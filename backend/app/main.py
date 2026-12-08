@@ -15,6 +15,7 @@ from .routers import (
     categories,
     fints,
     imports,
+    merchants,
     overview,
     rules,
     transactions,
@@ -39,7 +40,21 @@ app = FastAPI(title="Budgie", version="0.3.0", docs_url="/api/docs", openapi_url
 app.add_middleware(LocaleMiddleware)
 
 api = APIRouter(prefix="/api")
-for module in (auth, users, accounts, categories, rules, transactions, imports, fints, ai, overview, budget, transfers):
+for module in (
+    auth,
+    users,
+    accounts,
+    categories,
+    rules,
+    transactions,
+    imports,
+    fints,
+    ai,
+    overview,
+    budget,
+    transfers,
+    merchants,
+):
     api.include_router(module.router)
 
 

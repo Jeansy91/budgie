@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..ai import service as ai
+from ..merchants.matching import match as match_orders
 from ..models import Account, ImportBatch, Transaction
 from ..rules import apply_rules
 from ..transfers import detect_transfers
@@ -111,6 +112,8 @@ def store_transactions(
     # Whatever no rule matches is categorized by the AI. Uncertain cases go to
     # the language model in the background after the commit, if configured.
     result = ai.categorize(db, household_id, new)
+    # Link new transactions to imported merchant orders (a no-op without merchant accounts)
+    match_orders(db, household_id, new)
     batch.rows_categorized = by_transfer + by_rules + result.assigned
     if result.unsure_ids:
         ids = result.unsure_ids

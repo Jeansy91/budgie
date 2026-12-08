@@ -2,12 +2,24 @@ from datetime import date
 
 from fastapi import APIRouter, Query, status
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import Session, aliased
 
 from ..ai import service as ai
 from ..deps import DB, CurrentUser, visible_account_ids
 from ..i18n import http_error
-from ..models import BudgetShift, Category, CategoryKind, CategorySource, Rule, RuleField, RuleMatch, Transaction, User
+from ..models import (
+    BudgetShift,
+    Category,
+    CategoryKind,
+    CategorySource,
+    OrderLinkStatus,
+    Rule,
+    RuleField,
+    RuleMatch,
+    Transaction,
+    TransactionOrderLink,
+    User,
+)
 from ..rules import apply_rules
 from ..schemas import (
     RuleOut,
@@ -42,6 +54,24 @@ def get_transaction(db: DB, user: User, transaction_id: int) -> Transaction:
     if t is None:
         raise http_error(status.HTTP_404_NOT_FOUND, "transactions.not_found")
     return t
+
+
+def order_links(db: Session, transaction_ids: list[int]) -> dict[int, str]:
+    """ "confirmed" or "suggested" per transaction that has a merchant order link (one aggregated query)."""
+    if not transaction_ids:
+        return {}
+    rows = db.execute(
+        select(
+            TransactionOrderLink.transaction_id,
+            func.bool_or(TransactionOrderLink.status == OrderLinkStatus.confirmed),
+        )
+        .where(
+            TransactionOrderLink.transaction_id.in_(transaction_ids),
+            TransactionOrderLink.status != OrderLinkStatus.rejected,
+        )
+        .group_by(TransactionOrderLink.transaction_id)
+    )
+    return {tid: "confirmed" if confirmed else "suggested" for tid, confirmed in rows}
 
 
 @router.get("", response_model=TransactionPage)
@@ -100,7 +130,11 @@ def list_transactions(
     items = db.scalars(
         query.order_by(Transaction.booking_date.desc(), Transaction.id.desc()).limit(limit).offset(offset)
     ).all()
-    return TransactionPage(items=items, total=total)
+    links = order_links(db, [t.id for t in items])
+    out = [TransactionOut.model_validate(t) for t in items]
+    for o in out:
+        o.order_link = links.get(o.id)  # type: ignore[assignment]
+    return TransactionPage(items=out, total=total)
 
 
 @router.get("/{transaction_id}", response_model=TransactionDetail)
@@ -108,6 +142,7 @@ def get_transaction_detail(transaction_id: int, db: DB, user: CurrentUser):
     t = get_transaction(db, user, transaction_id)
     detail = TransactionDetail.model_validate(t)
     detail.rule = rule_out(db, t.rule) if t.rule is not None else None
+    detail.order_link = order_links(db, [t.id]).get(t.id)  # type: ignore[assignment]
     return detail
 
 
@@ -162,6 +197,6 @@ def update_transaction(transaction_id: int, data: TransactionPatch, db: DB, user
 
     db.commit()
     db.refresh(t)
-    return TransactionPatchOut(
-        transaction=TransactionOut.model_validate(t), rule=rule_result, other_changed=other_changed
-    )
+    out = TransactionOut.model_validate(t)
+    out.order_link = order_links(db, [t.id]).get(t.id)  # type: ignore[assignment]
+    return TransactionPatchOut(transaction=out, rule=rule_result, other_changed=other_changed)

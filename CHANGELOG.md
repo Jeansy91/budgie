@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Merchant accounts (Amazon): upload Amazon's personal data export (ZIP or order-history CSV, old and February 2026 layouts) and Budgie stores the orders and items. Bank transactions are linked to orders automatically when the order number appears in the purpose, and suggested when amount and date fit; suggestions can be confirmed or rejected, and orders can be linked by hand. The transaction details show the linked orders and items. Addresses, buyer names and tracking numbers are not stored.
+
 ### Fixed
 
 - Automatic fetching now works for banks that use PIN-only FinTS without selectable TAN methods (for example ING). Before, every automatic run paused with "manual fetch required", and every manual sync was treated as a reset of the TAN choice. Existing connections of such banks are fixed by their next successful manual sync.
