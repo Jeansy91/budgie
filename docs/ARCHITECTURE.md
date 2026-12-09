@@ -119,7 +119,7 @@ Categories can be changed at any time in the UI. The default categories carry a 
 
 ## Merchant accounts and orders
 
-A bank statement only says "AMAZON PAYMENTS"; a merchant account adds what was actually bought. Currently the only kind is Amazon.
+A bank statement only says "AMAZON PAYMENTS"; a merchant account adds what was actually bought. There are two kinds: Amazon (orders) and PayPal (payments, see [PayPal](#paypal)). Both use the same tables (`MerchantAccount`, `MerchantOrder`, `MerchantOrderItem`, `TransactionOrderLink`), the same store (`store_export`) and the same matching entry point; the parser is chosen by `MerchantAccount.kind`. Helpers shared by the parsers (number and date parsing, header normalization, delimiter and encoding detection) live in `app/merchants/common.py`.
 
 **Import.** The user requests their personal data from Amazon ("Request my data" → "Your Orders") and uploads the ZIP (or the order-history CSV inside it) to a merchant account. `app/merchants/amazon.py` reads the order-history files (`Retail.OrderHistory*.csv`, `Order History*.csv`), also from nested ZIPs, and optional refund files. Columns are mapped by header name, never by position, because Amazon changed the layout in February 2026 (alphabetically sorted columns, renamed headers). Delimiter, encoding, number formats (`12.99`, `1.234,56`) and date formats are detected. A simple generic CSV (order id, date, total, items) is accepted as well. ZIP members are read in memory, never written to disk, and members above 50 MB are skipped. One CSV row is one line item; items are grouped into orders by order number. Importing the same or a newer export again updates orders by order number and replaces their items.
 
@@ -133,6 +133,33 @@ The user confirms or rejects suggestions in the transaction details and can link
 **What is not stored.** Only what is needed to recognize an order: order number, date, total, currency, status, payment type (for example "Visa - 1234" as Amazon names it), refunded amount and per item name, ASIN, quantity, line total and ship date. Shipping and billing addresses, buyer and gift fields and tracking numbers are skipped while parsing and never reach the database. Deleting a merchant account deletes its orders, items and links.
 
 **Why no scraping.** Budgie does not log in to Amazon, stores no Amazon credentials and reads no email. Scraping would need the password, breaks whenever the site changes and violates the terms of use; the official data export is stable, contains everything needed and keeps the data under the user's control.
+
+### PayPal
+
+For payments funded by direct debit, the bank statement only says "PayPal Europe S.a.r.l. et Cie S.C.A". A PayPal merchant account (default match pattern `paypal`) adds the real merchant.
+
+**Why no API.** PayPal's reporting API requires a business account; private accounts only get the manual activity report. So the user downloads it ("Activity" → "Download", all transactions, CSV) and uploads it on the import page. The account is created with the first upload. Budgie never logs in to PayPal.
+
+**Import.** `app/merchants/paypal.py` reads the CSV (or a ZIP containing CSV files; same size limits as the Amazon ZIP handling, read in memory only). German and English headers are mapped by name through an alias table, never by position; trailing spaces, BOM, UTF-8 or cp1252, and comma, semicolon or tab delimiters are tolerated. Slash dates are read month first or day first depending on the values in the file (any unambiguous date decides) and otherwise on the header language. Numbers use the shared `parse_number` (`1.234,56` and `1,234.56`). One purchase is several rows, which are put together by the related transaction code:
+
+- *Payment row*: merchant name, negative amount, balance impact debit (or missing), and a type that is not a known non-purchase type. Unknown types are tolerated. It becomes one `MerchantOrder` (`order_number` is the 17-character transaction code, `counterparty` the merchant name, `total` the absolute EUR amount, `payment_method` the funding source) with at most one item (the item title).
+- *Bank funding row* ("Bankgutschrift auf PayPal-Konto" / "Bank Deposit to PP Account"): linked to the payment in either direction. It supplies the 13-digit bank reference that is printed on the bank statement and marks the payment as funded from the bank. The funding source column ("Zahlungsquelle" / "Payment Source") is used if present; payments of the "Zahlung im Einzugsverfahren" type count as bank funded.
+- *Currency conversion rows*: ignored, except that the EUR leg of the conversion (or else the EUR funding row) gives the amount actually debited for a foreign-currency payment. Without any EUR amount, the payment keeps its foreign currency and is not matched.
+- *Refund rows* (positive, linked to the payment): set `refunded`, scaled to euros for converted payments.
+- Ignored: withdrawals to the bank, authorizations and memo rows, fee rows, incoming payments and everything that is not a debit.
+
+Payments with another status than completed are stored with their status; matching skips cancelled, denied, reversed and similar ones.
+
+**Matching.** Only transactions matching the account's pattern are considered. The windows are constants per merchant kind (`WINDOWS` in `matching.py`).
+
+1. *Bank reference or transaction code* (confirmed link): the order's bank reference or transaction code appears in payee or purpose, also with whitespace removed for wrapped purposes. A reference shared by several payments is ambiguous and ignored.
+2. *Amount and date* (suggestion): a debit equals the payment total to the cent and is booked between 1 day before and 10 days after the payment date. Payments funded from the PayPal balance or by card, cancelled payments and payments already covered by confirmed links are skipped; an unknown funding source is allowed. If several payments fit, those whose merchant name (words of 4+ letters, generic words like "GmbH" ignored) appears in the bank text win; then the closest date; a remaining tie gives no suggestion. The user confirms or rejects suggestions in the transaction details.
+
+**Real merchant in the app.** A confirmed link to a payment with a `counterparty` makes the transaction list and the detail view show the merchant (`TransactionOut.linked_merchant`, computed with one aggregated query per page like `order_link`), unless the user set a custom name. The transaction search also matches it (an `EXISTS` subquery on confirmed links).
+
+**AI.** `ai/service.tx_text` uses the counterparty as payee instead of the payment service, for training samples, prediction and the language model. The lookup is batched (`counterparties`). Matching runs before categorization when transactions are imported. After a PayPal import and after confirming a link, `merchants/categorize.py` lets the classifier look at the affected transactions again; manual and rule assignments are never touched, and a retrain is scheduled when such a transaction is among them because its training text changed.
+
+**What is not stored.** Transaction code, date, merchant name, item title, EUR amount, currency, status, funding source, bank reference and refunded amount. E-mail addresses, shipping addresses, phone numbers, subjects and notes are not part of the alias table, so they are never read, let alone stored.
 
 ## Languages
 

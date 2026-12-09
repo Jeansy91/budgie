@@ -1,16 +1,21 @@
 <script lang="ts">
-	import { AMAZON_EXPORT_URL, createMerchant, importMerchantOrders, listMerchants } from './api';
+	import { AMAZON_EXPORT_URL, PAYPAL_ACTIVITY_URL, createMerchant, importMerchantOrders, listMerchants } from './api';
 	import { importStats } from './merchants';
 	import { MiddleTruncate, Select, type SelectOption } from './ui';
 	import { t } from './i18n/index.svelte';
-	import type { MerchantAccount, MerchantImportResult } from './types';
+	import type { MerchantAccount, MerchantImportResult, MerchantKind } from './types';
 	import Upload from '@lucide/svelte/icons/upload';
 	import Check from '@lucide/svelte/icons/check';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
-	import Plus from '@lucide/svelte/icons/plus';
 
-	/** Upload of an Amazon order export (ZIP as downloaded, or the order-history CSV). */
+	/**
+	 * Upload for a merchant account kind: the Amazon order export (ZIP as downloaded, or the order-history CSV)
+	 * or the PayPal activity report (CSV, or a ZIP with it). The account is created with the first upload.
+	 */
+	let { kind }: { kind: MerchantKind } = $props();
+	const exportUrl = $derived(kind === 'paypal' ? PAYPAL_ACTIVITY_URL : AMAZON_EXPORT_URL);
+
 	let merchants = $state<MerchantAccount[]>([]);
 	let loaded = $state(false);
 	let merchantId = $state('');
@@ -20,38 +25,31 @@
 	let result = $state<{ name: string; data: MerchantImportResult } | null>(null);
 	let input = $state<HTMLInputElement>();
 
-	let options = $derived<SelectOption<string>[]>(merchants.map((m) => ({ value: String(m.id), label: m.name })));
+	let mine = $derived(merchants.filter((m) => m.kind === kind));
+	let options = $derived<SelectOption<string>[]>(mine.map((m) => ({ value: String(m.id), label: m.name })));
 	let stats = $derived(result ? importStats(result.data) : []);
 
 	listMerchants()
 		.then((m) => {
 			merchants = m;
-			merchantId = m[0] ? String(m[0].id) : '';
+			merchantId = mine[0] ? String(mine[0].id) : '';
 		})
 		.catch((e) => (error = e.message))
 		.finally(() => (loaded = true));
 
-	async function create() {
-		busy = true;
-		try {
-			const m = await createMerchant({ kind: 'amazon', name: 'Amazon' });
-			merchants = [...merchants, m];
-			merchantId = String(m.id);
-			error = '';
-		} catch (e) {
-			error = (e as Error).message;
-		} finally {
-			busy = false;
-		}
-	}
-
 	async function upload(files: FileList | File[]) {
 		const file = files[0];
-		if (!file || !merchantId) return;
+		if (!file) return;
 		busy = true;
 		result = null;
 		error = '';
 		try {
+			if (!merchantId) {
+				// First upload: the merchant account is created on the way
+				const created = await createMerchant({ kind });
+				merchants = [...merchants, created];
+				merchantId = String(created.id);
+			}
 			result = { name: file.name, data: await importMerchantOrders(Number(merchantId), file) };
 			listMerchants().then((m) => (merchants = m));
 		} catch (e) {
@@ -63,19 +61,19 @@
 	}
 </script>
 
-<section class="amazon">
-	<h2 class="section first">{t('amazon.title')}</h2>
-	<p class="muted small hint">{t('amazon.intro')}</p>
+<section class="merchant">
+	<h2 class="section first">{t(`${kind}.title`)}</h2>
+	<p class="muted small hint">{t(`${kind}.intro`)}</p>
 
 	<div class="card help">
-		<strong>{t('amazon.stepsTitle')}</strong>
+		<strong>{t(`${kind}.stepsTitle`)}</strong>
 		<ol>
-			<li>{t('amazon.step1')}</li>
-			<li>{t('amazon.step2')}</li>
-			<li>{t('amazon.step3')}</li>
+			<li>{t(`${kind}.step1`)}</li>
+			<li>{t(`${kind}.step2`)}</li>
+			<li>{t(`${kind}.step3`)}</li>
 		</ol>
-		<a class="ext" href={AMAZON_EXPORT_URL} target="_blank" rel="noopener noreferrer">
-			{t('amazon.openLink')}
+		<a class="ext" href={exportUrl} target="_blank" rel="noopener noreferrer">
+			{t(`${kind}.openLink`)}
 			<ExternalLink size={14} />
 		</a>
 	</div>
@@ -85,49 +83,39 @@
 	{/if}
 
 	{#if loaded}
-		{#if !merchants.length}
-			<div class="create">
-				<span class="muted small">{t('amazon.createHint')}</span>
-				<button type="button" class="secondary" disabled={busy} onclick={create}>
-					<Plus size={15} />
-					{t('amazon.create')}
-				</button>
+		{#if mine.length > 1}
+			<div class="target">
+				<span class="muted">{t('merchantImport.merchant')}</span>
+				<Select {options} bind:value={merchantId} label={t('merchantImport.merchant')} />
 			</div>
-		{:else}
-			{#if merchants.length > 1}
-				<div class="target">
-					<span class="muted">{t('amazon.merchant')}</span>
-					<Select {options} bind:value={merchantId} label={t('amazon.merchant')} />
-				</div>
-			{/if}
-
-			<label
-				class="drop"
-				class:dragging
-				class:busy
-				ondragover={(e) => {
-					e.preventDefault();
-					dragging = true;
-				}}
-				ondragleave={() => (dragging = false)}
-				ondrop={(e) => {
-					e.preventDefault();
-					dragging = false;
-					if (e.dataTransfer?.files) upload(e.dataTransfer.files);
-				}}
-			>
-				<span class="icon"><Upload size={22} /></span>
-				<strong>{busy ? t('amazon.importing') : t('amazon.drop')}</strong>
-				<span class="muted">{t('import.orClick')}</span>
-				<input
-					bind:this={input}
-					type="file"
-					accept=".zip,.csv,application/zip,text/csv"
-					onchange={(e) => e.currentTarget.files && upload(e.currentTarget.files)}
-					disabled={busy}
-				/>
-			</label>
 		{/if}
+
+		<label
+			class="drop"
+			class:dragging
+			class:busy
+			ondragover={(e) => {
+				e.preventDefault();
+				dragging = true;
+			}}
+			ondragleave={() => (dragging = false)}
+			ondrop={(e) => {
+				e.preventDefault();
+				dragging = false;
+				if (e.dataTransfer?.files) upload(e.dataTransfer.files);
+			}}
+		>
+			<span class="icon"><Upload size={22} /></span>
+			<strong>{busy ? t('merchantImport.importing') : t(`${kind}.drop`)}</strong>
+			<span class="muted">{t('import.orClick')}</span>
+			<input
+				bind:this={input}
+				type="file"
+				accept=".zip,.csv,application/zip,text/csv"
+				onchange={(e) => e.currentTarget.files && upload(e.currentTarget.files)}
+				disabled={busy}
+			/>
+		</label>
 	{/if}
 
 	{#if result}
@@ -137,18 +125,17 @@
 				<strong class="file"><MiddleTruncate text={result.name} /></strong>
 				<div class="stats">
 					{#each stats as s (s.key)}
-						<span><b>{s.count}</b> {t(`amazon.stat.${s.key}`, { count: s.count })}</span>
+						<span><b>{s.count}</b> {t(`${kind}.stat.${s.key}`, { count: s.count })}</span>
 					{/each}
 				</div>
 			</div>
-			<a class="go" href="/transactions">{t('amazon.toTransactions')} →</a>
+			<a class="go" href="/transactions">{t('merchantImport.toTransactions')} →</a>
 		</div>
 	{/if}
 </section>
 
 <style>
-	.amazon {
-		margin-top: 2rem;
+	.merchant {
 		min-width: 0;
 	}
 	.section.first {
@@ -174,19 +161,6 @@
 		gap: 0.3rem;
 		font-size: 0.9rem;
 		font-weight: 600;
-	}
-	.create {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.6rem 1rem;
-		margin-bottom: 1rem;
-	}
-	.create button {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		border-radius: 999px;
 	}
 	.target {
 		display: flex;

@@ -1,4 +1,4 @@
-"""Stores a parsed order export: upsert by order number, items replaced."""
+"""Stores a parsed order or payment export (Amazon, PayPal): upsert by order number, items replaced."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ..models import MerchantAccount, MerchantOrder, MerchantOrderItem
-from .amazon import ParsedExport
+from .common import ParsedExport
 
 CENT = Decimal("0.01")
 
@@ -53,6 +53,8 @@ def store_export(db: Session, merchant: MerchantAccount, parsed: ParsedExport) -
         order.currency = p.currency
         order.status = p.status
         order.payment_method = p.payment_method
+        order.counterparty = p.counterparty
+        order.bank_reference = p.bank_reference
         if p.order_number in parsed.refunds:
             order.refunded = _money(parsed.refunds[p.order_number])
             result.refunds += 1

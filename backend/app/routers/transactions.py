@@ -1,7 +1,7 @@
 from datetime import date
 
 from fastapi import APIRouter, Query, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from ..ai import service as ai
@@ -12,6 +12,7 @@ from ..models import (
     Category,
     CategoryKind,
     CategorySource,
+    MerchantOrder,
     OrderLinkStatus,
     Rule,
     RuleField,
@@ -74,6 +75,16 @@ def order_links(db: Session, transaction_ids: list[int]) -> dict[int, str]:
     return {tid: "confirmed" if confirmed else "suggested" for tid, confirmed in rows}
 
 
+def attach_links(db: Session, out: list[TransactionOut]) -> None:
+    """Sets order_link and linked_merchant (the real merchant behind PayPal) on transactions, in two queries."""
+    links = order_links(db, [o.id for o in out])
+    confirmed = [tid for tid, state in links.items() if state == "confirmed"]
+    merchants = ai.counterparties(db, confirmed) if confirmed else {}
+    for o in out:
+        o.order_link = links.get(o.id)  # type: ignore[assignment]
+        o.linked_merchant = merchants.get(o.id)
+
+
 @router.get("", response_model=TransactionPage)
 def list_transactions(
     db: DB,
@@ -83,7 +94,9 @@ def list_transactions(
     category_id: int | None = Query(None, description="Main category or subcategory"),
     uncategorized: bool = False,
     ai_review: bool = Query(False, description="Only AI assignments and suggestions nobody has reviewed yet"),
-    q: str | None = Query(None, description="Search in payee, purpose, custom name and note"),
+    q: str | None = Query(
+        None, description="Search in payee, purpose, custom name, note and the merchant of a linked PayPal payment"
+    ),
     hide_transfers: bool = Query(False, description="Hide transactions in transfer categories"),
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
@@ -124,16 +137,20 @@ def list_transactions(
                 Transaction.purpose.ilike(like),
                 Transaction.custom_name.ilike(like),
                 Transaction.note.ilike(like),
+                exists().where(
+                    TransactionOrderLink.transaction_id == Transaction.id,
+                    TransactionOrderLink.status == OrderLinkStatus.confirmed,
+                    TransactionOrderLink.order_id == MerchantOrder.id,
+                    MerchantOrder.counterparty.ilike(like),
+                ),
             )
         )
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     items = db.scalars(
         query.order_by(Transaction.booking_date.desc(), Transaction.id.desc()).limit(limit).offset(offset)
     ).all()
-    links = order_links(db, [t.id for t in items])
     out = [TransactionOut.model_validate(t) for t in items]
-    for o in out:
-        o.order_link = links.get(o.id)  # type: ignore[assignment]
+    attach_links(db, out)
     return TransactionPage(items=out, total=total)
 
 
@@ -142,7 +159,7 @@ def get_transaction_detail(transaction_id: int, db: DB, user: CurrentUser):
     t = get_transaction(db, user, transaction_id)
     detail = TransactionDetail.model_validate(t)
     detail.rule = rule_out(db, t.rule) if t.rule is not None else None
-    detail.order_link = order_links(db, [t.id]).get(t.id)  # type: ignore[assignment]
+    attach_links(db, [detail])
     return detail
 
 
@@ -198,5 +215,5 @@ def update_transaction(transaction_id: int, data: TransactionPatch, db: DB, user
     db.commit()
     db.refresh(t)
     out = TransactionOut.model_validate(t)
-    out.order_link = order_links(db, [t.id]).get(t.id)  # type: ignore[assignment]
+    attach_links(db, [out])
     return TransactionPatchOut(transaction=out, rule=rule_result, other_changed=other_changed)

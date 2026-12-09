@@ -7,6 +7,7 @@
 	import TransactionDetail from '#lib/TransactionDetail.svelte';
 	import { MonthPicker, Select, Switch, type SelectOption } from '#lib/ui/index.ts';
 	import { categoryLabels, dateFormat, money, percent } from '#lib/format.ts';
+	import { avatarName, hasAlias, showsViaMerchant, txName } from '#lib/merchants.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { avatarColor, colorFor, initials } from '#lib/colors.ts';
 	import Search from '@lucide/svelte/icons/search';
@@ -230,16 +231,19 @@
 					class="tx"
 					class:selected={detailId === tx.id}
 					tabindex="0"
-					aria-label={t('transactions.rowLabel', { payee: tx.custom_name || tx.payee || tx.booking_text, amount: money(tx.amount) })}
+					aria-label={t('transactions.rowLabel', { payee: txName(tx), amount: money(tx.amount) })}
 					onclick={(e) => rowClick(e, tx)}
 					onkeydown={(e) => rowKey(e, tx)}
 				>
-					<span class="avatar" style:background={avatarColor(tx.payee || tx.booking_text)}>{initials(tx.payee || tx.booking_text)}</span>
+					<span class="avatar" style:background={avatarColor(avatarName(tx))}>{initials(avatarName(tx))}</span>
 					<div class="main">
 						<div class="payee-row">
-							<span class="payee" title={tx.custom_name || tx.payee || tx.booking_text}>
-								{tx.custom_name || tx.payee || tx.booking_text}
+							<span class="payee" title={txName(tx)}>
+								{txName(tx)}
 							</span>
+							{#if showsViaMerchant(tx)}
+								<span class="via">{t('transactions.viaPaypal')}</span>
+							{/if}
 							{#if tx.order_link}
 								{@const label = tx.order_link === 'confirmed' ? t('orders.listConfirmed') : t('orders.listSuggested')}
 								<span class="order-icon" class:suggested={tx.order_link === 'suggested'} title={label} role="img" aria-label={label}>
@@ -248,11 +252,8 @@
 							{/if}
 							<BudgetMonthMenu {tx} onchange={(n) => Object.assign(tx, n)} onerror={(m) => (error = m)} />
 						</div>
-						<div
-							class="purpose"
-							title={tx.custom_name ? [tx.payee, tx.purpose].filter(Boolean).join(' · ') : tx.purpose || tx.booking_text}
-						>
-							{#if tx.custom_name && tx.payee}
+						<div class="purpose" title={hasAlias(tx) ? [tx.payee, tx.purpose].filter(Boolean).join(' · ') : tx.purpose || tx.booking_text}>
+							{#if hasAlias(tx) && tx.payee}
 								<!-- eslint-disable-next-line svelte/no-useless-mustaches -- explicit separator string keeps its surrounding spaces -->
 								{tx.payee}{' · '}
 							{/if}
@@ -446,6 +447,16 @@
 		border: 1px dashed var(--border-strong, var(--muted));
 		border-radius: 6px;
 	}
+	.via {
+		flex: none;
+		padding: 0.05rem 0.45rem;
+		border-radius: 999px;
+		background: var(--accent-soft);
+		color: var(--accent-strong);
+		font-size: 0.7rem;
+		font-weight: 600;
+		white-space: nowrap;
+	}
 	.payee {
 		min-width: 0;
 		font-weight: 600;
@@ -593,8 +604,13 @@
 		.avatar {
 			align-self: start;
 		}
-		/* Narrow rows: allow the payee two lines instead of cutting it after a few letters */
+		/* Narrow rows: the "via" hint wraps below the name instead of squeezing it */
+		.payee-row {
+			flex-wrap: wrap;
+			row-gap: 0.15rem;
+		}
 		.payee {
+			flex: 1 1 8rem;
 			white-space: normal;
 			display: -webkit-box;
 			-webkit-box-orient: vertical;

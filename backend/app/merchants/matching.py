@@ -7,6 +7,12 @@
    one shipment) to the cent and is booked shortly after the order date. The
    user confirms or rejects these suggestions.
 
+PayPal payments are matched the same way, with other clues. The sure link is
+the bank reference (or the transaction code) in the purpose; the suggestion
+needs the amount and a booking within a few days, and the merchant name in the
+purpose breaks ties. Payments funded from the PayPal balance or by card never
+reach the bank account in that amount and are skipped.
+
 Rejected links are kept so that a pair is never suggested again. Manual and
 confirmed links are never touched, and categories are not changed here.
 """
@@ -16,6 +22,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal
 
@@ -33,8 +40,25 @@ from ..models import (
 )
 
 ORDER_NUMBER = re.compile(r"(?<!\d)\d{3}-\d{7}-\d{7}(?!\d)")
-DAYS_BEFORE = 2  # booked before the order date (time zones, pre-authorization)
-DAYS_AFTER = 30  # billing happens at shipment, which can take a while
+# Booking window around the order date per merchant kind: (days before, days after)
+# Amazon: booked before the order date (time zones, pre-authorization); billing happens at shipment (can take a while)
+# PayPal: direct debits follow the payment within days
+WINDOWS = {"amazon": (2, 30), "paypal": (1, 10)}
+DAYS_BEFORE, DAYS_AFTER = WINDOWS["amazon"]
+_UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
+# An order with one of these words in its status was never charged
+SKIPPED_STATUS = {
+    "amazon": ("cancel",),
+    "paypal": (
+        *("cancel", "storniert", "denied", "abgelehnt", "reversed", "rueckgebucht", "failed", "fehlgeschlagen"),
+        *("expired", "abgelaufen", "voided", "refused"),
+    ),
+}
+CENT = Decimal("0.01")
+MIN_REFERENCE = 10  # shorter bank references and transaction codes are too unspecific
+# Funding sources that never debit the bank account in the payment's amount
+NOT_FROM_BANK = ("guthaben", "balance", "karte", "card", "visa", "mastercard", "amex")
+GENERIC_NAME_WORDS = {"gmbh", "shop", "store", "online", "europe", "paypal", "limited", "corp", "www", "com"}
 
 
 def compile_pattern(pattern: str) -> re.Pattern[str]:
@@ -55,6 +79,31 @@ def order_numbers_in(transaction: Transaction) -> list[str]:
     return list(found)
 
 
+def _normalized(text: str) -> str:
+    """Lowercase words only, umlauts spelled out: for comparing merchant names with bank texts."""
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", text.casefold().translate(_UMLAUTS)).split())
+
+
+def counterparty_in(counterparty: str | None, text: str) -> bool:
+    """Whether a distinctive word (4+ letters) of the merchant name appears in the normalized bank text."""
+    words = {w for w in _normalized(counterparty or "").split() if len(w) >= 4 and w not in GENERIC_NAME_WORDS}
+    return any(w in text for w in words)
+
+
+def paypal_orders_in(
+    transaction: Transaction, by_number: dict[str, MerchantOrder], by_reference: dict[str, list[MerchantOrder]]
+) -> list[MerchantOrder]:
+    """Orders whose bank reference or transaction code appears in payee or purpose (also in wrapped purposes)."""
+    purpose = (transaction.purpose or "").casefold()
+    payee = (transaction.payee or "").casefold()
+    texts = (purpose, payee, re.sub(r"\s+", "", purpose + payee))
+    found: dict[int, MerchantOrder] = {}
+    for key, orders in [*by_reference.items(), *((n, [o]) for n, o in by_number.items())]:
+        if len(orders) == 1 and any(key.casefold() in text for text in texts):  # a shared reference is ambiguous
+            found[orders[0].id] = orders[0]
+    return list(found.values())
+
+
 def _candidate_amounts(order: MerchantOrder) -> set[Decimal]:
     """Total and, for orders shipped in several parts, the subtotal of each shipment."""
     amounts = {order.total.quantize(Decimal("0.01"))}
@@ -67,11 +116,19 @@ def _candidate_amounts(order: MerchantOrder) -> set[Decimal]:
     return amounts
 
 
-def match(db: Session, household_id: int, transactions: Sequence[Transaction] | None = None) -> tuple[int, int]:
-    """Creates links; returns (confirmed, suggested) counts of links created or upgraded. Flushes, never commits."""
+@dataclass
+class MatchResult:
+    confirmed: int = 0  # links created or upgraded to confirmed
+    suggested: int = 0
+    confirmed_transaction_ids: set[int] = field(default_factory=set)
+
+
+def match(db: Session, household_id: int, transactions: Sequence[Transaction] | None = None) -> MatchResult:
+    """Creates links. Flushes, never commits."""
+    result = MatchResult()
     merchants = db.scalars(select(MerchantAccount).where(MerchantAccount.household_id == household_id)).all()
     if not merchants:
-        return 0, 0
+        return result
     if transactions is None:
         transactions = db.scalars(
             select(Transaction).where(
@@ -79,29 +136,33 @@ def match(db: Session, household_id: int, transactions: Sequence[Transaction] | 
             )
         ).all()
     if not transactions:
-        return 0, 0
+        return result
 
-    confirmed_count = suggested_count = 0
     for merchant in merchants:
         pattern = compile_pattern(merchant.match_pattern)
         candidates = [t for t in transactions if pattern.search(f"{t.payee or ''} {t.purpose or ''}")]
         if not candidates:
             continue
-        c, s = _match_merchant(db, merchant, candidates)
-        confirmed_count += c
-        suggested_count += s
-    return confirmed_count, suggested_count
+        _match_merchant(db, merchant, candidates, result)
+    return result
 
 
-def _match_merchant(db: Session, merchant: MerchantAccount, candidates: list[Transaction]) -> tuple[int, int]:
+def _match_merchant(db: Session, merchant: MerchantAccount, candidates: list[Transaction], result: MatchResult) -> None:
+    paypal = merchant.kind == "paypal"
     orders = db.scalars(
         select(MerchantOrder)
         .where(MerchantOrder.merchant_account_id == merchant.id)
         .options(selectinload(MerchantOrder.items))
     ).all()
     if not orders:
-        return 0, 0
+        return
     by_number = {o.order_number: o for o in orders}
+    by_reference: dict[str, list[MerchantOrder]] = defaultdict(list)
+    for o in orders:
+        if o.bank_reference and len(o.bank_reference) >= MIN_REFERENCE:
+            by_reference[o.bank_reference].append(o)
+    if paypal:
+        by_number = {n: o for n, o in by_number.items() if len(n) >= MIN_REFERENCE}
     order_ids = [o.id for o in orders]
     tx_ids = {t.id for t in candidates}
     links: dict[tuple[int, int], TransactionOrderLink] = {
@@ -110,13 +171,13 @@ def _match_merchant(db: Session, merchant: MerchantAccount, candidates: list[Tra
         if link.transaction_id in tx_ids
     }
 
-    confirmed = suggested = 0
-    # 1. order number
+    # 1. order number (PayPal: bank reference or transaction code)
     for t in candidates:
-        for number in order_numbers_in(t):
-            order = by_number.get(number)
-            if order is None:
-                continue
+        if paypal:
+            sure = paypal_orders_in(t, by_number, by_reference)
+        else:
+            sure = [by_number[n] for n in order_numbers_in(t) if n in by_number]
+        for order in sure:
             link = links.get((t.id, order.id))
             if link is None:
                 link = TransactionOrderLink(
@@ -127,17 +188,19 @@ def _match_merchant(db: Session, merchant: MerchantAccount, candidates: list[Tra
                 )
                 db.add(link)
                 links[(t.id, order.id)] = link
-                confirmed += 1
             elif link.status == OrderLinkStatus.suggested:
                 link.method, link.status = OrderLinkMethod.order_number, OrderLinkStatus.confirmed
-                confirmed += 1
+            else:
+                continue
+            result.confirmed += 1
+            result.confirmed_transaction_ids.add(t.id)
     db.flush()
 
     # 2. amount and date
     linked_tx = {tid for (tid, _), link in links.items() if link.status != OrderLinkStatus.rejected}
     debits = [t for t in candidates if t.amount < 0 and t.id not in linked_tx]
     if not debits:
-        return confirmed, suggested
+        return
 
     paid: dict[int, Decimal] = defaultdict(Decimal)  # per order: sum of confirmed debits
     for order_id, amount in db.execute(
@@ -152,24 +215,38 @@ def _match_merchant(db: Session, merchant: MerchantAccount, candidates: list[Tra
     ):
         paid[order_id] = amount
 
+    days_before, days_after = WINDOWS.get(merchant.kind, WINDOWS["amazon"])
+    skipped = SKIPPED_STATUS.get(merchant.kind, SKIPPED_STATUS["amazon"])
     by_amount: dict[Decimal, list[MerchantOrder]] = defaultdict(list)
     for order in orders:
-        if "cancel" in (order.status or "").lower() or paid[order.id] >= order.total > 0:
+        status = _normalized(order.status or "")
+        if any(word in status for word in skipped) or paid[order.id] >= order.total > 0:
+            continue
+        if paypal:
+            method = (order.payment_method or "").casefold()
+            if order.currency != "EUR" or any(word in method for word in NOT_FROM_BANK):
+                continue
+            by_amount[order.total.quantize(CENT)].append(order)
             continue
         for amount in _candidate_amounts(order):
             by_amount[amount].append(order)
 
     for t in debits:
         fits = []
-        for order in by_amount.get(-t.amount.quantize(Decimal("0.01")), []):
+        for order in by_amount.get(-t.amount.quantize(CENT), []):
             if (t.id, order.id) in links:  # rejected (others cannot exist here)
                 continue
             if (
-                order.order_date - timedelta(days=DAYS_BEFORE)
+                order.order_date - timedelta(days=days_before)
                 <= t.booking_date
-                <= order.order_date + timedelta(days=DAYS_AFTER)
+                <= order.order_date + timedelta(days=days_after)
             ):
                 fits.append((abs((t.booking_date - order.order_date).days), order))
+        if paypal and len(fits) > 1:
+            # The merchant name in the bank text decides between payments of the same amount
+            text = _normalized(f"{t.payee or ''} {t.purpose or ''}")
+            named = [f for f in fits if counterparty_in(f[1].counterparty, text)]
+            fits = named or fits
         if not fits:
             continue
         best = min(distance for distance, _ in fits)
@@ -185,6 +262,5 @@ def _match_merchant(db: Session, merchant: MerchantAccount, candidates: list[Tra
         )
         db.add(link)
         links[(t.id, order.id)] = link
-        suggested += 1
+        result.suggested += 1
     db.flush()
-    return confirmed, suggested

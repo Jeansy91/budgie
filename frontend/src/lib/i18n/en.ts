@@ -67,13 +67,14 @@ const en: Messages = {
 		allCategories: 'All categories',
 		allOfMain: 'all',
 		count: { one: '{count} transaction', other: '{count} transactions' },
-		searchPlaceholder: 'Search payee, reference, name or note',
+		searchPlaceholder: 'Search payee, merchant, reference, name or note',
 		onlyUncategorized: 'Uncategorized only',
 		hideTransfers: 'Hide transfers',
 		aiReviewTitle: 'AI assignments and suggestions nobody has confirmed yet',
 		aiReview: 'Review AI',
 		empty: 'No transactions match these filters.',
 		rowLabel: '{payee}, {amount} – show details',
+		viaPaypal: 'via PayPal',
 		suggestionTitle: 'Accept the AI suggestion with one click: {category}',
 		suggestion: 'Suggestion:',
 		accept: 'Accept',
@@ -466,9 +467,9 @@ const en: Messages = {
 	merchants: {
 		title: 'Merchant accounts',
 		intro:
-			'Upload your Amazon orders so Budgie can match transactions to orders. Only order number, date, amount, status, payment method and items are stored, never addresses or names.',
+			'Upload your Amazon orders or your PayPal activity report so Budgie can match transactions to orders or payments. Only number, date, amount, status, payment method, merchant name and items are stored, never addresses, email addresses or notes.',
 		empty: 'No merchant account yet.',
-		add: 'Add Amazon account',
+		add: { amazon: 'Add Amazon account', paypal: 'Add PayPal account' },
 		nameLabel: 'Merchant account name',
 		stats: {
 			orders: { one: '{count} order', other: '{count} orders' },
@@ -481,12 +482,17 @@ const en: Messages = {
 		advanced: 'Advanced',
 		patternLabel: 'Match pattern for transactions',
 		patternHint:
-			'Budgie only checks transactions whose payee or purpose match this pattern (regular expression, case-insensitive). Default: amazon|amzn.',
+			'Budgie only checks transactions whose payee or purpose match this pattern (regular expression, case-insensitive). Default: {pattern}',
 		save: 'Save',
 		saved: 'Saved.',
 		edit: 'Edit',
 		deleteConfirm: 'Delete "{name}" with all orders and links? Your transactions are kept.',
 		deleteYes: 'Delete for good'
+	},
+	merchantImport: {
+		merchant: 'Merchant account',
+		importing: 'Importing …',
+		toTransactions: 'Go to transactions'
 	},
 	amazon: {
 		title: 'Amazon orders',
@@ -497,11 +503,6 @@ const en: Messages = {
 		step3: 'After a few days you get an email. Download the ZIP file and upload it here as it is, no need to unzip it.',
 		openLink: 'Amazon: Request my data',
 		drop: 'Drop a ZIP or CSV file here',
-		importing: 'Importing …',
-		merchant: 'Merchant account',
-		create: 'Create Amazon account',
-		createHint: 'You need a merchant account for the import.',
-		resultTitle: 'Import finished',
 		stat: {
 			ordersNew: { one: 'new order', other: 'new orders' },
 			ordersUpdated: { one: 'updated', other: 'updated' },
@@ -509,11 +510,30 @@ const en: Messages = {
 			refunds: { one: 'refund', other: 'refunds' },
 			linked: { one: 'linked automatically', other: 'linked automatically' },
 			suggested: { one: 'suggestion to review', other: 'suggestions to review' }
-		},
-		toTransactions: 'Go to transactions'
+		}
+	},
+	paypal: {
+		title: 'PayPal payments',
+		intro: 'Your bank statement only says "PayPal". With your activity report Budgie shows the real merchant and uses it to categorize.',
+		stepsTitle: 'How to get the file',
+		step1: 'At PayPal open "Activity" (link below) and choose "Download".',
+		step2: 'Choose "All transactions", the date range and "CSV" as the format.',
+		step3: 'Upload the CSV file here. A ZIP file containing the CSV works too.',
+		openLink: 'PayPal: Open activity',
+		drop: 'Drop a CSV or ZIP file here',
+		stat: {
+			ordersNew: { one: 'new payment', other: 'new payments' },
+			ordersUpdated: { one: 'updated', other: 'updated' },
+			items: { one: 'item', other: 'items' },
+			refunds: { one: 'refund', other: 'refunds' },
+			linked: { one: 'linked automatically', other: 'linked automatically' },
+			suggested: { one: 'suggestion to review', other: 'suggestions to review' }
+		}
 	},
 	orders: {
 		title: 'Order',
+		titlePaypal: 'PayPal payment',
+		paypalCode: 'PayPal transaction code',
 		suggestion: 'Suggestion',
 		suggestionHint: 'Fits by amount and date',
 		matches: 'Matches',
@@ -523,10 +543,11 @@ const en: Messages = {
 		total: 'Total',
 		noItems: 'No items stored',
 		methodNumber: 'Found by order number',
+		methodReference: 'Found by bank reference or transaction code',
 		methodManual: 'Linked manually',
 		assign: 'Link an order',
 		searchLabel: 'Search orders',
-		searchPlaceholder: 'Order number or item',
+		searchPlaceholder: 'Order number, merchant or item',
 		sameAmount: 'Orders with the same amount. Type to search all orders.',
 		methodAmount: 'Fits by amount and date',
 		searchEmpty: 'No order found',

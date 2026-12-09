@@ -195,6 +195,8 @@ class TransactionOut(ORM):
     suggestion_confidence: float | None = None
     # Linked merchant order: "confirmed" wins over "suggested"
     order_link: Literal["confirmed", "suggested"] | None = None
+    # Real merchant behind a payment service (PayPal) from a confirmed order link
+    linked_merchant: str | None = None
 
 
 class TransactionAccount(ORM):
@@ -556,8 +558,8 @@ class SyncJobOut(BaseModel):
 
 
 class MerchantAccountIn(BaseModel):
-    kind: Literal["amazon"] = "amazon"
-    name: str = Field("Amazon", min_length=1, max_length=100)
+    kind: Literal["amazon", "paypal"] = "amazon"
+    name: str | None = Field(None, min_length=1, max_length=100)  # default: the kind's name
     match_pattern: str | None = Field(None, min_length=1, max_length=255)
 
 
@@ -598,6 +600,7 @@ class MerchantOrderSummaryOut(BaseModel):
     status: str
     item_count: int
     first_item: str | None
+    counterparty: str | None
     linked: bool
 
 
@@ -613,6 +616,7 @@ class LinkedOrderOut(BaseModel):
     id: int
     merchant_id: int
     merchant_name: str
+    merchant_kind: str
     order_number: str
     order_date: date
     total: Decimal
@@ -620,6 +624,7 @@ class LinkedOrderOut(BaseModel):
     status: str
     payment_method: str
     refunded: Decimal | None
+    counterparty: str | None
     items: list[MerchantOrderItemOut]
 
 

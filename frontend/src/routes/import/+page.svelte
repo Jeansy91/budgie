@@ -3,7 +3,7 @@
 	import CsvMapping from '#lib/CsvMapping.svelte';
 	import { MiddleTruncate, Select, type SelectOption } from '#lib/ui/index.ts';
 	import BankSync from '#lib/BankSync.svelte';
-	import AmazonImport from '#lib/AmazonImport.svelte';
+	import MerchantImport from '#lib/MerchantImport.svelte';
 	import { iban, money } from '#lib/format.ts';
 	import { groupAccountsByBank } from '#lib/accounts.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
@@ -179,7 +179,10 @@
 		{/if}
 	{/each}
 
-	<AmazonImport />
+	<div class="merchants">
+		<MerchantImport kind="paypal" />
+		<MerchantImport kind="amazon" />
+	</div>
 
 	{#if profiles.length}
 		<h2 class="section">{t('import.profiles')}</h2>
@@ -216,6 +219,13 @@
 </div>
 
 <style>
+	.merchants {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+		gap: 2rem;
+		margin-top: 2rem;
+		align-items: start;
+	}
 	/* Bank sync and CSV import side by side on wide containers */
 	.top {
 		display: grid;

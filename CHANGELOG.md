@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Merchant accounts (Amazon): upload Amazon's personal data export (ZIP or order-history CSV, old and February 2026 layouts) and Budgie stores the orders and items. Bank transactions are linked to orders automatically when the order number appears in the purpose, and suggested when amount and date fit; suggestions can be confirmed or rejected, and orders can be linked by hand. The transaction details show the linked orders and items. Addresses, buyer names and tracking numbers are not stored.
+- Merchant accounts (PayPal): upload PayPal's activity report (CSV, or a ZIP containing it; German and English, comma, semicolon or tab separated) on the import page; the account is created with the first upload. Bank debits are linked to the PayPal payments by the bank reference or transaction code in the purpose, and suggested by amount and date (merchant name as tie-breaker); payments funded from the PayPal balance or a card are skipped. The real merchant is shown in the transaction list (with a "via PayPal" hint, unless a custom name is set) and in the details, is found by the search, and replaces "PayPal" as the payee for the AI categorization. Confirming a link or importing a report recategorizes the affected transactions that were not categorized manually or by a rule. E-mail addresses, shipping addresses, phone numbers and notes are not stored.
 
 ### Fixed
 
@@ -17,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The Amazon import no longer needs a separate step to create the merchant account: it is created with the first upload, like the PayPal account.
 - While a bank sync runs, a compact card shows the account being fetched, a progress bar and a cancel button.
 - The login hint of a bank connection is shown as a masked value ("Login ••••1234").
 - The hint for turning on automatic fetching is shown until a manual sync stored the bank settings, whatever the bank's TAN method.

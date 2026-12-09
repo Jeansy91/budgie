@@ -1,4 +1,4 @@
-"""Merchant accounts (Amazon): order import and linking of orders to transactions."""
+"""Merchant accounts (Amazon, PayPal): order import and linking of orders to transactions."""
 
 import re
 from decimal import Decimal
@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..deps import DB, CurrentUser, visible_account_ids
 from ..i18n import http_error
-from ..merchants.amazon import UnknownFormatError, parse_export
+from ..merchants import amazon, paypal
+from ..merchants.categorize import categorize_linked
+from ..merchants.common import UnknownFormatError
 from ..merchants.matching import match
 from ..merchants.store import store_export
 from ..models import (
@@ -39,7 +41,9 @@ from .transactions import get_transaction
 
 router = APIRouter(tags=["merchants"])
 
-DEFAULT_PATTERN = "amazon|amzn"
+DEFAULT_PATTERNS = {"amazon": "amazon|amzn", "paypal": "paypal"}
+DEFAULT_NAMES = {"amazon": "Amazon", "paypal": "PayPal"}
+PARSERS = {"amazon": amazon.parse_export, "paypal": paypal.parse_export}
 
 
 def _check_pattern(pattern: str) -> None:
@@ -114,10 +118,13 @@ def list_merchants(db: DB, user: CurrentUser):
 
 @router.post("/merchants", response_model=MerchantAccountOut, status_code=201)
 def create_merchant(data: MerchantAccountIn, db: DB, user: CurrentUser):
-    pattern = (data.match_pattern or DEFAULT_PATTERN).strip()
+    pattern = (data.match_pattern or DEFAULT_PATTERNS[data.kind]).strip()
     _check_pattern(pattern)
     merchant = MerchantAccount(
-        household_id=user.household_id, kind=data.kind, name=data.name.strip() or "Amazon", match_pattern=pattern
+        household_id=user.household_id,
+        kind=data.kind,
+        name=(data.name or "").strip() or DEFAULT_NAMES[data.kind],
+        match_pattern=pattern,
     )
     db.add(merchant)
     db.commit()
@@ -150,11 +157,12 @@ async def import_orders(merchant_id: int, db: DB, user: CurrentUser, file: Annot
     merchant = _get_merchant(db, user, merchant_id)
     raw = await _read(file)
     try:
-        parsed = parse_export(raw)
+        parsed = PARSERS.get(merchant.kind, amazon.parse_export)(raw)
     except UnknownFormatError:
-        raise http_error(status.HTTP_400_BAD_REQUEST, "merchants.unknown_format") from None
+        raise http_error(status.HTTP_400_BAD_REQUEST, f"merchants.unknown_format.{merchant.kind}") from None
     result = store_export(db, merchant, parsed)
-    confirmed, suggested = match(db, user.household_id)
+    matched = match(db, user.household_id)
+    categorize_linked(db, user.household_id, matched.confirmed_transaction_ids)
     db.commit()
     return MerchantImportOut(
         orders_total=result.orders_total,
@@ -162,8 +170,8 @@ async def import_orders(merchant_id: int, db: DB, user: CurrentUser, file: Annot
         orders_updated=result.orders_updated,
         items=result.items,
         refunds=result.refunds,
-        links_confirmed=confirmed,
-        links_suggested=suggested,
+        links_confirmed=matched.confirmed,
+        links_suggested=matched.suggested,
     )
 
 
@@ -172,7 +180,7 @@ def list_orders(
     merchant_id: int,
     db: DB,
     user: CurrentUser,
-    q: str | None = Query(None, description="Order number or item name"),
+    q: str | None = Query(None, description="Order number, merchant or item name"),
     amount: Decimal | None = Query(None, description="Order total"),
     limit: int = Query(50, ge=1, le=500),
 ):
@@ -183,6 +191,7 @@ def list_orders(
         query = query.where(
             or_(
                 MerchantOrder.order_number.ilike(like),
+                MerchantOrder.counterparty.ilike(like),
                 exists().where(MerchantOrderItem.order_id == MerchantOrder.id, MerchantOrderItem.name.ilike(like)),
             )
         )
@@ -211,6 +220,7 @@ def list_orders(
             status=o.status,
             item_count=len(o.items),
             first_item=o.items[0].name if o.items else None,
+            counterparty=o.counterparty,
             linked=o.id in linked,
         )
         for o in orders
@@ -230,6 +240,7 @@ def _link_out(link: TransactionOrderLink) -> TransactionOrderLinkOut:
             id=order.id,
             merchant_id=order.merchant.id,
             merchant_name=order.merchant.name,
+            merchant_kind=order.merchant.kind,
             order_number=order.order_number,
             order_date=order.order_date,
             total=order.total,
@@ -237,6 +248,7 @@ def _link_out(link: TransactionOrderLink) -> TransactionOrderLinkOut:
             status=order.status,
             payment_method=order.payment_method,
             refunded=order.refunded,
+            counterparty=order.counterparty,
             items=[MerchantOrderItemOut.model_validate(i) for i in order.items],
         ),
     )
@@ -299,6 +311,8 @@ def add_transaction_order(transaction_id: int, data: TransactionOrderIn, db: DB,
         link = TransactionOrderLink(transaction_id=t.id, order_id=order.id)
         db.add(link)
     link.method, link.status = OrderLinkMethod.manual, OrderLinkStatus.confirmed
+    db.flush()
+    categorize_linked(db, user.household_id, [t.id])
     db.commit()
     return _link_out(_get_link(db, user, link.id))
 
@@ -307,6 +321,8 @@ def add_transaction_order(transaction_id: int, data: TransactionOrderIn, db: DB,
 def confirm_link(link_id: int, db: DB, user: CurrentUser):
     link = _get_link(db, user, link_id)
     link.status = OrderLinkStatus.confirmed
+    db.flush()
+    categorize_linked(db, user.household_id, [link.transaction_id])
     db.commit()
     return _link_out(_get_link(db, user, link_id))
 

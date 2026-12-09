@@ -72,12 +72,22 @@ MESSAGES: dict[str, dict[str, str]] = {
         "de": "Ungültiger regulärer Ausdruck: {error}",
         "en": "Invalid regular expression: {error}",
     },
-    "merchants.unknown_format": {
+    "merchants.unknown_format.amazon": {
         "de": (
             "Diese Datei sieht nicht nach einem Bestellexport aus. "
             "Bitte die ZIP-Datei oder die Bestellhistorie (CSV) hochladen."
         ),
         "en": "This file does not look like an order export. Please upload the ZIP file or the order history (CSV).",
+    },
+    "merchants.unknown_format.paypal": {
+        "de": (
+            "Diese Datei sieht nicht nach einem PayPal-Aktivitätsbericht aus. "
+            "Bitte die CSV-Datei aus „Aktivitäten“ → „Herunterladen“ (oder eine ZIP mit dieser CSV) hochladen."
+        ),
+        "en": (
+            "This file does not look like a PayPal activity report. "
+            "Please upload the CSV from “Activity” → “Download” (or a ZIP containing it)."
+        ),
     },
     # Transfers
     "transfers.name_required": {
