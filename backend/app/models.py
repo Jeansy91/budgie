@@ -390,7 +390,7 @@ class OrderLinkStatus(str, enum.Enum):
 
 
 class MerchantAccount(Base):
-    """A shop account whose order history is imported (currently only Amazon)."""
+    """A shop account whose order history is imported: Amazon orders or PayPal payments (`kind`)."""
 
     __tablename__ = "merchant_accounts"
 
@@ -409,7 +409,7 @@ class MerchantAccount(Base):
 
 
 class MerchantOrder(Base):
-    """An imported order. Addresses, buyer names and tracking numbers are deliberately not stored."""
+    """An imported order or PayPal payment. Addresses, buyer names and tracking numbers are deliberately not stored."""
 
     __tablename__ = "merchant_orders"
     __table_args__ = (UniqueConstraint("merchant_account_id", "order_number"),)
@@ -423,6 +423,9 @@ class MerchantOrder(Base):
     status: Mapped[str] = mapped_column(String(100), default="")
     payment_method: Mapped[str] = mapped_column(String(100), default="")
     refunded: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    # PayPal: the merchant that was actually paid, and the reference printed on the bank statement
+    counterparty: Mapped[str | None] = mapped_column(String(200))
+    bank_reference: Mapped[str | None] = mapped_column(String(40))
 
     merchant: Mapped[MerchantAccount] = relationship(back_populates="orders")
     items: Mapped[list[MerchantOrderItem]] = relationship(

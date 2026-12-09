@@ -10,7 +10,7 @@
 	import { api, confirmOrderLink, linkOrder, listMerchants, removeOrderLink, searchMerchantOrders, transactionOrders } from './api';
 	import CategorySelect from './CategorySelect.svelte';
 	import { Popover, RadioGroup, Select, Switch, type SelectOption } from './ui';
-	import { orderSearchAmount, showOrderSection, sortLinks } from './merchants';
+	import { hasAlias, linkedMerchant, orderSearchAmount, orderSectionTitleKey, showOrderSection, sortLinks, txName } from './merchants';
 	import { avatarColor, initials } from './colors';
 	import { categoryLabels, dateFormat, dateTime, day, money, monthLabel, percent, shiftMonth } from './format';
 	import { t } from './i18n/index.svelte';
@@ -287,6 +287,7 @@
 	function syncOrderLink() {
 		if (!tx) return;
 		tx.order_link = links.some((l) => l.status === 'confirmed') ? 'confirmed' : links.length ? 'suggested' : null;
+		tx.linked_merchant = linkedMerchant(links);
 		onchange?.(tx);
 	}
 
@@ -361,12 +362,12 @@
 		<div class="grip" aria-hidden="true"></div>
 		<header>
 			{#if tx}
-				<span class="avatar" style:background={avatarColor(tx.payee || tx.booking_text)}>
-					{initials(tx.payee || tx.booking_text)}
+				<span class="avatar" style:background={avatarColor(tx.linked_merchant || tx.payee || tx.booking_text)}>
+					{initials(tx.linked_merchant || tx.payee || tx.booking_text)}
 				</span>
 				<div class="title">
-					<h2 id="tx-detail-title">{tx.custom_name || tx.payee || tx.booking_text || t('detail.transaction')}</h2>
-					{#if tx.custom_name && (tx.payee || tx.booking_text)}
+					<h2 id="tx-detail-title">{txName(tx) || t('detail.transaction')}</h2>
+					{#if hasAlias(tx) && (tx.payee || tx.booking_text)}
 						<span class="sub original">{t('detail.originalName', { name: tx.payee || tx.booking_text })}</span>
 					{/if}
 					<span class="sub">{longDay.format(new Date(tx.booking_date + 'T12:00:00'))}</span>
@@ -487,15 +488,22 @@
 				<!-- Orders -->
 				{#if orderSection}
 					<section class="orders">
-						<h3>{t('orders.title')}</h3>
+						<h3>{t(orderSectionTitleKey(links))}</h3>
 						{#each links as l (l.link_id)}
 							{@const o = l.order}
 							<article class="order" class:suggested={l.status === 'suggested'}>
 								<div class="o-head">
 									<Package size={16} />
 									<div class="o-id">
-										<strong class="truncate" title={o.merchant_name}>{o.merchant_name}</strong>
-										<span class="mono faint-inline">{o.order_number}</span>
+										{#if o.counterparty}
+											<strong class="truncate" title={o.counterparty}>{o.counterparty}</strong>
+											<span class="faint-inline truncate">
+												{o.merchant_name} · <span class="mono" title={t('orders.paypalCode')}>{o.order_number}</span>
+											</span>
+										{:else}
+											<strong class="truncate" title={o.merchant_name}>{o.merchant_name}</strong>
+											<span class="mono faint-inline">{o.order_number}</span>
+										{/if}
 									</div>
 									{#if l.status === 'suggested'}
 										<span class="badge sug-badge" title={t('orders.suggestionHint')}>{t('orders.suggestion')}</span>
@@ -513,7 +521,13 @@
 								{#if l.status === 'suggested'}
 									<p class="hint o-hint">{t('orders.suggestionHint')}</p>
 								{:else if l.method !== 'amount'}
-									<p class="hint o-hint">{l.method === 'manual' ? t('orders.methodManual') : t('orders.methodNumber')}</p>
+									<p class="hint o-hint">
+										{l.method === 'manual'
+											? t('orders.methodManual')
+											: o.merchant_kind === 'paypal'
+												? t('orders.methodReference')
+												: t('orders.methodNumber')}
+									</p>
 								{/if}
 								{#if o.items.length}
 									<ul class="items">
@@ -525,7 +539,7 @@
 											</li>
 										{/each}
 									</ul>
-								{:else}
+								{:else if o.merchant_kind !== 'paypal'}
 									<p class="hint o-hint">{t('orders.noItems')}</p>
 								{/if}
 								<div class="o-actions">
@@ -575,7 +589,11 @@
 										{#each found as o (o.id)}
 											<button type="button" class="o-res" onclick={() => pickOrder(o)}>
 												<span class="r-top">
-													<span class="mono">{o.order_number}</span>
+													{#if o.counterparty}
+														<span class="r-name truncate">{o.counterparty}</span>
+													{:else}
+														<span class="mono">{o.order_number}</span>
+													{/if}
 													<span class="amount">{money(o.total, o.currency)}</span>
 												</span>
 												<span class="r-sub clamp-2">{o.first_item ?? ''}</span>
@@ -1261,7 +1279,12 @@
 		font-size: 0.85rem;
 	}
 	.r-top .amount {
+		flex: none;
 		font-weight: 650;
+	}
+	.r-name {
+		min-width: 0;
+		font-weight: 600;
 	}
 	.r-sub {
 		font-size: 0.78rem;

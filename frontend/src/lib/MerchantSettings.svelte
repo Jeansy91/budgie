@@ -1,15 +1,18 @@
 <script lang="ts">
 	import { createMerchant, deleteMerchant, listMerchants, updateMerchant } from './api';
 	import { dateTime, day } from './format';
-	import type { MerchantAccount } from './types';
+	import type { MerchantAccount, MerchantKind } from './types';
+	import { DEFAULT_PATTERNS } from './merchants';
 	import { t } from './i18n/index.svelte';
 	import ShoppingBag from '@lucide/svelte/icons/shopping-bag';
+	import Wallet from '@lucide/svelte/icons/wallet';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
-	/** Household settings for merchant accounts (Amazon): list, add, edit, delete. */
+	/** Household settings for merchant accounts (Amazon, PayPal): list, add, edit, delete. */
+	const KINDS: MerchantKind[] = ['amazon', 'paypal'];
 	let accounts = $state<MerchantAccount[]>([]);
 	let loaded = $state(false);
 	let error = $state('');
@@ -39,9 +42,9 @@
 		}
 	}
 
-	const add = () =>
+	const add = (kind: MerchantKind) =>
 		run(async () => {
-			const created = await createMerchant({ kind: 'amazon', name: 'Amazon' });
+			const created = await createMerchant({ kind });
 			accounts = [...accounts, created];
 			draft = null;
 		});
@@ -91,7 +94,10 @@
 					<li>
 						<div class="row-head">
 							<div class="who">
-								<strong class="truncate" title={a.name}>{a.name}</strong>
+								<strong class="name">
+									{#if a.kind === 'paypal'}<Wallet size={15} />{:else}<ShoppingBag size={15} />{/if}
+									<span class="truncate" title={a.name}>{a.name}</span>
+								</strong>
 								<span class="stats muted small">
 									<span>{t('merchants.stats.orders', { count: a.orders_count })}</span>
 									<span>{t('merchants.stats.linked', { count: a.linked_count })}</span>
@@ -129,7 +135,7 @@
 										{t('merchants.patternLabel')}
 										<input bind:value={draft.match_pattern} maxlength="255" spellcheck="false" autocomplete="off" class="mono" />
 									</label>
-									<p class="muted small">{t('merchants.patternHint')}</p>
+									<p class="muted small">{t('merchants.patternHint', { pattern: DEFAULT_PATTERNS[a.kind] })}</p>
 								</details>
 								{#if confirmId === a.id}
 									<div class="confirm" role="alertdialog" aria-label={t('merchants.deleteYes')}>
@@ -156,10 +162,12 @@
 		{/if}
 
 		<div class="foot">
-			<button type="button" class="secondary add" disabled={busy} onclick={add}>
-				<Plus size={15} />
-				{t('merchants.add')}
-			</button>
+			{#each KINDS as kind (kind)}
+				<button type="button" class="secondary add" disabled={busy} onclick={() => add(kind)}>
+					<Plus size={15} />
+					{t(`merchants.add.${kind}`)}
+				</button>
+			{/each}
 			{#if notice}<span class="saved small"><Check size={15} /> {notice}</span>{/if}
 		</div>
 	{/if}
@@ -202,6 +210,17 @@
 		display: flex;
 		align-items: flex-start;
 		gap: 0.75rem;
+	}
+	.name {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-width: 0;
+		color: var(--text);
+	}
+	.name > :global(svg) {
+		flex: none;
+		color: var(--accent-strong);
 	}
 	.who {
 		flex: 1;

@@ -1,4 +1,5 @@
 export type OrderLinkStatus = 'confirmed' | 'suggested';
+export type MerchantKind = 'amazon' | 'paypal';
 
 export type Kind = 'expense' | 'income' | 'transfer';
 
@@ -77,6 +78,8 @@ export interface Transaction {
 	suggestion_confidence: number | null;
 	/** Linked merchant order: confirmed wins over suggested */
 	order_link: OrderLinkStatus | null;
+	/** Real merchant behind a payment service (PayPal), from a confirmed order link */
+	linked_merchant: string | null;
 }
 
 /** Everything stored about a transaction (GET /transactions/{id}) */
@@ -280,7 +283,7 @@ export interface SyncJob {
 
 export interface MerchantAccount {
 	id: number;
-	kind: 'amazon';
+	kind: MerchantKind;
 	name: string;
 	match_pattern: string;
 	orders_count: number;
@@ -311,6 +314,8 @@ export interface MerchantOrderSummary {
 	status: string;
 	item_count: number;
 	first_item: string | null;
+	/** PayPal: the merchant that was paid */
+	counterparty: string | null;
 	linked: boolean;
 }
 
@@ -326,6 +331,7 @@ export interface MerchantOrder {
 	id: number;
 	merchant_id: number;
 	merchant_name: string;
+	merchant_kind: MerchantKind;
 	order_number: string;
 	order_date: string;
 	total: string;
@@ -333,6 +339,7 @@ export interface MerchantOrder {
 	status: string;
 	payment_method: string;
 	refunded: string | null;
+	counterparty: string | null;
 	items: MerchantOrderItem[];
 }
 

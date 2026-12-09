@@ -470,6 +470,7 @@ def test_order_search(admin, merchant):
         "status",
         "item_count",
         "first_item",
+        "counterparty",
         "linked",
     }
     by_name = admin.get(f"/api/merchants/{merchant}/orders", params={"q": "gadget"}).json()

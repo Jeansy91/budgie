@@ -109,11 +109,12 @@ def store_transactions(
     # An IBAN match with another own account is the strongest signal, so it comes first
     by_transfer = detect_transfers(db, household_id, new)
     by_rules = apply_rules(db, household_id, new)
+    # Link new transactions to imported merchant orders (a no-op without merchant accounts).
+    # Before the AI runs, which looks at the real merchant behind a PayPal payment.
+    match_orders(db, household_id, new)
     # Whatever no rule matches is categorized by the AI. Uncertain cases go to
     # the language model in the background after the commit, if configured.
     result = ai.categorize(db, household_id, new)
-    # Link new transactions to imported merchant orders (a no-op without merchant accounts)
-    match_orders(db, household_id, new)
     batch.rows_categorized = by_transfer + by_rules + result.assigned
     if result.unsure_ids:
         ids = result.unsure_ids

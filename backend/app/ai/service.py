@@ -9,11 +9,21 @@ from collections.abc import Callable, Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 
-from sqlalchemy import delete, event, select
+from sqlalchemy import delete, event, func, select
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
-from ..models import Account, Category, CategoryKind, CategorySource, ClassifierModel, Transaction
+from ..models import (
+    Account,
+    Category,
+    CategoryKind,
+    CategorySource,
+    ClassifierModel,
+    MerchantOrder,
+    OrderLinkStatus,
+    Transaction,
+    TransactionOrderLink,
+)
 from . import llm
 from .classifier import WEIGHT_EXAMPLE, WEIGHT_MANUAL, WEIGHT_RULE, Classifier, Sample, cross_validate, train
 from .examples import EXAMPLES
@@ -27,8 +37,31 @@ SYNC = False
 RETRAIN_DELAY = 3.0
 
 
-def tx_text(t: Transaction) -> TxText:
+def tx_text(t: Transaction, counterparty: str | None = None) -> TxText:
+    """What the classifier sees. A confirmed merchant order (PayPal) replaces the payee by the real merchant."""
+    if counterparty:
+        # The payment service's own name is left out: it says nothing about the category
+        return TxText(counterparty, t.booking_text or "", t.purpose or "", t.amount, t.booking_date)
     return TxText(t.payee or "", t.booking_text or "", t.purpose or "", t.amount, t.booking_date)
+
+
+def counterparties(db: Session, transaction_ids: Iterable[int]) -> dict[int, str]:
+    """Real merchant per transaction with a confirmed link to an order that has one (batched, not per transaction)."""
+    ids = list(transaction_ids)
+    found: dict[int, str] = {}
+    for start in range(0, len(ids), 5000):
+        rows = db.execute(
+            select(TransactionOrderLink.transaction_id, func.min(MerchantOrder.counterparty))
+            .join(MerchantOrder, MerchantOrder.id == TransactionOrderLink.order_id)
+            .where(
+                TransactionOrderLink.transaction_id.in_(ids[start : start + 5000]),
+                TransactionOrderLink.status == OrderLinkStatus.confirmed,
+                MerchantOrder.counterparty.is_not(None),
+            )
+            .group_by(TransactionOrderLink.transaction_id)
+        )
+        found.update({tid: name for tid, name in rows if name})
+    return found
 
 
 # --- Categories -----------------------------------------------------------
@@ -74,8 +107,13 @@ def collect_samples(db: Session, household_id: int, idx: CategoryIndex) -> tuple
             Transaction.category_source.in_([CategorySource.manual, CategorySource.rule]),
         )
     ).all()
+    real = counterparties(db, (t.id for t in rows))
     samples = [
-        Sample(tx_text(t), t.category_id, WEIGHT_MANUAL if t.category_source == CategorySource.manual else WEIGHT_RULE)
+        Sample(
+            tx_text(t, real.get(t.id)),
+            t.category_id,
+            WEIGHT_MANUAL if t.category_source == CategorySource.manual else WEIGHT_RULE,
+        )
         for t in rows
         if t.category_id in idx.kinds
     ]
@@ -192,7 +230,9 @@ def categorize(
     if model is None:
         return result
     idx = category_index(db, household_id)
-    for t, p in zip(todo, model.predict([tx_text(t) for t in todo], idx.exclude()), strict=True):
+    real = counterparties(db, (t.id for t in todo if t.id is not None))
+    texts = [tx_text(t, real.get(t.id)) for t in todo]
+    for t, p in zip(todo, model.predict(texts, idx.exclude()), strict=True):
         if p.category_id not in idx.kinds:
             continue  # Category has been deleted in the meantime
         if p.confidence >= settings.ai_auto_threshold:
@@ -312,6 +352,7 @@ def _llm_job(household_id: int, transaction_ids: list[int]) -> None:
             idx = category_index(db, household_id)
             label_to_id = {label: cid for cid, label in idx.labels.items()}
             model = load_model(db, household_id, train_if_missing=False)
+            real = counterparties(db, ids)
             for tid in ids:
                 t = db.get(Transaction, tid)
                 if t is None or t.category_id is not None:
@@ -322,9 +363,10 @@ def _llm_job(household_id: int, transaction_ids: list[int]) -> None:
                 labels = [label for cid, label in idx.labels.items() if cid not in banned]
                 hints = []
                 if model is not None:
-                    hints = [idx.labels[p.category_id] for p in model.top(tx_text(t)) if p.category_id in idx.labels]
+                    top = model.top(tx_text(t, real.get(tid)))
+                    hints = [idx.labels[p.category_id] for p in top if p.category_id in idx.labels]
                 try:
-                    label = llm.classify(tx_text(t), labels, hints)
+                    label = llm.classify(tx_text(t, real.get(tid)), labels, hints)
                 except llm.LlmError as exc:
                     progress.failed += 1
                     progress.last_error = str(exc)

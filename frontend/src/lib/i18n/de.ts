@@ -80,13 +80,14 @@ const de = {
 		allCategories: 'Alle Kategorien',
 		allOfMain: 'alle',
 		count: { one: '{count} Buchung', other: '{count} Buchungen' },
-		searchPlaceholder: 'Empfänger, Zweck, Name oder Notiz suchen',
+		searchPlaceholder: 'Empfänger, Händler, Zweck, Name oder Notiz suchen',
 		onlyUncategorized: 'Nur ohne Kategorie',
 		hideTransfers: 'Umbuchungen ausblenden',
 		aiReviewTitle: 'Zuordnungen und Vorschläge der KI, die noch niemand bestätigt hat',
 		aiReview: 'KI prüfen',
 		empty: 'Keine Buchungen für diese Filter.',
 		rowLabel: '{payee}, {amount} – Details anzeigen',
+		viaPaypal: 'über PayPal',
 		suggestionTitle: 'Vorschlag der KI mit einem Klick übernehmen: {category}',
 		suggestion: 'Vorschlag:',
 		accept: 'Übernehmen',
@@ -479,9 +480,9 @@ const de = {
 	merchants: {
 		title: 'Händlerkonten',
 		intro:
-			'Lade deine Amazon-Bestellungen hoch, damit Budgie Buchungen den passenden Bestellungen zuordnet. Gespeichert werden nur Bestellnummer, Datum, Betrag, Status, Zahlungsart und Artikel, keine Adressen oder Namen.',
+			'Lade deine Amazon-Bestellungen oder deinen PayPal-Aktivitätsbericht hoch, damit Budgie Buchungen den passenden Bestellungen oder Zahlungen zuordnet. Gespeichert werden nur Nummer, Datum, Betrag, Status, Zahlungsart, Händlername und Artikel, keine Adressen, E-Mail-Adressen oder Notizen.',
 		empty: 'Noch kein Händlerkonto.',
-		add: 'Amazon-Konto hinzufügen',
+		add: { amazon: 'Amazon-Konto hinzufügen', paypal: 'PayPal-Konto hinzufügen' },
 		nameLabel: 'Name des Händlerkontos',
 		stats: {
 			orders: { one: '{count} Bestellung', other: '{count} Bestellungen' },
@@ -494,12 +495,17 @@ const de = {
 		advanced: 'Erweitert',
 		patternLabel: 'Suchmuster für Buchungen',
 		patternHint:
-			'Budgie prüft nur Buchungen, deren Empfänger oder Verwendungszweck zu diesem Muster passen (regulärer Ausdruck, Groß- und Kleinschreibung egal). Standard: amazon|amzn.',
+			'Budgie prüft nur Buchungen, deren Empfänger oder Verwendungszweck zu diesem Muster passen (regulärer Ausdruck, Groß- und Kleinschreibung egal). Standard: {pattern}',
 		save: 'Speichern',
 		saved: 'Gespeichert.',
 		edit: 'Bearbeiten',
 		deleteConfirm: '„{name}“ mit allen Bestellungen und Zuordnungen löschen? Die Buchungen bleiben erhalten.',
 		deleteYes: 'Endgültig löschen'
+	},
+	merchantImport: {
+		merchant: 'Händlerkonto',
+		importing: 'Importiere …',
+		toTransactions: 'Zu den Buchungen'
 	},
 	amazon: {
 		title: 'Amazon-Bestellungen',
@@ -510,11 +516,6 @@ const de = {
 		step3: 'Nach einigen Tagen kommt eine E-Mail. Lade die ZIP-Datei herunter und lade sie hier hoch, ohne sie zu entpacken.',
 		openLink: 'Amazon: Meine Daten anfordern',
 		drop: 'ZIP- oder CSV-Datei hier ablegen',
-		importing: 'Importiere …',
-		merchant: 'Händlerkonto',
-		create: 'Amazon-Konto anlegen',
-		createHint: 'Für den Import brauchst du ein Händlerkonto.',
-		resultTitle: 'Import abgeschlossen',
 		stat: {
 			ordersNew: { one: 'Bestellung neu', other: 'Bestellungen neu' },
 			ordersUpdated: { one: 'aktualisiert', other: 'aktualisiert' },
@@ -522,11 +523,31 @@ const de = {
 			refunds: { one: 'Erstattung', other: 'Erstattungen' },
 			linked: { one: 'automatisch zugeordnet', other: 'automatisch zugeordnet' },
 			suggested: { one: 'Vorschlag zu prüfen', other: 'Vorschläge zu prüfen' }
-		},
-		toTransactions: 'Zu den Buchungen'
+		}
+	},
+	paypal: {
+		title: 'PayPal-Zahlungen',
+		intro:
+			'Auf dem Kontoauszug steht bei PayPal nur „PayPal“. Mit deinem Aktivitätsbericht zeigt Budgie den echten Händler und nutzt ihn für die Kategorisierung.',
+		stepsTitle: 'So bekommst du die Datei',
+		step1: 'Öffne bei PayPal „Aktivitäten“ (Link unten) und wähle „Herunterladen“.',
+		step2: 'Wähle „Alle Transaktionen“, den Zeitraum und als Format „CSV“.',
+		step3: 'Lade die CSV-Datei hier hoch. Eine ZIP-Datei mit der CSV geht auch.',
+		openLink: 'PayPal: Aktivitäten öffnen',
+		drop: 'CSV- oder ZIP-Datei hier ablegen',
+		stat: {
+			ordersNew: { one: 'Zahlung neu', other: 'Zahlungen neu' },
+			ordersUpdated: { one: 'aktualisiert', other: 'aktualisiert' },
+			items: { one: 'Artikel', other: 'Artikel' },
+			refunds: { one: 'Erstattung', other: 'Erstattungen' },
+			linked: { one: 'automatisch zugeordnet', other: 'automatisch zugeordnet' },
+			suggested: { one: 'Vorschlag zu prüfen', other: 'Vorschläge zu prüfen' }
+		}
 	},
 	orders: {
 		title: 'Bestellung',
+		titlePaypal: 'PayPal-Zahlung',
+		paypalCode: 'PayPal-Transaktionscode',
 		suggestion: 'Vorschlag',
 		suggestionHint: 'Passt nach Betrag und Datum',
 		matches: 'Passt',
@@ -536,10 +557,11 @@ const de = {
 		total: 'Summe',
 		noItems: 'Keine Artikel gespeichert',
 		methodNumber: 'Über die Bestellnummer erkannt',
+		methodReference: 'Über Bankreferenz oder Transaktionscode erkannt',
 		methodManual: 'Von Hand zugeordnet',
 		assign: 'Bestellung zuordnen',
 		searchLabel: 'Bestellung suchen',
-		searchPlaceholder: 'Bestellnummer oder Artikel',
+		searchPlaceholder: 'Bestellnummer, Händler oder Artikel',
 		sameAmount: 'Bestellungen mit gleichem Betrag. Tippe, um alle zu durchsuchen.',
 		methodAmount: 'Passt nach Betrag und Datum',
 		searchEmpty: 'Keine Bestellung gefunden',

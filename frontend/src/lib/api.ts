@@ -1,6 +1,6 @@
 import { goto } from '$app/navigation';
 import { getLocale, t } from './i18n/index.svelte';
-import type { MerchantAccount, MerchantImportResult, MerchantOrderSummary, TransactionOrderLink } from './types';
+import type { MerchantAccount, MerchantKind, MerchantImportResult, MerchantOrderSummary, TransactionOrderLink } from './types';
 
 export class ApiError extends Error {
 	constructor(
@@ -85,13 +85,14 @@ export async function api<T = unknown>(
 	return body as T;
 }
 
-// --- Merchant accounts (Amazon orders) -----------------------------------------
+// --- Merchant accounts (Amazon orders, PayPal payments) -----------------------------------------
 
 export const AMAZON_EXPORT_URL = 'https://www.amazon.de/hz/privacy-central/data-requests/preview.html';
+export const PAYPAL_ACTIVITY_URL = 'https://www.paypal.com/myaccount/transactions/';
 
 export const listMerchants = () => api<MerchantAccount[]>('/merchants');
 
-export const createMerchant = (body: { kind: 'amazon'; name?: string; match_pattern?: string }) =>
+export const createMerchant = (body: { kind: MerchantKind; name?: string; match_pattern?: string }) =>
 	api<MerchantAccount>('/merchants', { method: 'POST', body });
 
 export const updateMerchant = (id: number, body: { name?: string; match_pattern?: string }) =>

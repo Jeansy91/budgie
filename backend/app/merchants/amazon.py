@@ -12,23 +12,39 @@ and tracking numbers are never looked at, let alone stored.
 
 from __future__ import annotations
 
-import csv
 import fnmatch
 import io
-import re
 import zipfile
-from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
-MAX_MEMBER_BYTES = 50 * 1024 * 1024  # zip-bomb guard: larger members are skipped
-MAX_ZIP_DEPTH = 2  # ZIP inside ZIP inside ZIP
-MAX_TOTAL_BYTES = 200 * 1024 * 1024  # everything read from one upload
+from .common import (
+    MAX_MEMBER_BYTES,
+    MAX_TOTAL_BYTES,
+    MAX_ZIP_DEPTH,
+    ParsedExport,
+    ParsedItem,
+    ParsedOrder,
+    UnknownFormatError,
+    clean,
+    compact,
+    parse_date,
+    parse_number,
+    read_rows,
+)
+
+__all__ = [
+    "ParsedExport",
+    "ParsedItem",
+    "ParsedOrder",
+    "UnknownFormatError",
+    "parse_date",
+    "parse_export",
+    "parse_number",
+]
 
 HISTORY_PATTERNS = ("retail.orderhistory*.csv", "order history*.csv")
 REFUND_PATTERNS = ("retail.ordersreturned.payments*.csv", "retail.customerreturns*.csv", "refund details*.csv")
-
-NO_VALUE = {"", "not available", "not applicable", "n/a", "na", "none", "null"}
 
 # Field → accepted headers (compact form), in order of preference
 ALIASES: dict[str, tuple[str, ...]] = {
@@ -47,134 +63,18 @@ REFUND_ORDER = ("orderid", "ordernumber")
 REFUND_AMOUNT = ("refundamount", "amountrefunded", "refundedamount", "totalrefundamount")
 
 
-class UnknownFormatError(ValueError):
-    """The upload is not a recognizable order export."""
-
-
-@dataclass
-class ParsedItem:
-    name: str
-    asin: str | None = None
-    quantity: int = 1
-    amount: Decimal | None = None
-    ship_date: date | None = None
-
-
-@dataclass
-class ParsedOrder:
-    order_number: str
-    order_date: date
-    total: Decimal
-    currency: str = "EUR"
-    status: str = ""
-    payment_method: str = ""
-    items: list[ParsedItem] = field(default_factory=list)
-
-
-@dataclass
-class ParsedExport:
-    orders: list[ParsedOrder]
-    refunds: dict[str, Decimal]  # order number → refunded amount
-
-
-# --- Values ---------------------------------------------------------------
-
-
-def _clean(value: str | None) -> str | None:
-    """Stripped text, or None for empty and "not available" style values."""
-    if value is None:
-        return None
-    value = value.strip()
-    return None if value.lower() in NO_VALUE else value
-
-
-def parse_number(value: str | None) -> Decimal | None:
-    """Amount from "12.99", "12,99", "1.234,56", "1,234.56", "-5,00" or "€ 12,99 EUR"."""
-    text = _clean(value)
-    if text is None:
-        return None
-    negative = "-" in text or (text.startswith("(") and text.endswith(")"))
-    digits = re.sub(r"[^\d.,]", "", text)
-    if not re.search(r"\d", digits):
-        return None
-    last_dot, last_comma = digits.rfind("."), digits.rfind(",")
-    if last_dot >= 0 and last_comma >= 0:
-        decimal_sep = "." if last_dot > last_comma else ","
-    elif last_comma >= 0:
-        decimal_sep = "," if digits.count(",") == 1 else ""
-    elif last_dot >= 0:
-        decimal_sep = "." if digits.count(".") == 1 else ""
-    else:
-        decimal_sep = ""
-    if decimal_sep:
-        whole, _, frac = digits.rpartition(decimal_sep)
-        digits = re.sub(r"[.,]", "", whole) + "." + frac
-    else:
-        digits = re.sub(r"[.,]", "", digits)
-    try:
-        number = Decimal(digits)
-    except InvalidOperation:
-        return None
-    return -number if negative else number
-
-
-_ISO_DATE = re.compile(r"^\s*(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
-_DE_DATE = re.compile(r"^\s*(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d)")
-_US_DATE = re.compile(r"^\s*(\d{1,2})/(\d{1,2})/(\d{4})(?!\d)")
-
-
-def parse_date(value: str | None) -> date | None:
-    """The date part of an ISO date(time), "04.03.2025" or US "03/04/2025"; no timezone shift."""
-    text = _clean(value)
-    if text is None:
-        return None
-    try:
-        if m := _ISO_DATE.match(text):
-            return date(int(m[1]), int(m[2]), int(m[3]))
-        if m := _DE_DATE.match(text):
-            return date(int(m[3]), int(m[2]), int(m[1]))
-        if m := _US_DATE.match(text):
-            return date(int(m[3]), int(m[1]), int(m[2]))
-    except ValueError:
-        return None
-    return None
-
-
-def _compact(header: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", header.strip().lower())
-
-
 # --- CSV ------------------------------------------------------------------
 
 
-def _decode(raw: bytes) -> str:
-    try:
-        return raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return raw.decode("cp1252", errors="replace")
-
-
-def _read_rows(raw: bytes) -> tuple[list[str], list[list[str]]]:
-    """Header and rows of a CSV file with sniffed delimiter."""
-    text = _decode(raw)
-    first = text.split("\n", 1)[0]
-    delimiter = max(",;", key=lambda d: len(next(csv.reader([first], delimiter=d), [])))
-    reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
-    rows = [r for r in reader if any(c.strip() for c in r)]
-    if not rows:
-        return [], []
-    return rows[0], rows[1:]
-
-
 def _column_index(header: list[str]) -> dict[str, int]:
-    compact: dict[str, int] = {}
+    index: dict[str, int] = {}
     for i, h in enumerate(header):
-        compact.setdefault(_compact(h), i)
+        index.setdefault(compact(h), i)
     found: dict[str, int] = {}
     for key, aliases in ALIASES.items():
         for alias in aliases:
-            if alias in compact:
-                found[key] = compact[alias]
+            if alias in index:
+                found[key] = index[alias]
                 break
     return found
 
@@ -195,7 +95,7 @@ def parse_history_rows(header: list[str], rows: list[list[str]]) -> list[tuple[s
             i = columns.get(key)
             return row[i] if i is not None and i < len(row) else None
 
-        number = _clean(cell("order"))
+        number = clean(cell("order"))
         order_date = parse_date(cell("date"))
         if number is None or order_date is None:
             continue
@@ -204,19 +104,19 @@ def parse_history_rows(header: list[str], rows: list[list[str]]) -> list[tuple[s
 
 
 def _parse_refunds(raw: bytes) -> dict[str, Decimal]:
-    header, rows = _read_rows(raw)
-    compact: dict[str, int] = {}
+    header, rows = read_rows(raw)
+    index: dict[str, int] = {}
     for i, h in enumerate(header):
-        compact.setdefault(_compact(h), i)
-    order_i = next((compact[a] for a in REFUND_ORDER if a in compact), None)
-    amount_i = next((compact[a] for a in REFUND_AMOUNT if a in compact), None)
+        index.setdefault(compact(h), i)
+    order_i = next((index[a] for a in REFUND_ORDER if a in index), None)
+    amount_i = next((index[a] for a in REFUND_AMOUNT if a in index), None)
     if order_i is None or amount_i is None:
         return {}
     refunds: dict[str, Decimal] = {}
     for row in rows:
         if max(order_i, amount_i) >= len(row):
             continue
-        number = _clean(row[order_i])
+        number = clean(row[order_i])
         amount = parse_number(row[amount_i])
         if number and amount:
             refunds[number] = refunds.get(number, Decimal(0)) + abs(amount)
@@ -286,7 +186,7 @@ def parse_export(raw: bytes) -> ParsedExport:
     lines: list[tuple[str, date, dict[str, str | None]]] = []
     recognized = False
     for data in history_files:
-        header, rows = _read_rows(data)
+        header, rows = read_rows(data)
         if _is_history(_column_index(header)):
             recognized = True
             lines += parse_history_rows(header, rows)
@@ -298,21 +198,21 @@ def parse_export(raw: bytes) -> ParsedExport:
         total_line = parse_number(f["total"])
         order = orders.get(number)
         if order is None:
-            currency = (_clean(f["currency"]) or "EUR").upper()[:3]
+            currency = (clean(f["currency"]) or "EUR").upper()[:3]
             order = orders[number] = ParsedOrder(
                 order_number=number,
                 order_date=order_date,
                 total=Decimal(0),
                 currency=currency,
-                status=(_clean(f["status"]) or "")[:100],
-                payment_method=(_clean(f["payment"]) or "")[:100],
+                status=(clean(f["status"]) or "")[:100],
+                payment_method=(clean(f["payment"]) or "")[:100],
             )
         if total_line is not None:
             order.total += total_line
-        name = _clean(f["name"])
+        name = clean(f["name"])
         if name is not None:
             quantity = parse_number(f["quantity"])
-            asin = _clean(f["asin"])
+            asin = clean(f["asin"])
             order.items.append(
                 ParsedItem(
                     name=name,
