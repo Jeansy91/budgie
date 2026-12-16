@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
 ### Added
 
 - Merchant accounts (Amazon): upload Amazon's personal data export (ZIP or order-history CSV, old and February 2026 layouts) and Budgie stores the orders and items. Bank transactions are linked to orders automatically when the order number appears in the purpose, and suggested when amount and date fit; suggestions can be confirmed or rejected, and orders can be linked by hand. The transaction details show the linked orders and items. Addresses, buyer names and tracking numbers are not stored.
@@ -26,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - While a bank sync runs, a compact card shows the account being fetched, a progress bar and a cancel button.
 - The login hint of a bank connection is shown as a masked value ("Login ••••1234").
 - The hint for turning on automatic fetching is shown until a manual sync stored the bank settings, whatever the bank's TAN method.
+- Frontend linting uses ESLint 10; minor and patch updates of backend and frontend dependencies, the Python base image and GitHub Actions.
 
 ## [0.3.0] - 2026-11-27
 
@@ -91,7 +94,8 @@ First public release.
 - German and English user interface, light and dark mode, mobile layout.
 - Prebuilt `linux/amd64` images on GHCR (`budgie-api`, `budgie-web`) and a Docker Compose setup for Traefik.
 
-[Unreleased]: https://github.com/Jeansy91/budgie/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Jeansy91/budgie/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Jeansy91/budgie/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Jeansy91/budgie/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Jeansy91/budgie/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Jeansy91/budgie/releases/tag/v0.1.0
