@@ -412,7 +412,7 @@ const de = {
 		sections: {
 			accounts: 'Konten',
 			transfers: 'Umbuchungen',
-			merchants: 'Amazon und PayPal',
+			merchants: 'Shops & Zahlungsdienste',
 			budgetMonth: 'Budgetmonat',
 			ai: 'KI-Kategorisierung',
 			csvProfiles: 'CSV-Vorlagen',

@@ -396,7 +396,7 @@ const en: Messages = {
 		sections: {
 			accounts: 'Accounts',
 			transfers: 'Transfers',
-			merchants: 'Amazon and PayPal',
+			merchants: 'Shops & payment services',
 			budgetMonth: 'Budget month',
 			ai: 'AI categorization',
 			csvProfiles: 'CSV templates',
