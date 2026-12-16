@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The result of a bank sync is now a compact summary: totals at the top, one line per account with new transactions, and accounts without anything new grouped behind a toggle. With many accounts, the account list of a bank login collapses to a count.
 - The import and settings pages use the full width of wide screens. On the import page the bank sync and the CSV upload sit side by side; settings cards flow into columns.
 - The account list in the settings is grouped by bank and shows one compact row per account (IBAN, transactions, visibility, balance). Name and visibility are edited inline on demand.
+- The import page keeps compact cards: fetching transactions (PIN, TAN, progress, result), automatic fetching, adding, changing the TAN method and removing a bank login, and mapping the columns of an unknown CSV file now open in dialogs (bottom sheets on phones) instead of expanding inline. Each bank login has a "Fetch transactions" button and a more-actions menu, Amazon and PayPal are compact cards in two columns with a "to review" pill, and the account tiles are replaced by one line with the account count and links to the account and CSV template settings.
 
 ## [0.2.0] - 2026-11-27
 

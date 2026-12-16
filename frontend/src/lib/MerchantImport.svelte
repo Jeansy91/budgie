@@ -1,13 +1,15 @@
 <script lang="ts">
 	import { AMAZON_EXPORT_URL, PAYPAL_ACTIVITY_URL, createMerchant, getMerchantReview, importMerchantOrders, listMerchants } from './api';
 	import { importStats } from './merchants';
+	import { day } from './format';
 	import { MiddleTruncate, Select, type SelectOption } from './ui';
 	import { t } from './i18n/index.svelte';
 	import type { MerchantAccount, MerchantImportResult, MerchantKind } from './types';
 	import Upload from '@lucide/svelte/icons/upload';
 	import Check from '@lucide/svelte/icons/check';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
-	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 
 	/**
@@ -32,6 +34,10 @@
 	let mine = $derived(merchants.filter((m) => m.kind === kind));
 	let options = $derived<SelectOption<string>[]>(mine.map((m) => ({ value: String(m.id), label: m.name })));
 	let stats = $derived(result ? importStats(result.data) : []);
+	let current = $derived(mine.find((m) => String(m.id) === merchantId));
+	// Items waiting for the review page
+	let pending = $derived(openCounts ? openCounts.suggestions + openCounts.open : 0);
+	let showHelp = $state(false);
 
 	/** Counts come from the review endpoint (it knows the open orders); the merchant list only has the suggestions. */
 	async function loadCounts(id: string) {
@@ -86,65 +92,96 @@
 	}
 </script>
 
-<section class="merchant">
-	<h2 class="section first">{t(`${kind}.title`)}</h2>
-	<p class="muted small hint">{t(`${kind}.intro`)}</p>
-
-	<div class="card help">
-		<strong>{t(`${kind}.stepsTitle`)}</strong>
-		<ol>
-			<li>{t(`${kind}.step1`)}</li>
-			<li>{t(`${kind}.step2`)}</li>
-			<li>{t(`${kind}.step3`)}</li>
-		</ol>
-		<a class="ext" href={exportUrl} target="_blank" rel="noopener noreferrer">
-			{t(`${kind}.openLink`)}
-			<ExternalLink size={14} />
-		</a>
+<!-- Drag and drop is a shortcut; the file input in the card is the accessible control -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<section
+	class="card merchant"
+	class:dragging
+	ondragover={(e) => {
+		e.preventDefault();
+		dragging = true;
+	}}
+	ondragleave={() => (dragging = false)}
+	ondrop={(e) => {
+		e.preventDefault();
+		dragging = false;
+		if (e.dataTransfer?.files) upload(e.dataTransfer.files);
+	}}
+>
+	<div class="top">
+		<div class="titles">
+			<h2>{t(`${kind}.title`)}</h2>
+			<p class="muted small meta">
+				{#if loaded}
+					{current?.last_import_at
+						? t('merchantImport.lastImport', { when: day(current.last_import_at.slice(0, 10)) })
+						: t('merchantImport.empty')}
+				{/if}
+			</p>
+			{#if pending > 0 && openCounts}
+				<p class="muted small meta">
+					{[
+						openCounts.suggestions ? t('review.summary.suggestions', { count: openCounts.suggestions }) : '',
+						openCounts.open ? t('review.summary.open', { count: openCounts.open }) : ''
+					]
+						.filter(Boolean)
+						.join(' · ')}
+				</p>
+			{/if}
+		</div>
+		{#if pending > 0}
+			<a class="pill" href={`/import/review/${merchantId}`}>{t('merchantImport.toReview', { count: pending })} →</a>
+		{/if}
 	</div>
+
+	<p class="muted small intro">{t(`${kind}.intro`)}</p>
+
+	<button type="button" class="link small toggle" onclick={() => (showHelp = !showHelp)} aria-expanded={showHelp}>
+		{t(`${kind}.stepsTitle`)}
+		{#if showHelp}<ChevronDown size={16} />{:else}<ChevronRight size={16} />{/if}
+	</button>
+	{#if showHelp}
+		<div class="help">
+			<ol>
+				<li>{t(`${kind}.step1`)}</li>
+				<li>{t(`${kind}.step2`)}</li>
+				<li>{t(`${kind}.step3`)}</li>
+			</ol>
+			<a class="ext" href={exportUrl} target="_blank" rel="noopener noreferrer">
+				{t(`${kind}.openLink`)}
+				<ExternalLink size={14} />
+			</a>
+		</div>
+	{/if}
 
 	{#if error}
 		<div class="error"><CircleAlert size={18} /> <span class="break-anywhere">{error}</span></div>
 	{/if}
 
 	{#if loaded}
-		{#if mine.length > 1}
-			<div class="target">
-				<span class="muted">{t('merchantImport.merchant')}</span>
-				<Select {options} bind:value={merchantId} label={t('merchantImport.merchant')} />
-			</div>
-		{/if}
-
-		<label
-			class="drop"
-			class:dragging
-			class:busy
-			ondragover={(e) => {
-				e.preventDefault();
-				dragging = true;
-			}}
-			ondragleave={() => (dragging = false)}
-			ondrop={(e) => {
-				e.preventDefault();
-				dragging = false;
-				if (e.dataTransfer?.files) upload(e.dataTransfer.files);
-			}}
-		>
-			<span class="icon"><Upload size={22} /></span>
-			<strong>{busy ? t('merchantImport.importing') : t(`${kind}.drop`)}</strong>
-			<span class="muted">{t('import.orClick')}</span>
-			<input
-				bind:this={input}
-				type="file"
-				accept=".zip,.csv,application/zip,text/csv"
-				onchange={(e) => e.currentTarget.files && upload(e.currentTarget.files)}
-				disabled={busy}
-			/>
-		</label>
+		<div class="bottom">
+			{#if mine.length > 1}
+				<div class="target">
+					<span class="muted">{t('merchantImport.merchant')}</span>
+					<Select {options} bind:value={merchantId} label={t('merchantImport.merchant')} />
+				</div>
+			{/if}
+			<label class="upload" class:busy title={t(`${kind}.drop`)}>
+				<Upload size={16} />
+				<span>{busy ? t('merchantImport.importing') : t('merchantImport.upload')}</span>
+				<input
+					bind:this={input}
+					type="file"
+					accept=".zip,.csv,application/zip,text/csv"
+					onchange={(e) => e.currentTarget.files && upload(e.currentTarget.files)}
+					disabled={busy}
+				/>
+			</label>
+		</div>
 	{/if}
 
 	{#if result}
-		<div class="card result">
+		<div class="result">
 			<span class="ok-icon"><Check size={18} /></span>
 			<div class="info">
 				<strong class="file"><MiddleTruncate text={result.name} /></strong>
@@ -157,117 +194,149 @@
 			<a class="go" href="/transactions">{t('merchantImport.toTransactions')} →</a>
 		</div>
 	{/if}
-
-	{#if openCounts && (openCounts.suggestions > 0 || openCounts.open > 0)}
-		<div class="card review-card">
-			<span class="ok-icon warn-icon"><ListChecks size={18} /></span>
-			<div class="info">
-				<strong>{t('review.cardTitle')}</strong>
-				<div class="stats">
-					{#if openCounts.suggestions}
-						<span>{t('review.summary.suggestions', { count: openCounts.suggestions })}</span>
-					{/if}
-					{#if openCounts.open}
-						<span>{t('review.summary.open', { count: openCounts.open })}</span>
-					{/if}
-				</div>
-			</div>
-			<a class="primary-link" href={`/import/review/${merchantId}`}>{t('review.cardAction')} →</a>
-		</div>
-	{/if}
 </section>
 
 <style>
 	.merchant {
 		min-width: 0;
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+		transition:
+			border-color 0.15s,
+			background 0.15s;
 	}
-	.section.first {
-		margin: 0 0 0.25rem;
+	.merchant.dragging {
+		border-color: var(--accent);
+		background: color-mix(in srgb, var(--accent-soft) 50%, var(--surface));
 	}
-	.hint {
-		margin: 0 0 0.85rem;
+	.top {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 0.5rem 0.75rem;
+	}
+	.titles {
+		flex: 1 1 10rem;
+		min-width: 0;
+	}
+	h2 {
+		margin: 0;
+		font-size: 1.05rem;
+	}
+	.meta,
+	.intro {
+		margin: 0.1rem 0 0;
+	}
+	.intro {
+		margin: 0;
+	}
+	/* Amber pill: there is something to review */
+	.pill {
+		flex: none;
+		padding: 0.25rem 0.75rem;
+		border-radius: 999px;
+		background: var(--warn-soft);
+		color: var(--warn);
+		font-weight: 650;
+		font-size: 0.82rem;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	.pill:hover {
+		filter: brightness(0.96);
+	}
+	.toggle {
+		align-self: flex-start;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
 	}
 	.help {
-		margin-bottom: 1rem;
+		padding: 0.75rem 1rem;
+		border-radius: var(--radius-sm);
+		background: var(--surface-2);
 	}
 	.help ol {
-		margin: 0.5rem 0 0.75rem;
+		margin: 0 0 0.6rem;
 		padding-left: 1.2rem;
 		display: grid;
 		gap: 0.25rem;
-		font-size: 0.9rem;
+		font-size: 0.88rem;
 		color: var(--muted);
 	}
 	.ext {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;
-		font-size: 0.9rem;
+		font-size: 0.88rem;
 		font-weight: 600;
+	}
+	.error {
+		margin: 0;
+	}
+	.bottom {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.75rem;
+		margin-top: auto;
+		padding-top: 0.25rem;
 	}
 	.target {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5rem 0.75rem;
-		margin-bottom: 0.85rem;
 		font-size: 0.9rem;
 	}
 	.target :global(.select-trigger) {
-		min-width: min(16rem, 100%);
+		min-width: min(12rem, 100%);
 	}
-	.drop {
+	/* File input styled as a button; the real input stays focusable */
+	.upload {
 		position: relative;
-		display: flex;
-		flex-direction: column;
+		display: inline-flex;
+		flex-direction: row;
 		align-items: center;
-		gap: 0.4rem;
-		padding: 1.75rem 1rem;
-		border: 2px dashed var(--border);
-		border-radius: var(--radius);
-		background: var(--surface);
+		gap: 0.45rem;
+		padding: 0.55rem 1.1rem;
+		border-radius: 999px;
+		background: var(--surface-2);
 		color: var(--text);
-		font-size: 1rem;
-		text-align: center;
+		font-size: 0.9rem;
+		font-weight: 600;
 		cursor: pointer;
-		transition:
-			border-color 0.15s,
-			background 0.15s;
 	}
-	.drop:hover,
-	.drop.dragging {
-		border-color: var(--accent);
-		background: color-mix(in srgb, var(--accent-soft) 50%, var(--surface));
+	.upload:hover {
+		background: var(--surface-3);
 	}
-	.drop.busy {
+	.upload:focus-within {
+		box-shadow: var(--ring);
+	}
+	.upload.busy {
 		opacity: 0.7;
 	}
-	.drop input {
+	.upload input {
 		position: absolute;
 		inset: 0;
 		opacity: 0;
 		cursor: pointer;
-	}
-	.icon {
-		display: grid;
-		place-items: center;
-		width: 2.9rem;
-		height: 2.9rem;
-		border-radius: 16px;
-		background: var(--gradient);
-		color: #fff;
-		margin-bottom: 0.2rem;
-		box-shadow: 0 8px 20px rgb(16 185 129 / 0.3);
+		width: 100%;
 	}
 	.result {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem 1rem;
-		margin-top: 1rem;
+		gap: 0.5rem 0.75rem;
+		padding: 0.6rem 0.75rem;
+		border-radius: var(--radius-sm);
+		background: var(--surface-2);
 	}
 	.result .info {
-		flex: 1 1 14rem;
+		flex: 1 1 10rem;
 		min-width: 0;
 	}
 	.file {
@@ -277,48 +346,23 @@
 		flex: none;
 		white-space: nowrap;
 		margin-left: auto;
+		font-size: 0.9rem;
 	}
 	.ok-icon {
 		display: grid;
 		place-items: center;
-		width: 2.4rem;
-		height: 2.4rem;
+		width: 2rem;
+		height: 2rem;
 		border-radius: 999px;
 		background: var(--accent-soft);
 		color: var(--accent-strong);
 		flex: none;
 	}
-	.review-card {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem 1rem;
-	}
-	.review-card .info {
-		flex: 1 1 14rem;
-		min-width: 0;
-	}
-	.warn-icon {
-		background: var(--warn-soft);
-		color: var(--warn);
-	}
-	.primary-link {
-		flex: none;
-		padding: 0.5rem 1.1rem;
-		border-radius: 999px;
-		background: var(--gradient);
-		color: #fff;
-		font-weight: 600;
-		font-size: 0.9rem;
-		text-decoration: none;
-		white-space: nowrap;
-		margin-left: auto;
-	}
 	.stats {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem 1.2rem;
-		font-size: 0.87rem;
+		gap: 0.2rem 1rem;
+		font-size: 0.85rem;
 		color: var(--muted);
 		margin-top: 0.2rem;
 	}

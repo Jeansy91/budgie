@@ -4,12 +4,10 @@
 	import { MiddleTruncate, Select, type SelectOption } from '#lib/ui/index.ts';
 	import BankSync from '#lib/BankSync.svelte';
 	import MerchantImport from '#lib/MerchantImport.svelte';
-	import { iban, money } from '#lib/format.ts';
 	import { groupAccountsByBank } from '#lib/accounts.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import type { Account, CsvFormat, CsvPreview, ImportResult } from '#lib/types.ts';
 	import Upload from '@lucide/svelte/icons/upload';
-	import Landmark from '@lucide/svelte/icons/landmark';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import Check from '@lucide/svelte/icons/check';
 
@@ -80,7 +78,7 @@
 		await loadAccounts();
 	}
 
-	const sortedAccounts = $derived(groupAccountsByBank(accounts).flatMap((g) => g.accounts));
+	const bankCount = $derived(groupAccountsByBank(accounts).length);
 	const bankNames = $derived(formats.map((f) => f.name.replace(/ \(.*\)$/, '')).filter((n, i, a) => a.indexOf(n) === i));
 </script>
 
@@ -176,32 +174,40 @@
 	</div>
 
 	{#if accounts.length}
-		<h2 class="section">{t('import.accounts')}</h2>
-		<div class="accounts">
-			{#each sortedAccounts as a (a.id)}
-				<div class="card acc">
-					<span class="bank"><Landmark size={20} /></span>
-					<div class="who">
-						<strong class="clamp-2" title={a.name}>{a.name}</strong>
-						<span class="muted small break-anywhere">{a.bank} · {a.iban ? iban(a.iban) : t('import.noIban')}</span>
-					</div>
-					<div class="bal">
-						<span class="amount">{a.balance === null ? '–' : money(a.balance)}</span>
-						<span class="muted small">{t('transactions.count', { count: a.transaction_count })}</span>
-					</div>
-				</div>
-			{/each}
-		</div>
+		<p class="foot muted small">
+			<span>
+				{t('import.footerCounts', {
+					accounts: t('import.accountCount', { count: accounts.length }),
+					banks: t('import.bankCount', { count: bankCount })
+				})}
+			</span>
+			<span aria-hidden="true">·</span>
+			<a href="/settings/accounts">{t('import.manageAccounts')} →</a>
+			<span aria-hidden="true">·</span>
+			<a href="/settings/csv-profiles">{t('import.csvProfiles')} →</a>
+		</p>
 	{/if}
 </div>
 
 <style>
+	/* Amazon and PayPal as compact cards, two per row when there is room */
 	.merchants {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-		gap: 2rem;
-		margin-top: 2rem;
-		align-items: start;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1rem;
+		margin-top: 1.5rem;
+		align-items: stretch;
+	}
+	@container main (min-width: 760px) {
+		.merchants {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	.foot {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.6rem;
+		margin: 1.75rem 0 0;
 	}
 	/* Bank sync and CSV import side by side on wide containers */
 	.top {
@@ -313,65 +319,11 @@
 	.stats b {
 		color: var(--text);
 	}
-	.section {
-		margin-top: 2rem;
-	}
 	.section.first {
 		margin-top: 0;
 		margin-bottom: 0.25rem;
 	}
 	.hint {
 		margin: 0 0 0.85rem;
-	}
-	.accounts {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-		gap: 1rem;
-	}
-	.acc {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.4rem 0.9rem;
-		margin: 0;
-		container-type: inline-size;
-	}
-	.acc > div {
-		display: flex;
-		flex-direction: column;
-	}
-	.acc .who {
-		flex: 1;
-		min-width: 0;
-	}
-	.bal {
-		flex: none;
-		text-align: right;
-		align-items: end;
-	}
-	/* Narrow cards: give the name the full width and put the balance below it */
-	@container (max-width: 420px) {
-		.acc > .bal {
-			flex: 1 0 100%;
-			flex-direction: row;
-			align-items: baseline;
-			gap: 0.6rem;
-			padding-left: 3.5rem;
-			text-align: left;
-		}
-	}
-	.bal .amount {
-		font-weight: 700;
-		font-size: 1.05rem;
-	}
-	.bank {
-		display: grid;
-		place-items: center;
-		width: 2.6rem;
-		height: 2.6rem;
-		border-radius: 14px;
-		background: var(--surface-2);
-		color: var(--accent-strong);
-		flex: none;
 	}
 </style>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categoryLabels, currentMonth, day, iban, money, monthLabel, number, percent, shiftMonth } from './format';
+import { categoryLabels, currentMonth, day, iban, money, monthLabel, number, percent, shiftMonth, timeOrDateTime } from './format';
 import type { Category } from './types';
 
 // Intl uses non-breaking spaces; normalize them for readable assertions
@@ -86,5 +86,21 @@ describe('categoryLabels', () => {
 		expect(labels.get(2)).toBe('Living › Rent');
 		expect(labels.get(3)).toBe('Fun');
 		expect(labels.size).toBe(3);
+	});
+});
+
+describe('timeOrDateTime', () => {
+	it('shows only the time on the same local day', () => {
+		const now = new Date(2026, 11, 16, 9, 0);
+		const text = plain(timeOrDateTime(new Date(2026, 11, 16, 18, 30).toISOString(), now));
+		expect(text).toContain('18:30');
+		expect(text).not.toContain('2026');
+	});
+
+	it('adds the date on other days', () => {
+		const now = new Date(2026, 11, 16, 9, 0);
+		const text = plain(timeOrDateTime(new Date(2026, 11, 17, 6, 0).toISOString(), now));
+		expect(text).toContain('2026');
+		expect(text).toContain('06:00');
 	});
 });

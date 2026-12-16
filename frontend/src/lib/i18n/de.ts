@@ -190,6 +190,11 @@ const de = {
 		into: 'Importieren in',
 		newAccount: 'Neues Konto',
 		categorize: 'Zuordnen',
+		accountCount: { one: '{count} Konto', other: '{count} Konten' },
+		bankCount: { one: '{count} Bank', other: '{count} Banken' },
+		footerCounts: '{accounts} bei {banks}',
+		manageAccounts: 'Konten verwalten',
+		csvProfiles: 'CSV-Vorlagen',
 		accounts: 'Konten',
 		noIban: 'ohne IBAN'
 	},
@@ -203,8 +208,18 @@ const de = {
 		login: 'Zugang ••••{hint}',
 		syncRunning: 'Abruf läuft',
 		syncAccount: 'Konto {done} von {total}',
-		lastSync: 'zuletzt abgerufen {when}',
 		sync: 'Umsätze abrufen',
+		syncTitle: 'Umsätze abrufen · {name}',
+		lastShort: 'zuletzt {when}',
+		neverSynced: 'noch nicht abgerufen',
+		more: 'Weitere Aktionen',
+		add: 'Bankzugang hinzufügen',
+		addSubtitle: 'Die PIN gibst du erst beim Abruf ein.',
+		removeTitle: 'Bankzugang entfernen',
+		changeTanBody: 'Beim nächsten Abruf fragt Budgie dich erneut nach dem TAN-Verfahren (bisher: {name}).',
+		toBookings: 'Zu den Buchungen',
+		done: 'Fertig',
+		steps: { label: 'Ablauf', pin: 'PIN', approval: 'Freigabe', result: 'Ergebnis' },
 		remove: 'Entfernen',
 		pin: 'PIN fürs Online-Banking',
 		since: 'Ab Datum',
@@ -233,9 +248,7 @@ const de = {
 		loginPlaceholder: '10-stellig, wie beim Login',
 		saveLogin: 'Zugang speichern',
 		ingHint: 'Für die ING sind Bankleitzahl und FinTS-Server schon eingestellt. Die Zugangsnummer wird verschlüsselt gespeichert.',
-		addAnother: 'Weiteren Zugang hinzufügen',
 		chooseBankFirst: 'Bitte zuerst die Bank auswählen.',
-		changeTanTitle: 'Beim nächsten Abruf neu auswählen',
 		changeTan: 'TAN-Verfahren ändern',
 		chooseMedium: 'TAN-Gerät wählen',
 		chooseMechanism: 'TAN-Verfahren wählen',
@@ -267,6 +280,11 @@ const de = {
 			title: 'Automatischer Abruf',
 			intro: 'Budgie ruft neue Umsätze im Hintergrund ab und ordnet sie wie bei einem manuellen Abruf Kategorien zu.',
 			interval: 'Intervall',
+			menu: 'Automatischer Abruf …',
+			modalTitle: 'Automatischer Abruf · {name}',
+			summary: 'Automatisch alle {hours} Std.',
+			nextShort: 'nächster Abruf {when}',
+			needsPin: 'Für den automatischen Abruf fehlt die PIN.',
 			every: 'alle {hours} Std.',
 			pin: 'Online-Banking-PIN',
 			pinNote:
@@ -275,8 +293,6 @@ const de = {
 			savePin: 'PIN speichern',
 			enableFirstHint:
 				'Ruf zuerst einmal manuell ab, damit Budgie die Einstellungen deiner Bank kennt. Danach startet der automatische Abruf.',
-			next: 'Nächster Abruf: {when}',
-			last: 'Letzter Abruf: {when}',
 			paused: {
 				tan_required: 'Deine Bank hat eine TAN/Freigabe verlangt. Ruf einmal manuell ab, dann geht es weiter.',
 				pin_rejected: 'Die Bank hat die PIN abgelehnt. Der automatische Abruf wurde pausiert und die PIN gelöscht. Gib sie erneut ein.',
@@ -288,7 +304,7 @@ const de = {
 	csv: {
 		notPresent: '– nicht vorhanden –',
 		column: 'Spalte {n}',
-		title: 'Spalten zuordnen',
+		modalTitle: 'Spalten zuordnen · {name}',
 		introBefore: 'Das Format von',
 		introAfter: 'kennt Budgie noch nicht. Sag einmal, welche Spalte was enthält.',
 		dateFormat: 'Datumsformat',
@@ -572,7 +588,11 @@ const de = {
 	merchantImport: {
 		merchant: 'Händlerkonto',
 		importing: 'Importiere …',
-		toTransactions: 'Zu den Buchungen'
+		toTransactions: 'Zu den Buchungen',
+		lastImport: 'Zuletzt importiert {when}',
+		empty: 'Noch nichts importiert',
+		toReview: '{count} prüfen',
+		upload: 'Datei hochladen'
 	},
 	review: {
 		back: 'Import',
@@ -583,9 +603,7 @@ const de = {
 			amazonIntro: 'Bestätige Vorschläge und ordne Bestellungen ohne Buchung von Hand zu.',
 			paypalIntro: 'Bestätige Vorschläge und ordne Zahlungen ohne Buchung von Hand zu.'
 		},
-		cardTitle: 'Zuordnen',
 		cardDone: 'Alles zugeordnet.',
-		cardAction: 'Jetzt zuordnen',
 		title: 'Zuordnen',
 		summary: {
 			suggestions: { one: '{count} Vorschlag', other: '{count} Vorschläge' },
