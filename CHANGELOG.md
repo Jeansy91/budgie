@@ -6,14 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Added
-
-- Property-based tests with fast-check for the frontend helpers (formatting, month arithmetic, sync progress, sync summary, sync steps, colors).
-
-### Changed
-
-- CI pulls the PostgreSQL test database, BuildKit and the Docker base images through Google's Docker Hub mirror (`mirror.gcr.io`), so builds no longer fail on Docker Hub's pull rate limit.
-
 ## [0.4.0] - 2026-12-16
 
 ### Added
@@ -21,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Merchant accounts (Amazon): upload Amazon's personal data export (ZIP or order-history CSV, old and February 2026 layouts) and Budgie stores the orders and items. Bank transactions are linked to orders automatically when the order number appears in the purpose, and suggested when amount and date fit; suggestions can be confirmed or rejected, and orders can be linked by hand. The transaction details show the linked orders and items. Addresses, buyer names and tracking numbers are not stored.
 - Merchant accounts (PayPal): upload PayPal's activity report (CSV, or a ZIP containing it; German and English, comma, semicolon or tab separated) on the import page; the account is created with the first upload. Bank debits are linked to the PayPal payments by the bank reference or transaction code in the purpose, and suggested by amount and date (merchant name as tie-breaker); payments funded from the PayPal balance or a card are skipped. The real merchant is shown in the transaction list (with a "via PayPal" hint, unless a custom name is set) and in the details, is found by the search, and replaces "PayPal" as the payee for the AI categorization. Confirming a link or importing a report recategorizes the affected transactions that were not categorized manually or by a rule. E-mail addresses, shipping addresses, phone numbers and notes are not stored.
 - Review page for Amazon and PayPal imports: the import page shows a compact card (open suggestions and orders without a booking) that links to a separate page (`/import/review/<id>`). There all suggestions can be confirmed or rejected, "Confirm all unambiguous" skips suggestions where several bookings fit the same order, and orders and payments without a booking list their candidate bookings (including the ambiguous cases automatic matching skips) and a search to find the booking by hand.
+- Property-based tests with fast-check for the frontend helpers (formatting, month arithmetic, sync progress, sync summary, sync steps, colors).
 
 ### Fixed
 
@@ -37,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The login hint of a bank connection is shown as a masked value ("Login ••••1234").
 - The hint for turning on automatic fetching is shown until a manual sync stored the bank settings, whatever the bank's TAN method.
 - Frontend linting uses ESLint 10; minor and patch updates of backend and frontend dependencies, the Python base image and GitHub Actions.
+- CI pulls the PostgreSQL test database, BuildKit and the Docker base images through Google's Docker Hub mirror (`mirror.gcr.io`), so builds no longer fail on Docker Hub's pull rate limit.
 
 ## [0.3.0] - 2026-11-27
 
