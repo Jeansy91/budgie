@@ -19,7 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- The settings are now an overview with one sub-page per area (accounts, transfers, Amazon and PayPal, budget month, AI categorization, CSV templates, household users, my account). The tiles show a short status, and the sidebar shows the sub-pages as a tree while a settings page is open. Counters in the sidebar show uncategorized transactions, open merchant suggestions and AI results to review.
+- The settings are now an overview with one sub-page per area (accounts, transfers, shops & payment services (Amazon, PayPal), budget month, AI categorization, CSV templates, household users, my account). The tiles show a short status, and the sidebar shows the sub-pages as a tree while a settings page is open. Counters in the sidebar show uncategorized transactions, open merchant suggestions and AI results to review.
 - New account detail page (**Settings → Accounts → account**): rename the account, choose who can see it, delete it with an inline confirmation, and see its balance, transaction count and the bank connection it uses. This replaces the inline editor of the account list.
 - Custom CSV templates moved from the import page to the settings (**Settings → CSV templates**).
 - The Amazon import no longer needs a separate step to create the merchant account: it is created with the first upload, like the PayPal account.
