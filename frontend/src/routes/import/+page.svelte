@@ -7,7 +7,7 @@
 	import { iban, money } from '#lib/format.ts';
 	import { groupAccountsByBank } from '#lib/accounts.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import type { Account, CsvFormat, CsvPreview, CsvProfile, ImportResult } from '#lib/types.ts';
+	import type { Account, CsvFormat, CsvPreview, ImportResult } from '#lib/types.ts';
 	import Upload from '@lucide/svelte/icons/upload';
 	import Landmark from '@lucide/svelte/icons/landmark';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
@@ -24,14 +24,11 @@
 	let dragging = $state(false);
 	let input: HTMLInputElement;
 	let formats = $state<CsvFormat[]>([]);
-	let profiles = $state<CsvProfile[]>([]);
 	// Files in an unknown layout, waiting for a column assignment
 	let pending = $state<{ file: File; preview: CsvPreview }[]>([]);
 
 	const loadAccounts = () => api<Account[]>('/accounts').then((a) => (accounts = a));
-	const loadProfiles = () => api<CsvProfile[]>('/imports/csv/profiles').then((p) => (profiles = p));
 	loadAccounts();
-	loadProfiles();
 	api<CsvFormat[]>('/imports/csv/formats').then((f) => (formats = f));
 
 	async function send(file: File, mapping?: object, saveAs?: string) {
@@ -80,13 +77,7 @@
 		// A saved template may already recognize the remaining files
 		for (const p of rest) await importFile(p.file);
 		busy = false;
-		await Promise.all([loadAccounts(), loadProfiles()]);
-	}
-
-	async function removeProfile(p: CsvProfile) {
-		if (!confirm(t('import.confirmDeleteProfile', { name: p.name }))) return;
-		await api(`/imports/csv/profiles/${p.id}`, { method: 'DELETE' });
-		await loadProfiles();
+		await loadAccounts();
 	}
 
 	const sortedAccounts = $derived(groupAccountsByBank(accounts).flatMap((g) => g.accounts));
@@ -183,20 +174,6 @@
 		<MerchantImport kind="paypal" />
 		<MerchantImport kind="amazon" />
 	</div>
-
-	{#if profiles.length}
-		<h2 class="section">{t('import.profiles')}</h2>
-		<div class="profiles">
-			{#each profiles as p (p.id)}
-				<span class="profile">
-					<span class="break-anywhere">{p.name}</span>
-					<button class="ghost small" onclick={() => removeProfile(p)} aria-label={t('import.deleteProfile', { name: p.name })}>
-						{t('common.delete')}
-					</button>
-				</span>
-			{/each}
-		</div>
-	{/if}
 
 	{#if accounts.length}
 		<h2 class="section">{t('import.accounts')}</h2>
@@ -338,22 +315,6 @@
 	}
 	.section {
 		margin-top: 2rem;
-	}
-	.profiles {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-	}
-	.profile {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
-		padding: 0.25rem 0.3rem 0.25rem 0.8rem;
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		background: var(--surface);
-		font-size: 0.9rem;
-		max-width: 100%;
 	}
 	.section.first {
 		margin-top: 0;

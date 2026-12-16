@@ -9,6 +9,9 @@
 	import X from '@lucide/svelte/icons/x';
 
 	/** Household settings for "assign salary to the following month". */
+	/** Without own heading and icon: the page header above already names the topic */
+	let { bare = false }: { bare?: boolean } = $props();
+
 	let s = $state<BudgetSettings | null>(null);
 	let categories = $state<Category[]>([]);
 	let payee = $state('');
@@ -65,15 +68,17 @@
 {/snippet}
 
 <section class="card bm-settings">
-	<div class="title">
-		<span class="ic"><CalendarArrowDown size={18} /></span>
-		<div>
-			<h2>{t('detail.budgetMonth')}</h2>
-			<p class="muted small">
-				{t('budget.intro')}
-			</p>
+	{#if !bare}
+		<div class="title">
+			<span class="ic"><CalendarArrowDown size={18} /></span>
+			<div>
+				<h2>{t('detail.budgetMonth')}</h2>
+				<p class="muted small">{t('budget.intro')}</p>
+			</div>
 		</div>
-	</div>
+	{:else}
+		<p class="muted small intro">{t('budget.intro')}</p>
+	{/if}
 
 	{#if error}<div class="error">{error}</div>{/if}
 
@@ -172,6 +177,10 @@
 </section>
 
 <style>
+	.intro {
+		margin: 0 0 0.75rem;
+		max-width: 46rem;
+	}
 	.title {
 		display: flex;
 		gap: 0.85rem;

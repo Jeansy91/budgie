@@ -37,7 +37,9 @@ const de = {
 		overview: 'Übersicht',
 		import: 'Import',
 		settings: 'Einstellungen',
-		logout: 'Abmelden'
+		logout: 'Abmelden',
+		groupMenu: 'Menü',
+		groupManage: 'Verwaltung'
 	},
 	auth: {
 		username: 'Nutzername',
@@ -189,10 +191,7 @@ const de = {
 		newAccount: 'Neues Konto',
 		categorize: 'Zuordnen',
 		accounts: 'Konten',
-		noIban: 'ohne IBAN',
-		confirmDeleteProfile: 'Vorlage „{name}“ löschen?',
-		profiles: 'Eigene CSV-Vorlagen',
-		deleteProfile: 'Vorlage {name} löschen'
+		noIban: 'ohne IBAN'
 	},
 	bank: {
 		confirmRemove: 'Zugang „{name}“ entfernen? Konten und Buchungen bleiben erhalten.',
@@ -399,7 +398,80 @@ const de = {
 		sharedBadge: 'Gemeinsam',
 		privateBadge: 'Privat: {names}',
 		privateNone: 'Privat',
-		editAccount: 'Konto {name} bearbeiten'
+		editAccount: 'Konto {name} bearbeiten',
+		sections: {
+			accounts: 'Konten',
+			transfers: 'Umbuchungen',
+			merchants: 'Amazon und PayPal',
+			budgetMonth: 'Budgetmonat',
+			ai: 'KI-Kategorisierung',
+			csvProfiles: 'CSV-Vorlagen',
+			users: 'Nutzer im Haushalt',
+			account: 'Mein Konto'
+		},
+		hub: {
+			intro: 'Konten, Automatisierung und Zugang für deinen Haushalt.',
+			groupData: 'Haushalt und Daten',
+			groupAccess: 'Zugang',
+			unavailable: 'Nicht verfügbar',
+			noAccounts: 'Noch keine Konten',
+			detectionOn: 'Erkennung an · {count} erkannt',
+			detectionOff: 'Erkennung aus',
+			merchantsLinked: { one: '{count} Konto verknüpft', other: '{count} Konten verknüpft' },
+			merchantsNone: 'Noch kein Händlerkonto',
+			salaryShift: { one: 'Gehalt zählt für Folgemonat · {count} Tag', other: 'Gehalt zählt für Folgemonat · {count} Tage' },
+			salaryShiftOff: 'Aus',
+			aiAccuracy: '{value} Trefferquote',
+			aiUntrained: 'Noch nicht trainiert',
+			toReview: '{count} zu prüfen',
+			csvCount: { one: '{count} eigene Vorlage', other: '{count} eigene Vorlagen' },
+			csvNone: 'Keine eigenen Vorlagen',
+			userCount: { one: '{count} Nutzer', other: '{count} Nutzer' },
+			adminCount: { one: '{count} Admin', other: '{count} Admins' },
+			language: 'Sprache: {language}',
+			languageAutomatic: 'Automatisch ({browser})'
+		},
+		accountsPage: {
+			newAccountsHint: 'Neue Konten entstehen beim Abruf oder CSV-Import.',
+			toImport: 'Zum Import',
+			open: 'Konto {name} öffnen'
+		},
+		detail: {
+			general: 'Allgemein',
+			deleteTitle: 'Konto löschen',
+			deleteText: {
+				one: 'Löscht das Konto und seine {count} Buchung. Solange der Bankzugang besteht, legt ein Abruf das Konto neu an.',
+				other: 'Löscht das Konto und seine {count} Buchungen. Solange der Bankzugang besteht, legt ein Abruf das Konto neu an.'
+			},
+			deleteButton: 'Konto löschen',
+			deleteConfirm: 'Wirklich endgültig löschen?',
+			deleteYes: 'Ja, löschen',
+			stats: 'Überblick',
+			viewTransactions: 'Buchungen dieses Kontos ansehen →',
+			bankAccess: 'Bankzugang',
+			otherAccounts: {
+				zero: 'Kein weiteres Konto nutzt diesen Zugang',
+				one: '{count} weiteres Konto nutzt diesen Zugang',
+				other: '{count} weitere Konten nutzen diesen Zugang'
+			},
+			autoSync: 'Automatischer Abruf {every}',
+			autoSyncOff: 'Automatischer Abruf aus',
+			manageInImport: 'Zugang im Import verwalten →',
+			notFound: 'Dieses Konto gibt es nicht (mehr).'
+		},
+		csv: {
+			intro: 'Gespeicherte Spaltenzuordnungen für CSV-Dateien, die Budgie nicht von selbst erkennt.',
+			empty:
+				'Noch keine eigenen Vorlagen. Eine Vorlage entsteht, wenn du beim Import einer unbekannten CSV-Datei die Spalten zuordnest und „Als Vorlage speichern“ wählst.',
+			toImport: 'Zum Import',
+			created: 'angelegt {when}',
+			confirmDelete: 'Vorlage „{name}“ löschen?',
+			delete: 'Vorlage {name} löschen'
+		},
+		myAccount: {
+			intro: 'Sprache und Passwort deines Nutzerkontos.',
+			usersIntro: 'Wer in diesem Haushalt mitarbeitet.'
+		}
 	},
 	budget: {
 		saved: {

@@ -24,7 +24,9 @@ const en: Messages = {
 		overview: 'Overview',
 		import: 'Import',
 		settings: 'Settings',
-		logout: 'Sign out'
+		logout: 'Sign out',
+		groupMenu: 'Menu',
+		groupManage: 'Manage'
 	},
 	auth: {
 		username: 'Username',
@@ -176,10 +178,7 @@ const en: Messages = {
 		newAccount: 'New account',
 		categorize: 'Categorize',
 		accounts: 'Accounts',
-		noIban: 'no IBAN',
-		confirmDeleteProfile: 'Delete the template “{name}”?',
-		profiles: 'Your CSV templates',
-		deleteProfile: 'Delete template {name}'
+		noIban: 'no IBAN'
 	},
 	bank: {
 		confirmRemove: 'Remove the login “{name}”? Accounts and transactions are kept.',
@@ -383,7 +382,80 @@ const en: Messages = {
 		sharedBadge: 'Shared',
 		privateBadge: 'Private: {names}',
 		privateNone: 'Private',
-		editAccount: 'Edit account {name}'
+		editAccount: 'Edit account {name}',
+		sections: {
+			accounts: 'Accounts',
+			transfers: 'Transfers',
+			merchants: 'Amazon and PayPal',
+			budgetMonth: 'Budget month',
+			ai: 'AI categorization',
+			csvProfiles: 'CSV templates',
+			users: 'Household users',
+			account: 'My account'
+		},
+		hub: {
+			intro: 'Accounts, automation and access for your household.',
+			groupData: 'Household and data',
+			groupAccess: 'Access',
+			unavailable: 'Not available',
+			noAccounts: 'No accounts yet',
+			detectionOn: 'Detection on · {count} detected',
+			detectionOff: 'Detection off',
+			merchantsLinked: { one: '{count} account linked', other: '{count} accounts linked' },
+			merchantsNone: 'No merchant account yet',
+			salaryShift: { one: 'Salary counts for next month · {count} day', other: 'Salary counts for next month · {count} days' },
+			salaryShiftOff: 'Off',
+			aiAccuracy: '{value} hit rate',
+			aiUntrained: 'Not trained yet',
+			toReview: '{count} to review',
+			csvCount: { one: '{count} custom template', other: '{count} custom templates' },
+			csvNone: 'No custom templates',
+			userCount: { one: '{count} user', other: '{count} users' },
+			adminCount: { one: '{count} admin', other: '{count} admins' },
+			language: 'Language: {language}',
+			languageAutomatic: 'Automatic ({browser})'
+		},
+		accountsPage: {
+			newAccountsHint: 'New accounts are created by a bank sync or a CSV import.',
+			toImport: 'Go to import',
+			open: 'Open account {name}'
+		},
+		detail: {
+			general: 'General',
+			deleteTitle: 'Delete account',
+			deleteText: {
+				one: 'Deletes the account and its {count} transaction. While the bank connection exists, a sync recreates the account.',
+				other: 'Deletes the account and its {count} transactions. While the bank connection exists, a sync recreates the account.'
+			},
+			deleteButton: 'Delete account',
+			deleteConfirm: 'Really delete permanently?',
+			deleteYes: 'Yes, delete',
+			stats: 'Overview',
+			viewTransactions: 'View transactions of this account →',
+			bankAccess: 'Bank connection',
+			otherAccounts: {
+				zero: 'No other account uses this connection',
+				one: '{count} other account uses this connection',
+				other: '{count} other accounts use this connection'
+			},
+			autoSync: 'Automatic fetching {every}',
+			autoSyncOff: 'Automatic fetching off',
+			manageInImport: 'Manage the connection in the import →',
+			notFound: 'This account does not exist (any more).'
+		},
+		csv: {
+			intro: 'Saved column mappings for CSV files Budgie does not recognize on its own.',
+			empty:
+				'No custom templates yet. A template is created when you map the columns of an unknown CSV file on the import page and choose "Save as template".',
+			toImport: 'Go to import',
+			created: 'created {when}',
+			confirmDelete: 'Delete the template “{name}”?',
+			delete: 'Delete template {name}'
+		},
+		myAccount: {
+			intro: 'Language and password of your user account.',
+			usersIntro: 'Who works in this household.'
+		}
 	},
 	budget: {
 		saved: {

@@ -10,6 +10,9 @@
 	import X from '@lucide/svelte/icons/x';
 
 	/** Household settings for transfers between own accounts. */
+	/** Without own heading and icon: the page header above already names the topic */
+	let { bare = false }: { bare?: boolean } = $props();
+
 	let s = $state<TransferSettings | null>(null);
 	let newName = $state('');
 	let newIban = $state('');
@@ -51,13 +54,17 @@
 </script>
 
 <section class="card">
-	<div class="title">
-		<span class="ic"><ArrowLeftRight size={18} /></span>
-		<div>
-			<h2>{t('transfers.title')}</h2>
-			<p class="muted small">{t('transfers.intro')}</p>
+	{#if !bare}
+		<div class="title">
+			<span class="ic"><ArrowLeftRight size={18} /></span>
+			<div>
+				<h2>{t('transfers.title')}</h2>
+				<p class="muted small">{t('transfers.intro')}</p>
+			</div>
 		</div>
-	</div>
+	{:else}
+		<p class="muted small intro">{t('transfers.intro')}</p>
+	{/if}
 
 	{#if error}<div class="error">{error}</div>{/if}
 
@@ -131,6 +138,10 @@
 </section>
 
 <style>
+	.intro {
+		margin: 0 0 0.75rem;
+		max-width: 46rem;
+	}
 	.title {
 		display: flex;
 		gap: 0.85rem;

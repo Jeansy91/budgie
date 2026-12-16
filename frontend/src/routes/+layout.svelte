@@ -1,7 +1,7 @@
 <script lang="ts">
 	import '../app.css';
 	import { page } from '$app/state';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { api } from '#lib/api.ts';
 	import { initials } from '#lib/colors.ts';
 	import Logo from '#lib/Logo.svelte';
@@ -13,6 +13,11 @@
 	import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
 	import Settings from '@lucide/svelte/icons/settings';
 	import LogOut from '@lucide/svelte/icons/log-out';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import { loadNavCounts, navCounts } from '#lib/navCounts.svelte.ts';
+	import { SETTINGS_SECTIONS } from '#lib/settingsSections.ts';
+	import { isUnder } from '#lib/settingsStatus.ts';
 
 	let { data, children } = $props();
 
@@ -26,6 +31,17 @@
 
 	const active = (href: string) => (href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href));
 
+	// Settings tree: expanded while a settings page is open
+	let inSettings = $derived(isUnder(page.url.pathname, '/settings'));
+	const sectionActive = (href: string) => isUnder(page.url.pathname, href);
+	/** Badge count of a settings sub-item (0 = no badge) */
+	const sectionCount = (id: string) => (id === 'merchants' ? navCounts.merchants : id === 'ai' ? navCounts.ai : 0);
+
+	// Counters are refreshed after every navigation (also on the first load)
+	afterNavigate(() => {
+		if (data.me) loadNavCounts();
+	});
+
 	async function logout() {
 		await api('/auth/logout', { method: 'POST' });
 		await invalidateAll();
@@ -38,18 +54,45 @@
 		<aside class="sidebar">
 			<a class="brand" href="/"><Logo size={34} /> <span>Budgie</span></a>
 			<nav>
+				<span class="group-label">{t('nav.groupMenu')}</span>
 				{#each nav as item (item.href)}
 					<a href={item.href} class:active={active(item.href)}>
 						<item.icon size={19} strokeWidth={2} />
-						{t(item.key)}
+						<span class="label">{t(item.key)}</span>
+						{#if item.href === '/transactions' && navCounts.uncategorized > 0}
+							<span class="count neutral">{navCounts.uncategorized}</span>
+						{/if}
 					</a>
 				{/each}
+				<span class="group-label manage">{t('nav.groupManage')}</span>
+				<a
+					href="/settings"
+					class:active={inSettings && page.url.pathname === '/settings'}
+					class:open={inSettings}
+					aria-expanded={inSettings}
+				>
+					<Settings size={19} />
+					<span class="label">{t('nav.settings')}</span>
+					{#if inSettings}<ChevronDown size={16} />{:else}<ChevronRight size={16} />{/if}
+				</a>
+				{#if inSettings}
+					<div class="tree">
+						{#each SETTINGS_SECTIONS as section (section.id)}
+							{@const count = sectionCount(section.id)}
+							<a
+								href={section.href}
+								class:active={sectionActive(section.href)}
+								aria-current={sectionActive(section.href) ? 'page' : undefined}
+							>
+								<span class="dot" aria-hidden="true"></span>
+								<span class="label">{t(section.key)}</span>
+								{#if count > 0}<span class="count warn-pill">{count}</span>{/if}
+							</a>
+						{/each}
+					</div>
+				{/if}
 			</nav>
 			<div class="spacer"></div>
-			<a href="/settings" class="navlink" class:active={active('/settings')}>
-				<Settings size={19} />
-				{t('nav.settings')}
-			</a>
 			<div class="me">
 				<span class="avatar">{initials(data.me.display_name)}</span>
 				<div class="who">
@@ -139,6 +182,67 @@
 	.sidebar a.active {
 		background: var(--accent-soft);
 		color: var(--accent-strong);
+	}
+	.group-label {
+		padding: 0.25rem 0.8rem 0.2rem;
+		font-size: 0.7rem;
+		font-weight: 650;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--faint);
+	}
+	.group-label.manage {
+		margin-top: 0.9rem;
+	}
+	.sidebar .label {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.count {
+		flex: none;
+		min-width: 1.35rem;
+		padding: 0.05rem 0.45rem;
+		border-radius: 999px;
+		font-size: 0.72rem;
+		font-weight: 650;
+		line-height: 1.4;
+		text-align: center;
+		font-variant-numeric: tabular-nums;
+	}
+	.count.neutral {
+		background: var(--surface-3);
+		color: var(--muted);
+	}
+	.count.warn-pill {
+		background: var(--warn-soft);
+		color: var(--warn);
+	}
+	/* Sub-items of the settings: indented tree with a thin guide line */
+	.tree {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		margin: 0.1rem 0 0.2rem 1.35rem;
+		padding-left: 0.5rem;
+		border-left: 1px solid var(--border);
+	}
+	.sidebar .tree a:not(.brand) {
+		padding: 0.45rem 0.7rem;
+		font-size: 0.88rem;
+		font-weight: 500;
+	}
+	.tree .dot {
+		flex: none;
+		width: 0.4rem;
+		height: 0.4rem;
+		border-radius: 999px;
+		background: transparent;
+	}
+	.tree a.active .dot {
+		background: var(--accent);
 	}
 	.spacer {
 		flex: 1;

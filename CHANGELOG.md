@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The settings are now an overview with one sub-page per area (accounts, transfers, Amazon and PayPal, budget month, AI categorization, CSV templates, household users, my account). The tiles show a short status, and the sidebar shows the sub-pages as a tree while a settings page is open. Counters in the sidebar show uncategorized transactions, open merchant suggestions and AI results to review.
+- Custom CSV templates moved from the import page to the settings (**Settings → CSV templates**).
 - The Amazon import no longer needs a separate step to create the merchant account: it is created with the first upload, like the PayPal account.
 - While a bank sync runs, a compact card shows the account being fetched, a progress bar and a cancel button.
 - The login hint of a bank connection is shown as a masked value ("Login ••••1234").

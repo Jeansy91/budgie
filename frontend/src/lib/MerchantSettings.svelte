@@ -13,6 +13,9 @@
 
 	/** Household settings for merchant accounts (Amazon, PayPal): list, add, edit, delete. */
 	const KINDS: MerchantKind[] = ['amazon', 'paypal'];
+	/** Without own heading and icon: the page header above already names the topic */
+	let { bare = false }: { bare?: boolean } = $props();
+
 	let accounts = $state<MerchantAccount[]>([]);
 	let loaded = $state(false);
 	let error = $state('');
@@ -77,13 +80,17 @@
 </script>
 
 <section class="card">
-	<div class="title">
-		<span class="ic"><ShoppingBag size={18} /></span>
-		<div>
-			<h2>{t('merchants.title')}</h2>
-			<p class="muted small">{t('merchants.intro')}</p>
+	{#if !bare}
+		<div class="title">
+			<span class="ic"><ShoppingBag size={18} /></span>
+			<div>
+				<h2>{t('merchants.title')}</h2>
+				<p class="muted small">{t('merchants.intro')}</p>
+			</div>
 		</div>
-	</div>
+	{:else}
+		<p class="muted small intro">{t('merchants.intro')}</p>
+	{/if}
 
 	{#if error}<div class="error">{error}</div>{/if}
 
@@ -174,6 +181,10 @@
 </section>
 
 <style>
+	.intro {
+		margin: 0 0 0.75rem;
+		max-width: 46rem;
+	}
 	.title {
 		display: flex;
 		gap: 0.85rem;
