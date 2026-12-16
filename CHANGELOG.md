@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Property-based tests with fast-check for the frontend helpers (formatting, month arithmetic, sync progress, sync summary, sync steps, colors).
 
+### Changed
+
+- CI pulls the PostgreSQL test database from the Amazon ECR Public mirror of the Docker Official Images, so backend tests no longer fail on Docker Hub rate limits.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

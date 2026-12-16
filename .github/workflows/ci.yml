@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: public.ecr.aws/docker/library/postgres:16-alpine # Docker Official Image mirror, avoids Docker Hub rate limits
         env:
           POSTGRES_USER: budgie
           POSTGRES_PASSWORD: budgie
