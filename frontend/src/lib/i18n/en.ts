@@ -495,6 +495,17 @@ const en: Messages = {
 		toTransactions: 'Go to transactions'
 	},
 	review: {
+		back: 'Import',
+		notFound: 'Merchant account not found',
+		page: {
+			amazon: 'Link Amazon orders',
+			paypal: 'Link PayPal payments',
+			amazonIntro: 'Confirm suggestions and link orders without a booking by hand.',
+			paypalIntro: 'Confirm suggestions and link payments without a booking by hand.'
+		},
+		cardTitle: 'Review matches',
+		cardDone: 'Everything is linked.',
+		cardAction: 'Review now',
 		title: 'Review matches',
 		summary: {
 			suggestions: { one: '{count} suggestion', other: '{count} suggestions' },

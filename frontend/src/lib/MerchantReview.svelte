@@ -219,7 +219,6 @@
 
 <div class="review">
 	<div class="top">
-		<h3>{t('review.title')}</h3>
 		{#if review && !reviewIsEmpty(review)}
 			<span class="badges">
 				{#if review.suggestions_count}
@@ -372,7 +371,6 @@
 <style>
 	.review {
 		min-width: 0;
-		margin-top: 1.25rem;
 	}
 	.top {
 		display: flex;
@@ -380,11 +378,6 @@
 		align-items: center;
 		gap: 0.4rem 0.75rem;
 		margin-bottom: 0.75rem;
-	}
-	h3 {
-		margin: 0;
-		font-size: 1rem;
-		font-weight: 650;
 	}
 	.badges {
 		display: flex;

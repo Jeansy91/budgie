@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { AMAZON_EXPORT_URL, PAYPAL_ACTIVITY_URL, createMerchant, importMerchantOrders, listMerchants } from './api';
-	import MerchantReview from './MerchantReview.svelte';
+	import { AMAZON_EXPORT_URL, PAYPAL_ACTIVITY_URL, createMerchant, getMerchantReview, importMerchantOrders, listMerchants } from './api';
 	import { importStats } from './merchants';
 	import { MiddleTruncate, Select, type SelectOption } from './ui';
 	import { t } from './i18n/index.svelte';
@@ -8,6 +7,7 @@
 	import Upload from '@lucide/svelte/icons/upload';
 	import Check from '@lucide/svelte/icons/check';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 
 	/**
@@ -25,17 +25,30 @@
 	let error = $state('');
 	let result = $state<{ name: string; data: MerchantImportResult } | null>(null);
 	let input = $state<HTMLInputElement>();
-	// The review list appears after an upload, and when the account still has suggestions to check
-	let reviewShown = $state(false);
-	let reviewVersion = $state(0);
+	// Open matches of the selected account: a compact card links to the review page
+	let openCounts = $state<{ suggestions: number; open: number } | null>(null);
+	let countsSeq = 0;
 
 	let mine = $derived(merchants.filter((m) => m.kind === kind));
 	let options = $derived<SelectOption<string>[]>(mine.map((m) => ({ value: String(m.id), label: m.name })));
 	let stats = $derived(result ? importStats(result.data) : []);
 
-	let selected = $derived(mine.find((m) => String(m.id) === merchantId));
+	/** Counts come from the review endpoint (it knows the open orders); the merchant list only has the suggestions. */
+	async function loadCounts(id: string) {
+		const mine = ++countsSeq;
+		if (!id) {
+			openCounts = null;
+			return;
+		}
+		try {
+			const r = await getMerchantReview(Number(id));
+			if (mine === countsSeq) openCounts = { suggestions: r.suggestions_count, open: r.open_orders_count };
+		} catch {
+			if (mine === countsSeq) openCounts = null; // the card is optional
+		}
+	}
 	$effect(() => {
-		if (selected && selected.suggested_count > 0) reviewShown = true;
+		void loadCounts(merchantId);
 	});
 
 	const reloadMerchants = () => listMerchants().then((m) => (merchants = m));
@@ -62,7 +75,8 @@
 				merchantId = String(created.id);
 			}
 			result = { name: file.name, data: await importMerchantOrders(Number(merchantId), file) };
-			listMerchants().then((m) => (merchants = m));
+			reloadMerchants();
+			loadCounts(merchantId);
 		} catch (e) {
 			error = `${file.name}: ${(e as Error).message}`;
 		} finally {
@@ -144,8 +158,22 @@
 		</div>
 	{/if}
 
-	{#if reviewShown && merchantId}
-		<MerchantReview merchantId={Number(merchantId)} {kind} version={reviewVersion} onchange={reloadMerchants} />
+	{#if openCounts && (openCounts.suggestions > 0 || openCounts.open > 0)}
+		<div class="card review-card">
+			<span class="ok-icon warn-icon"><ListChecks size={18} /></span>
+			<div class="info">
+				<strong>{t('review.cardTitle')}</strong>
+				<div class="stats">
+					{#if openCounts.suggestions}
+						<span>{t('review.summary.suggestions', { count: openCounts.suggestions })}</span>
+					{/if}
+					{#if openCounts.open}
+						<span>{t('review.summary.open', { count: openCounts.open })}</span>
+					{/if}
+				</div>
+			</div>
+			<a class="primary-link" href={`/import/review/${merchantId}`}>{t('review.cardAction')} →</a>
+		</div>
 	{/if}
 </section>
 
@@ -259,6 +287,32 @@
 		background: var(--accent-soft);
 		color: var(--accent-strong);
 		flex: none;
+	}
+	.review-card {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 1rem;
+	}
+	.review-card .info {
+		flex: 1 1 14rem;
+		min-width: 0;
+	}
+	.warn-icon {
+		background: var(--warn-soft);
+		color: var(--warn);
+	}
+	.primary-link {
+		flex: none;
+		padding: 0.5rem 1.1rem;
+		border-radius: 999px;
+		background: var(--gradient);
+		color: #fff;
+		font-weight: 600;
+		font-size: 0.9rem;
+		text-decoration: none;
+		white-space: nowrap;
+		margin-left: auto;
 	}
 	.stats {
 		display: flex;

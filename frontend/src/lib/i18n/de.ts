@@ -508,6 +508,17 @@ const de = {
 		toTransactions: 'Zu den Buchungen'
 	},
 	review: {
+		back: 'Import',
+		notFound: 'Händlerkonto nicht gefunden',
+		page: {
+			amazon: 'Amazon-Bestellungen zuordnen',
+			paypal: 'PayPal-Zahlungen zuordnen',
+			amazonIntro: 'Bestätige Vorschläge und ordne Bestellungen ohne Buchung von Hand zu.',
+			paypalIntro: 'Bestätige Vorschläge und ordne Zahlungen ohne Buchung von Hand zu.'
+		},
+		cardTitle: 'Zuordnen',
+		cardDone: 'Alles zugeordnet.',
+		cardAction: 'Jetzt zuordnen',
 		title: 'Zuordnen',
 		summary: {
 			suggestions: { one: '{count} Vorschlag', other: '{count} Vorschläge' },
