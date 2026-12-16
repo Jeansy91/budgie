@@ -37,7 +37,9 @@ const de = {
 		overview: 'Übersicht',
 		import: 'Import',
 		settings: 'Einstellungen',
-		logout: 'Abmelden'
+		logout: 'Abmelden',
+		groupMenu: 'Menü',
+		groupManage: 'Verwaltung'
 	},
 	auth: {
 		username: 'Nutzername',
@@ -188,11 +190,13 @@ const de = {
 		into: 'Importieren in',
 		newAccount: 'Neues Konto',
 		categorize: 'Zuordnen',
+		accountCount: { one: '{count} Konto', other: '{count} Konten' },
+		bankCount: { one: '{count} Bank', other: '{count} Banken' },
+		footerCounts: '{accounts} bei {banks}',
+		manageAccounts: 'Konten verwalten',
+		csvProfiles: 'CSV-Vorlagen',
 		accounts: 'Konten',
-		noIban: 'ohne IBAN',
-		confirmDeleteProfile: 'Vorlage „{name}“ löschen?',
-		profiles: 'Eigene CSV-Vorlagen',
-		deleteProfile: 'Vorlage {name} löschen'
+		noIban: 'ohne IBAN'
 	},
 	bank: {
 		confirmRemove: 'Zugang „{name}“ entfernen? Konten und Buchungen bleiben erhalten.',
@@ -204,8 +208,18 @@ const de = {
 		login: 'Zugang ••••{hint}',
 		syncRunning: 'Abruf läuft',
 		syncAccount: 'Konto {done} von {total}',
-		lastSync: 'zuletzt abgerufen {when}',
 		sync: 'Umsätze abrufen',
+		syncTitle: 'Umsätze abrufen · {name}',
+		lastShort: 'zuletzt {when}',
+		neverSynced: 'noch nicht abgerufen',
+		more: 'Weitere Aktionen',
+		add: 'Bankzugang hinzufügen',
+		addSubtitle: 'Die PIN gibst du erst beim Abruf ein.',
+		removeTitle: 'Bankzugang entfernen',
+		changeTanBody: 'Beim nächsten Abruf fragt Budgie dich erneut nach dem TAN-Verfahren (bisher: {name}).',
+		toBookings: 'Zu den Buchungen',
+		done: 'Fertig',
+		steps: { label: 'Ablauf', pin: 'PIN', approval: 'Freigabe', result: 'Ergebnis' },
 		remove: 'Entfernen',
 		pin: 'PIN fürs Online-Banking',
 		since: 'Ab Datum',
@@ -234,9 +248,7 @@ const de = {
 		loginPlaceholder: '10-stellig, wie beim Login',
 		saveLogin: 'Zugang speichern',
 		ingHint: 'Für die ING sind Bankleitzahl und FinTS-Server schon eingestellt. Die Zugangsnummer wird verschlüsselt gespeichert.',
-		addAnother: 'Weiteren Zugang hinzufügen',
 		chooseBankFirst: 'Bitte zuerst die Bank auswählen.',
-		changeTanTitle: 'Beim nächsten Abruf neu auswählen',
 		changeTan: 'TAN-Verfahren ändern',
 		chooseMedium: 'TAN-Gerät wählen',
 		chooseMechanism: 'TAN-Verfahren wählen',
@@ -268,6 +280,11 @@ const de = {
 			title: 'Automatischer Abruf',
 			intro: 'Budgie ruft neue Umsätze im Hintergrund ab und ordnet sie wie bei einem manuellen Abruf Kategorien zu.',
 			interval: 'Intervall',
+			menu: 'Automatischer Abruf …',
+			modalTitle: 'Automatischer Abruf · {name}',
+			summary: 'Automatisch alle {hours} Std.',
+			nextShort: 'nächster Abruf {when}',
+			needsPin: 'Für den automatischen Abruf fehlt die PIN.',
 			every: 'alle {hours} Std.',
 			pin: 'Online-Banking-PIN',
 			pinNote:
@@ -276,8 +293,6 @@ const de = {
 			savePin: 'PIN speichern',
 			enableFirstHint:
 				'Ruf zuerst einmal manuell ab, damit Budgie die Einstellungen deiner Bank kennt. Danach startet der automatische Abruf.',
-			next: 'Nächster Abruf: {when}',
-			last: 'Letzter Abruf: {when}',
 			paused: {
 				tan_required: 'Deine Bank hat eine TAN/Freigabe verlangt. Ruf einmal manuell ab, dann geht es weiter.',
 				pin_rejected: 'Die Bank hat die PIN abgelehnt. Der automatische Abruf wurde pausiert und die PIN gelöscht. Gib sie erneut ein.',
@@ -289,7 +304,7 @@ const de = {
 	csv: {
 		notPresent: '– nicht vorhanden –',
 		column: 'Spalte {n}',
-		title: 'Spalten zuordnen',
+		modalTitle: 'Spalten zuordnen · {name}',
 		introBefore: 'Das Format von',
 		introAfter: 'kennt Budgie noch nicht. Sag einmal, welche Spalte was enthält.',
 		dateFormat: 'Datumsformat',
@@ -372,11 +387,6 @@ const de = {
 		language: 'Sprache',
 		languageHint: '„Automatisch“ folgt der Sprache deines Browsers (derzeit {browser}). Die Auswahl gilt für dein Konto auf allen Geräten.',
 		accountSaved: 'Konto gespeichert.',
-		confirmDeleteAccount: {
-			one: 'Konto „{name}“ mit {count} Buchung löschen?',
-			other: 'Konto „{name}“ mit allen {count} Buchungen löschen?'
-		},
-		accountDeleted: 'Konto gelöscht.',
 		userCreated: 'Nutzer angelegt.',
 		confirmDeleteUser: 'Nutzer „{name}“ löschen?',
 		userDeleted: 'Nutzer gelöscht.',
@@ -399,7 +409,80 @@ const de = {
 		sharedBadge: 'Gemeinsam',
 		privateBadge: 'Privat: {names}',
 		privateNone: 'Privat',
-		editAccount: 'Konto {name} bearbeiten'
+		sections: {
+			accounts: 'Konten',
+			transfers: 'Umbuchungen',
+			merchants: 'Shops & Zahlungsdienste',
+			budgetMonth: 'Budgetmonat',
+			ai: 'KI-Kategorisierung',
+			csvProfiles: 'CSV-Vorlagen',
+			users: 'Nutzer im Haushalt',
+			account: 'Mein Konto'
+		},
+		hub: {
+			intro: 'Konten, Automatisierung und Zugang für deinen Haushalt.',
+			groupData: 'Haushalt und Daten',
+			groupAccess: 'Zugang',
+			unavailable: 'Nicht verfügbar',
+			noAccounts: 'Noch keine Konten',
+			detectionOn: 'Erkennung an · {count} erkannt',
+			detectionOff: 'Erkennung aus',
+			merchantsLinked: { one: '{count} Konto verknüpft', other: '{count} Konten verknüpft' },
+			merchantsNone: 'Noch kein Händlerkonto',
+			salaryShift: { one: 'Gehalt zählt für Folgemonat · {count} Tag', other: 'Gehalt zählt für Folgemonat · {count} Tage' },
+			salaryShiftOff: 'Aus',
+			aiAccuracy: '{value} Trefferquote',
+			aiUntrained: 'Noch nicht trainiert',
+			toReview: '{count} zu prüfen',
+			csvCount: { one: '{count} eigene Vorlage', other: '{count} eigene Vorlagen' },
+			csvNone: 'Keine eigenen Vorlagen',
+			userCount: { one: '{count} Nutzer', other: '{count} Nutzer' },
+			adminCount: { one: '{count} Admin', other: '{count} Admins' },
+			language: 'Sprache: {language}',
+			languageAutomatic: 'Automatisch ({browser})'
+		},
+		accountsPage: {
+			newAccountsHint: 'Neue Konten entstehen beim Abruf oder CSV-Import.',
+			toImport: 'Zum Import',
+			open: 'Konto {name} öffnen'
+		},
+		detail: {
+			general: 'Allgemein',
+			deleteTitle: 'Konto löschen',
+			deleteText: {
+				one: 'Löscht das Konto und seine {count} Buchung. Solange der Bankzugang besteht, legt ein Abruf das Konto neu an.',
+				other: 'Löscht das Konto und seine {count} Buchungen. Solange der Bankzugang besteht, legt ein Abruf das Konto neu an.'
+			},
+			deleteButton: 'Konto löschen',
+			deleteConfirm: 'Wirklich endgültig löschen?',
+			deleteYes: 'Ja, löschen',
+			lastSync: 'Letzter Abruf',
+			stats: 'Überblick',
+			viewTransactions: 'Buchungen dieses Kontos ansehen →',
+			bankAccess: 'Bankzugang',
+			otherAccounts: {
+				zero: 'Kein weiteres Konto nutzt diesen Zugang',
+				one: '{count} weiteres Konto nutzt diesen Zugang',
+				other: '{count} weitere Konten nutzen diesen Zugang'
+			},
+			autoSync: 'Automatischer Abruf {every}',
+			autoSyncOff: 'Automatischer Abruf aus',
+			manageInImport: 'Zugang im Import verwalten →',
+			notFound: 'Dieses Konto gibt es nicht (mehr).'
+		},
+		csv: {
+			intro: 'Gespeicherte Spaltenzuordnungen für CSV-Dateien, die Budgie nicht von selbst erkennt.',
+			empty:
+				'Noch keine eigenen Vorlagen. Eine Vorlage entsteht, wenn du beim Import einer unbekannten CSV-Datei die Spalten zuordnest und „Als Vorlage speichern“ wählst.',
+			toImport: 'Zum Import',
+			created: 'angelegt {when}',
+			confirmDelete: 'Vorlage „{name}“ löschen?',
+			delete: 'Vorlage {name} löschen'
+		},
+		myAccount: {
+			intro: 'Sprache und Passwort deines Nutzerkontos.',
+			usersIntro: 'Wer in diesem Haushalt mitarbeitet.'
+		}
 	},
 	budget: {
 		saved: {
@@ -505,7 +588,11 @@ const de = {
 	merchantImport: {
 		merchant: 'Händlerkonto',
 		importing: 'Importiere …',
-		toTransactions: 'Zu den Buchungen'
+		toTransactions: 'Zu den Buchungen',
+		lastImport: 'Zuletzt importiert {when}',
+		empty: 'Noch nichts importiert',
+		toReview: '{count} prüfen',
+		upload: 'Datei hochladen'
 	},
 	review: {
 		back: 'Import',
@@ -516,9 +603,7 @@ const de = {
 			amazonIntro: 'Bestätige Vorschläge und ordne Bestellungen ohne Buchung von Hand zu.',
 			paypalIntro: 'Bestätige Vorschläge und ordne Zahlungen ohne Buchung von Hand zu.'
 		},
-		cardTitle: 'Zuordnen',
 		cardDone: 'Alles zugeordnet.',
-		cardAction: 'Jetzt zuordnen',
 		title: 'Zuordnen',
 		summary: {
 			suggestions: { one: '{count} Vorschlag', other: '{count} Vorschläge' },

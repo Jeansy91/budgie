@@ -24,7 +24,9 @@ const en: Messages = {
 		overview: 'Overview',
 		import: 'Import',
 		settings: 'Settings',
-		logout: 'Sign out'
+		logout: 'Sign out',
+		groupMenu: 'Menu',
+		groupManage: 'Manage'
 	},
 	auth: {
 		username: 'Username',
@@ -175,11 +177,13 @@ const en: Messages = {
 		into: 'Import into',
 		newAccount: 'New account',
 		categorize: 'Categorize',
+		accountCount: { one: '{count} account', other: '{count} accounts' },
+		bankCount: { one: '{count} bank', other: '{count} banks' },
+		footerCounts: '{accounts} at {banks}',
+		manageAccounts: 'Manage accounts',
+		csvProfiles: 'CSV templates',
 		accounts: 'Accounts',
-		noIban: 'no IBAN',
-		confirmDeleteProfile: 'Delete the template “{name}”?',
-		profiles: 'Your CSV templates',
-		deleteProfile: 'Delete template {name}'
+		noIban: 'no IBAN'
 	},
 	bank: {
 		confirmRemove: 'Remove the login “{name}”? Accounts and transactions are kept.',
@@ -191,8 +195,18 @@ const en: Messages = {
 		login: 'Login ••••{hint}',
 		syncRunning: 'Sync in progress',
 		syncAccount: 'Account {done} of {total}',
-		lastSync: 'last synced {when}',
 		sync: 'Sync transactions',
+		syncTitle: 'Fetch transactions · {name}',
+		lastShort: 'last {when}',
+		neverSynced: 'not fetched yet',
+		more: 'More actions',
+		add: 'Add bank login',
+		addSubtitle: 'You only enter the PIN when you fetch.',
+		removeTitle: 'Remove bank login',
+		changeTanBody: 'On the next fetch Budgie asks you for the TAN method again (currently: {name}).',
+		toBookings: 'Go to transactions',
+		done: 'Done',
+		steps: { label: 'Progress', pin: 'PIN', approval: 'Approval', result: 'Result' },
 		remove: 'Remove',
 		pin: 'Online banking PIN',
 		since: 'From date',
@@ -221,9 +235,7 @@ const en: Messages = {
 		loginPlaceholder: '10 digits, as used to sign in',
 		saveLogin: 'Save login',
 		ingHint: 'Bank code and FinTS server are preset for ING. The login number is stored encrypted.',
-		addAnother: 'Add another login',
 		chooseBankFirst: 'Please choose the bank first.',
-		changeTanTitle: 'Choose again on the next sync',
 		changeTan: 'Change TAN method',
 		chooseMedium: 'Choose TAN device',
 		chooseMechanism: 'Choose TAN method',
@@ -254,6 +266,11 @@ const en: Messages = {
 			title: 'Automatic fetch',
 			intro: 'Budgie fetches new transactions in the background and categorizes them like a manual sync.',
 			interval: 'Interval',
+			menu: 'Automatic fetch …',
+			modalTitle: 'Automatic fetch · {name}',
+			summary: 'Automatically every {hours} h',
+			nextShort: 'next fetch {when}',
+			needsPin: 'The PIN for automatic fetching is missing.',
 			every: 'every {hours} h',
 			pin: 'Online banking PIN',
 			pinNote:
@@ -261,8 +278,6 @@ const en: Messages = {
 			enable: 'Turn on',
 			savePin: 'Save PIN',
 			enableFirstHint: 'Run a first fetch manually so Budgie learns the settings of your bank. Automatic fetching starts after that.',
-			next: 'Next fetch: {when}',
-			last: 'Last fetch: {when}',
 			paused: {
 				tan_required: 'Your bank asked for a TAN/approval. Run a manual fetch once to resume.',
 				pin_rejected: 'The bank rejected the PIN. Automatic fetch was paused and the PIN deleted; enter it again.',
@@ -274,7 +289,7 @@ const en: Messages = {
 	csv: {
 		notPresent: '– not present –',
 		column: 'Column {n}',
-		title: 'Map columns',
+		modalTitle: 'Map columns · {name}',
 		introBefore: 'Budgie does not know the layout of',
 		introAfter: 'yet. Tell it once which column contains what.',
 		dateFormat: 'Date format',
@@ -356,11 +371,6 @@ const en: Messages = {
 		language: 'Language',
 		languageHint: '“Automatic” follows your browser language (currently {browser}). The choice applies to your account on all devices.',
 		accountSaved: 'Account saved.',
-		confirmDeleteAccount: {
-			one: 'Delete the account “{name}” with its {count} transaction?',
-			other: 'Delete the account “{name}” with all {count} transactions?'
-		},
-		accountDeleted: 'Account deleted.',
 		userCreated: 'User created.',
 		confirmDeleteUser: 'Delete the user “{name}”?',
 		userDeleted: 'User deleted.',
@@ -383,7 +393,80 @@ const en: Messages = {
 		sharedBadge: 'Shared',
 		privateBadge: 'Private: {names}',
 		privateNone: 'Private',
-		editAccount: 'Edit account {name}'
+		sections: {
+			accounts: 'Accounts',
+			transfers: 'Transfers',
+			merchants: 'Shops & payment services',
+			budgetMonth: 'Budget month',
+			ai: 'AI categorization',
+			csvProfiles: 'CSV templates',
+			users: 'Household users',
+			account: 'My account'
+		},
+		hub: {
+			intro: 'Accounts, automation and access for your household.',
+			groupData: 'Household and data',
+			groupAccess: 'Access',
+			unavailable: 'Not available',
+			noAccounts: 'No accounts yet',
+			detectionOn: 'Detection on · {count} detected',
+			detectionOff: 'Detection off',
+			merchantsLinked: { one: '{count} account linked', other: '{count} accounts linked' },
+			merchantsNone: 'No merchant account yet',
+			salaryShift: { one: 'Salary counts for next month · {count} day', other: 'Salary counts for next month · {count} days' },
+			salaryShiftOff: 'Off',
+			aiAccuracy: '{value} hit rate',
+			aiUntrained: 'Not trained yet',
+			toReview: '{count} to review',
+			csvCount: { one: '{count} custom template', other: '{count} custom templates' },
+			csvNone: 'No custom templates',
+			userCount: { one: '{count} user', other: '{count} users' },
+			adminCount: { one: '{count} admin', other: '{count} admins' },
+			language: 'Language: {language}',
+			languageAutomatic: 'Automatic ({browser})'
+		},
+		accountsPage: {
+			newAccountsHint: 'New accounts are created by a bank sync or a CSV import.',
+			toImport: 'Go to import',
+			open: 'Open account {name}'
+		},
+		detail: {
+			general: 'General',
+			deleteTitle: 'Delete account',
+			deleteText: {
+				one: 'Deletes the account and its {count} transaction. While the bank connection exists, a sync recreates the account.',
+				other: 'Deletes the account and its {count} transactions. While the bank connection exists, a sync recreates the account.'
+			},
+			deleteButton: 'Delete account',
+			deleteConfirm: 'Really delete permanently?',
+			deleteYes: 'Yes, delete',
+			lastSync: 'Last sync',
+			stats: 'Overview',
+			viewTransactions: 'View transactions of this account →',
+			bankAccess: 'Bank connection',
+			otherAccounts: {
+				zero: 'No other account uses this connection',
+				one: '{count} other account uses this connection',
+				other: '{count} other accounts use this connection'
+			},
+			autoSync: 'Automatic fetching {every}',
+			autoSyncOff: 'Automatic fetching off',
+			manageInImport: 'Manage the connection in the import →',
+			notFound: 'This account does not exist (any more).'
+		},
+		csv: {
+			intro: 'Saved column mappings for CSV files Budgie does not recognize on its own.',
+			empty:
+				'No custom templates yet. A template is created when you map the columns of an unknown CSV file on the import page and choose "Save as template".',
+			toImport: 'Go to import',
+			created: 'created {when}',
+			confirmDelete: 'Delete the template “{name}”?',
+			delete: 'Delete template {name}'
+		},
+		myAccount: {
+			intro: 'Language and password of your user account.',
+			usersIntro: 'Who works in this household.'
+		}
 	},
 	budget: {
 		saved: {
@@ -492,7 +575,11 @@ const en: Messages = {
 	merchantImport: {
 		merchant: 'Merchant account',
 		importing: 'Importing …',
-		toTransactions: 'Go to transactions'
+		toTransactions: 'Go to transactions',
+		lastImport: 'Last imported {when}',
+		empty: 'Nothing imported yet',
+		toReview: '{count} to review',
+		upload: 'Upload file'
 	},
 	review: {
 		back: 'Import',
@@ -503,9 +590,7 @@ const en: Messages = {
 			amazonIntro: 'Confirm suggestions and link orders without a booking by hand.',
 			paypalIntro: 'Confirm suggestions and link payments without a booking by hand.'
 		},
-		cardTitle: 'Review matches',
 		cardDone: 'Everything is linked.',
-		cardAction: 'Review now',
 		title: 'Review matches',
 		summary: {
 			suggestions: { one: '{count} suggestion', other: '{count} suggestions' },

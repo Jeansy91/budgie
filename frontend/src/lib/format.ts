@@ -36,6 +36,13 @@ export const day = (iso: string) => dateFormat({ day: '2-digit', month: '2-digit
 /** Date and time of a timestamp, e.g. 18.11.2026, 14:05. */
 export const dateTime = (iso: string) => dateFormat({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 
+/** Only the time for a moment on the same local day as `now`, otherwise date and time. */
+export function timeOrDateTime(iso: string, now: Date = new Date()): string {
+	const d = new Date(iso);
+	const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+	return sameDay ? dateFormat({ timeStyle: 'short' }).format(d) : dateTime(iso);
+}
+
 /** IBAN in groups of four ("DE85 5001 0517 …"), so it reads well and wraps cleanly. */
 export const iban = (value: string | null | undefined) => (value ? value.replace(/\s+/g, '').replace(/(.{4})(?=.)/g, '$1 ') : '');
 

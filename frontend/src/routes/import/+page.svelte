@@ -4,12 +4,10 @@
 	import { MiddleTruncate, Select, type SelectOption } from '#lib/ui/index.ts';
 	import BankSync from '#lib/BankSync.svelte';
 	import MerchantImport from '#lib/MerchantImport.svelte';
-	import { iban, money } from '#lib/format.ts';
 	import { groupAccountsByBank } from '#lib/accounts.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import type { Account, CsvFormat, CsvPreview, CsvProfile, ImportResult } from '#lib/types.ts';
+	import type { Account, CsvFormat, CsvPreview, ImportResult } from '#lib/types.ts';
 	import Upload from '@lucide/svelte/icons/upload';
-	import Landmark from '@lucide/svelte/icons/landmark';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import Check from '@lucide/svelte/icons/check';
 
@@ -24,14 +22,11 @@
 	let dragging = $state(false);
 	let input: HTMLInputElement;
 	let formats = $state<CsvFormat[]>([]);
-	let profiles = $state<CsvProfile[]>([]);
 	// Files in an unknown layout, waiting for a column assignment
 	let pending = $state<{ file: File; preview: CsvPreview }[]>([]);
 
 	const loadAccounts = () => api<Account[]>('/accounts').then((a) => (accounts = a));
-	const loadProfiles = () => api<CsvProfile[]>('/imports/csv/profiles').then((p) => (profiles = p));
 	loadAccounts();
-	loadProfiles();
 	api<CsvFormat[]>('/imports/csv/formats').then((f) => (formats = f));
 
 	async function send(file: File, mapping?: object, saveAs?: string) {
@@ -80,16 +75,10 @@
 		// A saved template may already recognize the remaining files
 		for (const p of rest) await importFile(p.file);
 		busy = false;
-		await Promise.all([loadAccounts(), loadProfiles()]);
+		await loadAccounts();
 	}
 
-	async function removeProfile(p: CsvProfile) {
-		if (!confirm(t('import.confirmDeleteProfile', { name: p.name }))) return;
-		await api(`/imports/csv/profiles/${p.id}`, { method: 'DELETE' });
-		await loadProfiles();
-	}
-
-	const sortedAccounts = $derived(groupAccountsByBank(accounts).flatMap((g) => g.accounts));
+	const bankCount = $derived(groupAccountsByBank(accounts).length);
 	const bankNames = $derived(formats.map((f) => f.name.replace(/ \(.*\)$/, '')).filter((n, i, a) => a.indexOf(n) === i));
 </script>
 
@@ -184,47 +173,41 @@
 		<MerchantImport kind="amazon" />
 	</div>
 
-	{#if profiles.length}
-		<h2 class="section">{t('import.profiles')}</h2>
-		<div class="profiles">
-			{#each profiles as p (p.id)}
-				<span class="profile">
-					<span class="break-anywhere">{p.name}</span>
-					<button class="ghost small" onclick={() => removeProfile(p)} aria-label={t('import.deleteProfile', { name: p.name })}>
-						{t('common.delete')}
-					</button>
-				</span>
-			{/each}
-		</div>
-	{/if}
-
 	{#if accounts.length}
-		<h2 class="section">{t('import.accounts')}</h2>
-		<div class="accounts">
-			{#each sortedAccounts as a (a.id)}
-				<div class="card acc">
-					<span class="bank"><Landmark size={20} /></span>
-					<div class="who">
-						<strong class="clamp-2" title={a.name}>{a.name}</strong>
-						<span class="muted small break-anywhere">{a.bank} · {a.iban ? iban(a.iban) : t('import.noIban')}</span>
-					</div>
-					<div class="bal">
-						<span class="amount">{a.balance === null ? '–' : money(a.balance)}</span>
-						<span class="muted small">{t('transactions.count', { count: a.transaction_count })}</span>
-					</div>
-				</div>
-			{/each}
-		</div>
+		<p class="foot muted small">
+			<span>
+				{t('import.footerCounts', {
+					accounts: t('import.accountCount', { count: accounts.length }),
+					banks: t('import.bankCount', { count: bankCount })
+				})}
+			</span>
+			<span aria-hidden="true">·</span>
+			<a href="/settings/accounts">{t('import.manageAccounts')} →</a>
+			<span aria-hidden="true">·</span>
+			<a href="/settings/csv-profiles">{t('import.csvProfiles')} →</a>
+		</p>
 	{/if}
 </div>
 
 <style>
+	/* Amazon and PayPal as compact cards, two per row when there is room */
 	.merchants {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-		gap: 2rem;
-		margin-top: 2rem;
-		align-items: start;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1rem;
+		margin-top: 1.5rem;
+		align-items: stretch;
+	}
+	@container main (min-width: 760px) {
+		.merchants {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	.foot {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.6rem;
+		margin: 1.75rem 0 0;
 	}
 	/* Bank sync and CSV import side by side on wide containers */
 	.top {
@@ -336,81 +319,11 @@
 	.stats b {
 		color: var(--text);
 	}
-	.section {
-		margin-top: 2rem;
-	}
-	.profiles {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-	}
-	.profile {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
-		padding: 0.25rem 0.3rem 0.25rem 0.8rem;
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		background: var(--surface);
-		font-size: 0.9rem;
-		max-width: 100%;
-	}
 	.section.first {
 		margin-top: 0;
 		margin-bottom: 0.25rem;
 	}
 	.hint {
 		margin: 0 0 0.85rem;
-	}
-	.accounts {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-		gap: 1rem;
-	}
-	.acc {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.4rem 0.9rem;
-		margin: 0;
-		container-type: inline-size;
-	}
-	.acc > div {
-		display: flex;
-		flex-direction: column;
-	}
-	.acc .who {
-		flex: 1;
-		min-width: 0;
-	}
-	.bal {
-		flex: none;
-		text-align: right;
-		align-items: end;
-	}
-	/* Narrow cards: give the name the full width and put the balance below it */
-	@container (max-width: 420px) {
-		.acc > .bal {
-			flex: 1 0 100%;
-			flex-direction: row;
-			align-items: baseline;
-			gap: 0.6rem;
-			padding-left: 3.5rem;
-			text-align: left;
-		}
-	}
-	.bal .amount {
-		font-weight: 700;
-		font-size: 1.05rem;
-	}
-	.bank {
-		display: grid;
-		place-items: center;
-		width: 2.6rem;
-		height: 2.6rem;
-		border-radius: 14px;
-		background: var(--surface-2);
-		color: var(--accent-strong);
-		flex: none;
 	}
 </style>

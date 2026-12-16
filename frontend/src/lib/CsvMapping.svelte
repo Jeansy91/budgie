@@ -3,9 +3,8 @@
 	Shows the first rows of the file and lets the user say which column is what.
 -->
 <script lang="ts">
-	import { RadioGroup, Select, type SelectOption } from '#lib/ui/index.ts';
+	import { Modal, RadioGroup, Select, type SelectOption } from '#lib/ui/index.ts';
 	import type { CsvField, CsvPreview } from '#lib/types.ts';
-	import Columns3 from '@lucide/svelte/icons/columns-3';
 	import { untrack } from 'svelte';
 	import { t } from '#lib/i18n/index.svelte.ts';
 
@@ -89,99 +88,74 @@
 	}
 </script>
 
-<form class="card mapping" onsubmit={submit}>
-	<div class="head">
-		<span class="icon"><Columns3 size={20} /></span>
-		<div>
-			<h2>{t('csv.title')}</h2>
-			<p class="muted small break-anywhere">
-				{t('csv.introBefore')} <strong>{filename}</strong>
-				{t('csv.introAfter')}
-			</p>
-		</div>
-	</div>
+<Modal open title={t('csv.modalTitle', { name: filename })} width="60rem" closable={!busy} backdropClose={false} onclose={oncancel}>
+	<form class="mapping" id="csv-mapping-form" onsubmit={submit}>
+		<p class="muted small break-anywhere">
+			{t('csv.introBefore')} <strong>{filename}</strong>
+			{t('csv.introAfter')}
+		</p>
 
-	<div class="table-wrap">
-		<table>
-			<thead>
-				<tr>
-					{#each preview.columns as c, i (i)}<th class:unmapped={!mappedIndexes.has(i)}>{c}</th>{/each}
-				</tr>
-			</thead>
-			<tbody>
-				{#each preview.rows as row, r (r)}
+		<div class="table-wrap">
+			<table>
+				<thead>
 					<tr>
-						{#each preview.columns as _col, i (i)}<td class:unmapped={!mappedIndexes.has(i)}>{row[i] ?? ''}</td>{/each}
+						{#each preview.columns as c, i (i)}<th class:unmapped={!mappedIndexes.has(i)}>{c}</th>{/each}
 					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</div>
+				</thead>
+				<tbody>
+					{#each preview.rows as row, r (r)}
+						<tr>
+							{#each preview.columns as _col, i (i)}<td class:unmapped={!mappedIndexes.has(i)}>{row[i] ?? ''}</td>{/each}
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
 
-	<div class="grid">
-		{#each fields as f (f.key)}
+		<div class="grid">
+			{#each fields as f (f.key)}
+				<div class="field">
+					<span>
+						{fieldLabel(f.key)}{#if f.required}<span class="req"> *</span>{/if}
+					</span>
+					<Select options={columnOptions} bind:value={chosen[f.key]} label={fieldLabel(f.key)} />
+				</div>
+			{/each}
 			<div class="field">
-				<span>
-					{fieldLabel(f.key)}{#if f.required}<span class="req"> *</span>{/if}
-				</span>
-				<Select options={columnOptions} bind:value={chosen[f.key]} label={fieldLabel(f.key)} />
+				<span>{t('csv.dateFormat')}</span>
+				<Select options={dateOptions} bind:value={dateFormat} label={t('csv.dateFormat')} />
 			</div>
-		{/each}
-		<div class="field">
-			<span>{t('csv.dateFormat')}</span>
-			<Select options={dateOptions} bind:value={dateFormat} label={t('csv.dateFormat')} />
+			<div class="field">
+				<span>{t('csv.numberFormat')}</span>
+				<RadioGroup options={decimalOptions} bind:value={decimal} label={t('csv.numberFormat')} />
+			</div>
 		</div>
-		<div class="field">
-			<span>{t('csv.numberFormat')}</span>
-			<RadioGroup options={decimalOptions} bind:value={decimal} label={t('csv.numberFormat')} />
+		{#if !hasAmount}
+			<p class="muted small">{t('csv.needAmount')}</p>
+		{/if}
+
+		<div class="row save">
+			<label class="grow">
+				{t('csv.saveAs')}
+				<input bind:value={saveAs} maxlength="100" placeholder={t('csv.saveAsPlaceholder')} />
+			</label>
 		</div>
-	</div>
-	{#if !hasAmount}
-		<p class="muted small">{t('csv.needAmount')}</p>
-	{/if}
-
-	<div class="row save">
-		<label class="grow">
-			{t('csv.saveAs')}
-			<input bind:value={saveAs} maxlength="100" placeholder={t('csv.saveAsPlaceholder')} />
-		</label>
-	</div>
-	<p class="muted small">{t('csv.saveAsHint')}</p>
-
-	<div class="row">
-		<button disabled={!valid || busy}>{busy ? t('import.importing') : t('csv.import')}</button>
-		<button type="button" class="ghost" onclick={oncancel}>{t('common.cancel')}</button>
-	</div>
-</form>
+		<p class="muted small">{t('csv.saveAsHint')}</p>
+	</form>
+	{#snippet footer()}
+		<button type="button" class="ghost" onclick={oncancel} disabled={busy}>{t('common.cancel')}</button>
+		<button form="csv-mapping-form" disabled={!valid || busy}>{busy ? t('import.importing') : t('csv.import')}</button>
+	{/snippet}
+</Modal>
 
 <style>
 	.mapping {
 		display: flex;
 		flex-direction: column;
 		gap: 1rem;
-		margin-bottom: 1.5rem;
 	}
 	.mapping p {
 		margin: 0;
-	}
-	.head {
-		display: flex;
-		gap: 0.9rem;
-		align-items: center;
-	}
-	.head h2 {
-		margin: 0;
-		font-size: 1.05rem;
-	}
-	.icon {
-		display: grid;
-		place-items: center;
-		width: 2.6rem;
-		height: 2.6rem;
-		border-radius: 14px;
-		background: var(--gradient);
-		color: #fff;
-		flex: none;
 	}
 	.table-wrap {
 		overflow-x: auto;

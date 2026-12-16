@@ -19,6 +19,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The settings are now an overview with one sub-page per area (accounts, transfers, shops & payment services (Amazon, PayPal), budget month, AI categorization, CSV templates, household users, my account). The tiles show a short status, and the sidebar shows the sub-pages as a tree while a settings page is open. Counters in the sidebar show uncategorized transactions, open merchant suggestions and AI results to review.
+- New account detail page (**Settings → Accounts → account**): rename the account, choose who can see it, delete it with an inline confirmation, and see its balance, transaction count and the bank connection it uses. This replaces the inline editor of the account list.
+- Custom CSV templates moved from the import page to the settings (**Settings → CSV templates**).
 - The Amazon import no longer needs a separate step to create the merchant account: it is created with the first upload, like the PayPal account.
 - While a bank sync runs, a compact card shows the account being fetched, a progress bar and a cancel button.
 - The login hint of a bank connection is shown as a masked value ("Login ••••1234").
@@ -37,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The result of a bank sync is now a compact summary: totals at the top, one line per account with new transactions, and accounts without anything new grouped behind a toggle. With many accounts, the account list of a bank login collapses to a count.
 - The import and settings pages use the full width of wide screens. On the import page the bank sync and the CSV upload sit side by side; settings cards flow into columns.
 - The account list in the settings is grouped by bank and shows one compact row per account (IBAN, transactions, visibility, balance). Name and visibility are edited inline on demand.
+- The import page keeps compact cards: fetching transactions (PIN, TAN, progress, result), automatic fetching, adding, changing the TAN method and removing a bank login, and mapping the columns of an unknown CSV file now open in dialogs (bottom sheets on phones) instead of expanding inline. Each bank login has a "Fetch transactions" button and a more-actions menu, Amazon and PayPal are compact cards in two columns with a "to review" pill, and the account tiles are replaced by one line with the account count and links to the account and CSV template settings.
 
 ## [0.2.0] - 2026-11-27
 
