@@ -48,6 +48,10 @@ npm run build
 
 Use `ruff format .` and `npm run format` to fix formatting issues.
 
+#### Property-based tests
+
+Pure helpers in `frontend/src/lib` (formatting, parsing, progress and summary calculations) are additionally covered by property-based tests written with [fast-check](https://fast-check.dev). They live next to the module in `<module>.property.test.ts` and assert invariants (never throwing, value bounds, round-trips, idempotence) over many generated inputs instead of fixed examples. If a property fails, fast-check prints a minimal counterexample and a seed to reproduce it. Please add such tests when you add or change a pure helper.
+
 ### Pre-commit hooks
 
 [pre-commit](https://pre-commit.com) runs fast checks (whitespace, YAML/TOML syntax, private keys, secrets via gitleaks, ruff, prettier and eslint) before every commit:

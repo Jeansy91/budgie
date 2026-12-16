@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Property-based tests with fast-check for the frontend helpers (formatting, month arithmetic, sync progress, sync summary, sync steps, colors).
+
 ## [0.4.0] - 2026-12-16
 
 ### Added
