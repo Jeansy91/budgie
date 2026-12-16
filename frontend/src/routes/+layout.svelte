@@ -225,13 +225,14 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.1rem;
-		margin: 0.1rem 0 0.2rem 1.35rem;
-		padding-left: 0.5rem;
+		margin: 0.1rem 0 0.2rem 1rem;
+		padding-left: 0.35rem;
 		border-left: 1px solid var(--border);
 	}
 	.sidebar .tree a:not(.brand) {
-		padding: 0.45rem 0.7rem;
-		font-size: 0.88rem;
+		gap: 0.5rem;
+		padding: 0.42rem 0.55rem;
+		font-size: 0.86rem;
 		font-weight: 500;
 	}
 	.tree .dot {
@@ -243,6 +244,13 @@
 	}
 	.tree a.active .dot {
 		background: var(--accent);
+	}
+	/* Settings labels may wrap onto a second line instead of being cut off */
+	.sidebar .tree .label {
+		overflow: visible;
+		text-overflow: clip;
+		white-space: normal;
+		line-height: 1.25;
 	}
 	.spacer {
 		flex: 1;

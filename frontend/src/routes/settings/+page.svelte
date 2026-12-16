@@ -193,10 +193,11 @@
 			overflow: hidden;
 		}
 		.tile {
-			grid-template-columns: auto minmax(0, 1fr) auto auto;
+			grid-template-columns: auto minmax(0, 1fr) auto;
 			grid-template-areas:
-				'icon title badge chev'
-				'icon lines badge chev';
+				'icon title chev'
+				'icon lines chev'
+				'icon badge chev';
 			column-gap: 0.75rem;
 			padding: 0.75rem 0.9rem;
 			border: 0;
@@ -221,9 +222,10 @@
 			text-overflow: ellipsis;
 			white-space: nowrap;
 		}
+		/* Pill sits below the status line, left-aligned in the text column */
 		.pill {
-			margin-top: 0;
-			justify-self: end;
+			margin-top: 0.3rem;
+			justify-self: start;
 		}
 	}
 </style>
