@@ -7,5 +7,6 @@ export { default as RadioGroup } from './RadioGroup.svelte';
 export { default as NumberInput } from './NumberInput.svelte';
 export { default as PasswordInput } from './PasswordInput.svelte';
 export { default as Popover } from './Popover.svelte';
+export { default as PageHeader } from './PageHeader.svelte';
 export { default as MiddleTruncate } from './MiddleTruncate.svelte';
 export type { SelectOption } from './types';

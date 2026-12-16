@@ -606,3 +606,299 @@ def test_import_hook_links_only_new_transactions(admin, account_id, merchant):
     # the earlier, rejected transaction is untouched by the second import
     assert orders_of(admin, t["id"]) == []
     assert tx_by_purpose(admin)["second"]["order_link"] is None
+
+
+# --- Review after an import -----------------------------------------------
+
+
+def review(client, merchant_id: int) -> dict:
+    r = client.get(f"/api/merchants/{merchant_id}/review")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_review_lists_suggestions_and_open_orders_with_candidates(admin, account_id, merchant):
+    add_orders(
+        merchant,
+        {
+            "number": "111-1111111-1111111",
+            "date": date(2025, 3, 4),
+            "total": "17.40",
+            "items": [("Lamp", "17.40", None)],
+        },
+        # two orders and two debits of the same amount: automatic matching skips it, the review offers both
+        {"number": "222-2222222-2222222", "date": date(2025, 3, 10), "total": "9.99"},
+        {"number": "333-3333333-3333333", "date": date(2025, 3, 10), "total": "9.99"},
+        {"number": "444-4444444-4444444", "date": date(2025, 3, 11), "total": "55.00"},  # nothing booked
+        {"number": "555-5555555-5555555", "date": date(2025, 3, 12), "total": "7.77", "status": "Cancelled"},
+        {"number": "666-6666666-6666666", "date": date(2020, 1, 1), "total": "1.00"},  # before the bank data
+    )
+    store(
+        account_id,
+        parsed_tx("AMAZON EU", "-17.40", date(2025, 3, 8), "sure suggestion"),
+        parsed_tx("AMAZON EU", "-9.99", date(2025, 3, 12), "first of two", suffix="a"),
+        parsed_tx("AMAZON EU", "-9.99", date(2025, 3, 14), "second of two", suffix="b"),
+        parsed_tx("REWE", "-9.99", date(2025, 3, 13), "other merchant"),
+        parsed_tx("AMAZON EU", "-7.77", date(2025, 3, 13), "cancelled order"),
+    )
+    data = review(admin, merchant)
+    assert data["suggestions_count"] == 1 and data["open_orders_count"] == 3
+    (sug,) = data["suggestions"]
+    assert sug["order"]["order_number"] == "111-1111111-1111111" and sug["order"]["items"][0]["name"] == "Lamp"
+    assert sug["transaction"]["purpose"] == "sure suggestion" and sug["transaction"]["account_name"] == "Giro"
+    *ambiguous, nothing = data["open_orders"]
+    assert sorted(o["order"]["order_number"] for o in ambiguous) == ["222-2222222-2222222", "333-3333333-3333333"]
+    for o in ambiguous:
+        assert [c["purpose"] for c in o["candidates"]] == ["first of two", "second of two"]  # closest date first
+    assert nothing["order"]["order_number"] == "444-4444444-4444444" and nothing["candidates"] == []
+
+
+def test_review_does_not_offer_rejected_or_linked_pairs(admin, account_id, merchant):
+    add_orders(
+        merchant,
+        {"number": "222-2222222-2222222", "date": date(2025, 3, 10), "total": "9.99"},
+        {"number": "333-3333333-3333333", "date": date(2025, 3, 10), "total": "9.99"},
+    )
+    store(
+        account_id,
+        parsed_tx("AMAZON EU", "-9.99", date(2025, 3, 12), "only one"),
+        parsed_tx("AMAZON EU", "-1.00", date(2025, 3, 1), "range start"),
+        parsed_tx("AMAZON EU", "-1.00", date(2025, 3, 30), "range end"),
+    )
+    data = review(admin, merchant)
+    assert data["suggestions"] == []  # ambiguous: no suggestion, two open orders sharing one candidate
+    assert [len(o["candidates"]) for o in data["open_orders"]] == [1, 1]
+
+    tx_id = tx_by_purpose(admin)["only one"]["id"]
+    order_id = next(o["order"]["id"] for o in data["open_orders"] if o["order"]["order_number"].startswith("222"))
+    admin.post(f"/api/transactions/{tx_id}/orders", json={"order_id": order_id})
+    data = review(admin, merchant)  # the transaction is taken now
+    assert [o["order"]["order_number"] for o in data["open_orders"]] == ["333-3333333-3333333"]
+    assert data["open_orders"][0]["candidates"] == []
+
+    # rejecting removes the link; the pair is not offered again
+    link_id = orders_of(admin, tx_id)[0]["link_id"]
+    admin.delete(f"/api/order-links/{link_id}")
+    by_number = {o["order"]["order_number"]: o for o in review(admin, merchant)["open_orders"]}
+    assert by_number["222-2222222-2222222"]["candidates"] == []
+    assert len(by_number["333-3333333-3333333"]["candidates"]) == 1
+
+
+def test_review_paypal_skips_orders_not_funded_by_the_bank(admin, account_id):
+    pp = admin.post("/api/merchants", json={"kind": "paypal"}).json()["id"]
+    with SessionLocal() as db:
+        for number, method in (("AAAAAAAAAAAAAAAAA", "Bankkonto"), ("BBBBBBBBBBBBBBBBB", "PayPal-Guthaben")):
+            db.add(
+                MerchantOrder(
+                    merchant_account_id=pp,
+                    order_number=number,
+                    order_date=date(2025, 3, 10),
+                    total=Decimal("20.00"),
+                    payment_method=method,
+                    counterparty="Musterladen GmbH",
+                )
+            )
+        db.commit()
+    store(
+        account_id,
+        parsed_tx("PayPal Europe", "-3.00", date(2025, 3, 1), "x"),
+        parsed_tx("PayPal", "-1.00", date(2025, 3, 30), "y"),
+    )
+    data = review(admin, pp)
+    assert [o["order"]["order_number"] for o in data["open_orders"]] == ["AAAAAAAAAAAAAAAAA"]
+
+
+def test_review_is_household_scoped(admin, account_id, merchant):
+    add_orders(merchant, {"number": "111-1111111-1111111", "date": date(2025, 3, 4), "total": "17.40"})
+    store(account_id, parsed_tx("AMAZON EU", "-17.40", date(2025, 3, 8), "mine"))
+    with SessionLocal() as db:
+        other = Household(name="Andere Familie")
+        db.add(other)
+        db.flush()
+        foreign = MerchantAccount(household_id=other.id, kind="amazon", name="Fremd", match_pattern="amazon")
+        db.add(foreign)
+        db.commit()
+        foreign_id = foreign.id
+    assert admin.get(f"/api/merchants/{foreign_id}/review").status_code == 404
+    assert admin.post(f"/api/merchants/{foreign_id}/review/confirm", json={}).status_code == 404
+    assert admin.get(f"/api/merchants/{foreign_id}/orders/1/transactions").status_code == 404
+    # an order of another merchant account is not found below this merchant
+    foreign_order = admin.get(f"/api/merchants/{merchant}/orders").json()[0]["id"]
+    other_merchant = admin.post("/api/merchants", json={"kind": "amazon", "name": "Zweit"}).json()["id"]
+    assert admin.get(f"/api/merchants/{other_merchant}/orders/{foreign_order}/transactions").status_code == 404
+    assert review(admin, other_merchant) == {
+        "suggestions": [],
+        "open_orders": [],
+        "suggestions_count": 0,
+        "open_orders_count": 0,
+    }
+
+
+def test_confirm_all_confirms_only_this_merchants_suggestions(admin, account_id, merchant):
+    pp = admin.post("/api/merchants", json={"kind": "paypal"}).json()["id"]
+    add_orders(
+        merchant,
+        {"number": "111-1111111-1111111", "date": date(2025, 3, 4), "total": "17.40"},
+        {"number": "222-2222222-2222222", "date": date(2025, 3, 5), "total": "8.00"},
+    )
+    with SessionLocal() as db:
+        db.add(
+            MerchantOrder(
+                merchant_account_id=pp,
+                order_number="CCCCCCCCCCCCCCCCC",
+                order_date=date(2025, 3, 6),
+                total=Decimal("5.00"),
+                counterparty="Musterladen GmbH",
+            )
+        )
+        db.commit()
+    store(
+        account_id,
+        parsed_tx("AMAZON EU", "-17.40", date(2025, 3, 8), "a1"),
+        parsed_tx("AMAZON EU", "-8.00", date(2025, 3, 9), "a2"),
+        parsed_tx("PayPal Europe", "-5.00", date(2025, 3, 8), "p1"),
+    )
+    assert review(admin, pp)["suggestions_count"] == 1
+    sugs = review(admin, merchant)["suggestions"]
+    assert len(sugs) == 2
+
+    # only the given ids; foreign ids and unknown ids are ignored
+    paypal_link = review(admin, pp)["suggestions"][0]["link_id"]
+    r = admin.post(
+        f"/api/merchants/{merchant}/review/confirm", json={"link_ids": [sugs[0]["link_id"], paypal_link, 9999]}
+    )
+    assert r.json() == {"confirmed": 1, "skipped": 0}
+    assert review(admin, pp)["suggestions_count"] == 1
+
+    r = admin.post(f"/api/merchants/{merchant}/review/confirm", json={})  # all that are left
+    assert r.json() == {"confirmed": 1, "skipped": 0}
+    got = tx_by_purpose(admin)
+    assert got["a1"]["order_link"] == "confirmed" and got["a2"]["order_link"] == "confirmed"
+    assert got["p1"]["order_link"] == "suggested"
+    assert admin.post(f"/api/merchants/{merchant}/review/confirm", json={}).json() == {"confirmed": 0, "skipped": 0}
+
+
+def test_confirm_all_recategorizes_paypal_transactions(admin, account_id, monkeypatch):
+    from app.routers import merchants as router
+
+    seen: list[set[int]] = []
+    monkeypatch.setattr(router, "categorize_linked", lambda db, household_id, ids: seen.append(set(ids)))
+    pp = admin.post("/api/merchants", json={"kind": "paypal"}).json()["id"]
+    with SessionLocal() as db:
+        db.add(
+            MerchantOrder(
+                merchant_account_id=pp,
+                order_number="CCCCCCCCCCCCCCCCC",
+                order_date=date(2025, 3, 6),
+                total=Decimal("5.00"),
+                counterparty="Musterladen GmbH",
+            )
+        )
+        db.commit()
+    store(account_id, parsed_tx("PayPal Europe", "-5.00", date(2025, 3, 8), "p1"))
+    tx_id = tx_by_purpose(admin)["p1"]["id"]
+    assert admin.post(f"/api/merchants/{pp}/review/confirm", json={}).json() == {"confirmed": 1, "skipped": 0}
+    assert seen == [{tx_id}]
+    assert tx_by_purpose(admin)["p1"]["linked_merchant"] == "Musterladen GmbH"
+
+
+def test_order_transaction_search(admin, account_id, merchant):
+    add_orders(
+        merchant,
+        {
+            "number": "111-1111111-1111111",
+            "date": date(2025, 3, 4),
+            "total": "17.40",
+            "items": [("A", "10.00", date(2025, 3, 5)), ("B", "7.40", date(2025, 3, 20))],
+        },
+    )
+    store(
+        account_id,
+        parsed_tx("Lastschrift X", "-17.40", date(2025, 6, 1), "far away"),
+        parsed_tx("Lastschrift Y", "-17.40", date(2025, 3, 20), "near", suffix="a"),
+        parsed_tx("Lastschrift Z", "-10.00", date(2025, 3, 21), "partial shipment"),
+        parsed_tx("Kaufhaus Muster", "-3.00", date(2025, 2, 1), "Gutschein 4711"),
+        parsed_tx("Kaufhaus Muster", "3.00", date(2025, 2, 2), "Gutschein 4711 Gutschrift"),
+    )
+    order_id = admin.get(f"/api/merchants/{merchant}/orders").json()[0]["id"]
+    url = f"/api/merchants/{merchant}/orders/{order_id}/transactions"
+    same = admin.get(url).json()
+    assert [t["purpose"] for t in same] == ["near", "partial shipment", "far away"]  # closest date first
+    assert same[0]["account_name"] == "Giro" and same[0]["amount"] == "-17.40"
+    found = admin.get(url, params={"q": "gutschein"}).json()
+    assert [t["purpose"] for t in found] == ["Gutschein 4711"]  # debits only
+    assert len(admin.get(url, params={"q": "lastschrift", "limit": 2}).json()) == 2
+    assert admin.get(f"/api/merchants/{merchant}/orders/9999/transactions").status_code == 404
+
+
+def test_confirm_all_skips_conflicting_suggestions(admin, account_id, merchant):
+    add_orders(
+        merchant,
+        # one order, two debits of the same amount: only one can be its payment
+        {"number": "111-1111111-1111111", "date": date(2025, 3, 4), "total": "9.99"},
+        # shipment split: different amounts on one order are fine
+        {
+            "number": "222-2222222-2222222",
+            "date": date(2025, 3, 5),
+            "total": "17.40",
+            "items": [("A", "10.00", date(2025, 3, 6)), ("B", "7.40", date(2025, 3, 20))],
+        },
+        # one booking, two orders at different distances: the order closer in date wins, no conflict
+        {"number": "333-3333333-3333333", "date": date(2025, 3, 7), "total": "3.33"},
+    )
+    store(
+        account_id,
+        parsed_tx("AMAZON EU", "-9.99", date(2025, 3, 6), "dup a", suffix="a"),
+        parsed_tx("AMAZON EU", "-9.99", date(2025, 3, 8), "dup b", suffix="b"),
+        parsed_tx("AMAZON EU", "-10.00", date(2025, 3, 7), "part 1"),
+        parsed_tx("AMAZON EU", "-7.40", date(2025, 3, 21), "part 2"),
+        parsed_tx("AMAZON EU", "-3.33", date(2025, 3, 9), "single"),
+    )
+    sugs = {s["transaction"]["purpose"]: s for s in review(admin, merchant)["suggestions"]}
+    assert {p: s["conflict"] for p, s in sugs.items()} == {
+        "dup a": True,
+        "dup b": True,
+        "part 1": False,
+        "part 2": False,
+        "single": False,
+    }
+    r = admin.post(f"/api/merchants/{merchant}/review/confirm", json={})
+    assert r.json() == {"confirmed": 3, "skipped": 2}
+    got = tx_by_purpose(admin)
+    assert got["dup a"]["order_link"] == "suggested" and got["dup b"]["order_link"] == "suggested"
+    assert got["part 1"]["order_link"] == "confirmed" and got["single"]["order_link"] == "confirmed"
+
+    # explicit ids confirm what was asked, also conflicting ones
+    r = admin.post(f"/api/merchants/{merchant}/review/confirm", json={"link_ids": [sugs["dup a"]["link_id"]]})
+    assert r.json() == {"confirmed": 1, "skipped": 0}
+    assert tx_by_purpose(admin)["dup a"]["order_link"] == "confirmed"
+    # the competing suggestion remains and is no longer a conflict (the order is paid, a single one is left)
+    (left,) = review(admin, merchant)["suggestions"]
+    assert left["transaction"]["purpose"] == "dup b" and left["conflict"] is False
+
+
+def test_transaction_with_two_suggestions_is_a_conflict(admin, account_id, merchant):
+    add_orders(
+        merchant,
+        {"number": "111-1111111-1111111", "date": date(2025, 3, 4), "total": "9.99"},
+    )
+    store(account_id, parsed_tx("AMAZON EU", "-9.99", date(2025, 3, 6), "x"))
+    (link,) = orders_of(admin, tx_by_purpose(admin)["x"]["id"])
+    tx_id = tx_by_purpose(admin)["x"]["id"]
+    add_orders(merchant, {"number": "444-4444444-4444444", "date": date(2025, 3, 5), "total": "50.00"})
+    with SessionLocal() as db:
+        from app.models import OrderLinkMethod, OrderLinkStatus, TransactionOrderLink
+
+        order = db.scalars(select(MerchantOrder).where(MerchantOrder.order_number == "444-4444444-4444444")).one()
+        db.add(
+            TransactionOrderLink(
+                transaction_id=tx_id,
+                order_id=order.id,
+                method=OrderLinkMethod.amount,
+                status=OrderLinkStatus.suggested,
+            )
+        )
+        db.commit()
+    assert link["status"] == "suggested"
+    assert [s["conflict"] for s in review(admin, merchant)["suggestions"]] == [True, True]
+    assert admin.post(f"/api/merchants/{merchant}/review/confirm", json={}).json() == {"confirmed": 0, "skipped": 2}

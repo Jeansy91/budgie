@@ -1,4 +1,12 @@
-import type { MerchantImportResult, Transaction, TransactionOrderLink } from './types';
+import type {
+	MerchantImportResult,
+	MerchantOrder,
+	MerchantReview,
+	ReviewOpenOrder,
+	Transaction,
+	TransactionBrief,
+	TransactionOrderLink
+} from './types';
 
 type Named = Pick<Transaction, 'custom_name' | 'linked_merchant' | 'payee' | 'booking_text'>;
 
@@ -69,4 +77,57 @@ export function linkedMerchant(links: TransactionOrderLink[]): string | null {
 /** Headline of the order section: PayPal payments are not "orders". */
 export function orderSectionTitleKey(links: TransactionOrderLink[]): 'orders.title' | 'orders.titlePaypal' {
 	return links.length > 0 && links.every((l) => l.order.merchant_kind === 'paypal') ? 'orders.titlePaypal' : 'orders.title';
+}
+
+// --- Review after an import ---------------------------------------------------------------------
+
+/** Open orders shown before "show all" */
+export const OPEN_ORDERS_PREVIEW = 10;
+/** Items of an order shown in the review cards */
+export const ITEMS_PREVIEW = 2;
+
+/** Name of a bank transaction in the review: own name first, then payee, then the purpose. */
+export function briefName(tx: Pick<TransactionBrief, 'custom_name' | 'payee' | 'purpose'>): string {
+	return tx.custom_name || tx.payee || tx.purpose;
+}
+
+/** Title of an order: the merchant that was paid (PayPal) or the merchant account (Amazon). */
+export function orderTitle(order: Pick<MerchantOrder, 'counterparty' | 'merchant_name'>): string {
+	return order.counterparty || order.merchant_name;
+}
+
+/** The first items of an order and how many more there are. */
+export function itemsPreview<T>(items: T[], max = ITEMS_PREVIEW): { shown: T[]; more: number } {
+	return { shown: items.slice(0, max), more: Math.max(0, items.length - max) };
+}
+
+/** Open orders to show: all of them when expanded, otherwise the first few. */
+export function previewOpenOrders(orders: ReviewOpenOrder[], expanded: boolean, limit = OPEN_ORDERS_PREVIEW): ReviewOpenOrder[] {
+	return expanded ? orders : orders.slice(0, limit);
+}
+
+/** Nothing left to review. */
+export function reviewIsEmpty(r: Pick<MerchantReview, 'suggestions_count' | 'open_orders_count'>): boolean {
+	return r.suggestions_count === 0 && r.open_orders_count === 0;
+}
+
+/** Suggestions that "confirm all" confirms: those without a competing suggestion. */
+export function unambiguousCount(r: Pick<MerchantReview, 'suggestions'>): number {
+	return r.suggestions.filter((s) => !s.conflict).length;
+}
+
+/** The review without the given suggestions (after they were confirmed). Pass no ids to drop all. */
+export function withoutSuggestions(r: MerchantReview, linkIds?: number[]): MerchantReview {
+	const drop = linkIds ? new Set(linkIds) : null;
+	const suggestions = r.suggestions.filter((s) => drop !== null && !drop.has(s.link_id));
+	return { ...r, suggestions, suggestions_count: suggestions.length };
+}
+
+/** The review after a transaction was linked to an open order: the order is done, the booking is no candidate any more. */
+export function withLinkedOrder(r: MerchantReview, orderId: number, transactionId: number): MerchantReview {
+	const known = r.open_orders.some((o) => o.order.id === orderId);
+	const open_orders = r.open_orders
+		.filter((o) => o.order.id !== orderId)
+		.map((o) => ({ ...o, candidates: o.candidates.filter((c) => c.id !== transactionId) }));
+	return { ...r, open_orders, open_orders_count: Math.max(0, r.open_orders_count - (known ? 1 : 0)) };
 }

@@ -507,6 +507,56 @@ const de = {
 		importing: 'Importiere …',
 		toTransactions: 'Zu den Buchungen'
 	},
+	review: {
+		back: 'Import',
+		notFound: 'Händlerkonto nicht gefunden',
+		page: {
+			amazon: 'Amazon-Bestellungen zuordnen',
+			paypal: 'PayPal-Zahlungen zuordnen',
+			amazonIntro: 'Bestätige Vorschläge und ordne Bestellungen ohne Buchung von Hand zu.',
+			paypalIntro: 'Bestätige Vorschläge und ordne Zahlungen ohne Buchung von Hand zu.'
+		},
+		cardTitle: 'Zuordnen',
+		cardDone: 'Alles zugeordnet.',
+		cardAction: 'Jetzt zuordnen',
+		title: 'Zuordnen',
+		summary: {
+			suggestions: { one: '{count} Vorschlag', other: '{count} Vorschläge' },
+			open: { one: '{count} ohne Buchung', other: '{count} ohne Buchung' }
+		},
+		loading: 'Lade Zuordnungen …',
+		suggestionsTitle: 'Vorschläge',
+		confirmAll: 'Alle bestätigen ({count})',
+		confirmSure: 'Alle eindeutigen bestätigen ({count})',
+		conflict: 'Mehrere Buchungen passen – bitte einzeln prüfen',
+		bank: 'Buchung',
+		openTitle: 'Ohne Buchung',
+		candidates: { one: 'Passende Buchung', other: 'Passende Buchungen' },
+		assign: 'Zuordnen',
+		search: 'Buchung suchen',
+		searchOther: 'Andere Buchung suchen',
+		searchLabel: 'Buchung suchen',
+		searchPlaceholder: 'Empfänger oder Verwendungszweck',
+		sameAmount: 'Ausgaben mit gleichem Betrag. Tippe, um alle Ausgaben zu durchsuchen.',
+		searchEmpty: 'Keine Buchung gefunden',
+		searching: 'Suche …',
+		showAll: 'Alle anzeigen ({count})',
+		showLess: 'Weniger anzeigen',
+		moreItems: { one: '+ {count} weiterer Artikel', other: '+ {count} weitere Artikel' },
+		capped: 'Gezeigt werden die ersten {shown} von {total}.',
+		amazon: {
+			order: 'Bestellung',
+			suggestionsHint: 'Betrag und Datum passen. Prüfe die Paare und bestätige sie.',
+			openHint: 'Bestellungen aus dem Zeitraum deiner Buchungen, zu denen noch keine Buchung zugeordnet ist.',
+			done: 'Alle Bestellungen sind zugeordnet. Hier gibt es nichts mehr zu prüfen.'
+		},
+		paypal: {
+			order: 'Zahlung',
+			suggestionsHint: 'Betrag und Datum passen. Prüfe die Paare und bestätige sie.',
+			openHint: 'Zahlungen aus dem Zeitraum deiner Buchungen, zu denen noch keine Buchung zugeordnet ist.',
+			done: 'Alle Zahlungen sind zugeordnet. Hier gibt es nichts mehr zu prüfen.'
+		}
+	},
 	amazon: {
 		title: 'Amazon-Bestellungen',
 		intro: 'Lade deinen Bestellverlauf hoch. Budgie ordnet Buchungen den Bestellungen zu und zeigt die Artikel in der Buchung.',
