@@ -1,6 +1,14 @@
 import { goto } from '$app/navigation';
 import { getLocale, t } from './i18n/index.svelte';
-import type { MerchantAccount, MerchantKind, MerchantImportResult, MerchantOrderSummary, TransactionOrderLink } from './types';
+import type {
+	MerchantAccount,
+	MerchantKind,
+	MerchantImportResult,
+	MerchantOrderSummary,
+	MerchantReview,
+	TransactionBrief,
+	TransactionOrderLink
+} from './types';
 
 export class ApiError extends Error {
 	constructor(
@@ -117,3 +125,12 @@ export const linkOrder = (txId: number, orderId: number) =>
 export const confirmOrderLink = (linkId: number) => api<TransactionOrderLink>(`/order-links/${linkId}/confirm`, { method: 'POST' });
 
 export const removeOrderLink = (linkId: number) => api<void>(`/order-links/${linkId}`, { method: 'DELETE' });
+
+export const getMerchantReview = (id: number) => api<MerchantReview>(`/merchants/${id}/review`);
+
+/** Confirms the given suggestions, or all suggestions of the merchant without ids. Without ids, conflicting suggestions are skipped (`skipped`). */
+export const confirmMerchantSuggestions = (id: number, linkIds?: number[]) =>
+	api<{ confirmed: number; skipped: number }>(`/merchants/${id}/review/confirm`, { method: 'POST', body: { link_ids: linkIds } });
+
+export const searchOrderTransactions = (merchantId: number, orderId: number, params: { q?: string; limit?: number }) =>
+	api<TransactionBrief[]>(`/merchants/${merchantId}/orders/${orderId}/transactions`, { params });

@@ -1,17 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import {
 	avatarName,
+	briefName,
 	hasAlias,
 	importStats,
+	itemsPreview,
 	linkedMerchant,
+	orderTitle,
 	orderSearchAmount,
 	orderSectionTitleKey,
+	previewOpenOrders,
+	reviewIsEmpty,
 	showOrderSection,
 	showsViaMerchant,
 	sortLinks,
-	txName
+	txName,
+	unambiguousCount,
+	withLinkedOrder,
+	withoutSuggestions
 } from './merchants';
-import type { MerchantImportResult, Transaction, TransactionOrderLink } from './types';
+import type {
+	MerchantReview,
+	MerchantImportResult,
+	ReviewOpenOrder,
+	ReviewSuggestion,
+	Transaction,
+	TransactionBrief,
+	TransactionOrderLink
+} from './types';
 
 const result = (o: Partial<MerchantImportResult> = {}): MerchantImportResult => ({
 	orders_total: 5,
@@ -109,5 +125,86 @@ describe('linkedMerchant and section title', () => {
 		expect(orderSectionTitleKey([])).toBe('orders.title');
 		expect(orderSectionTitleKey([paypal(1, 'confirmed', 'x')])).toBe('orders.titlePaypal');
 		expect(orderSectionTitleKey([paypal(1, 'confirmed', 'x'), amazon])).toBe('orders.title');
+	});
+});
+
+const brief = (id: number, o: Partial<TransactionBrief> = {}) =>
+	({ id, payee: '', purpose: '', custom_name: null, ...o }) as TransactionBrief;
+const openOrder = (id: number, candidates: TransactionBrief[] = []) => ({ order: { id }, candidates }) as unknown as ReviewOpenOrder;
+const suggestion = (id: number, conflict = false) => ({ link_id: id, conflict }) as ReviewSuggestion;
+const review = (o: Partial<MerchantReview> = {}): MerchantReview => ({
+	suggestions: [suggestion(1), suggestion(2), suggestion(3)],
+	open_orders: [openOrder(10, [brief(100), brief(101)]), openOrder(11, [brief(100)]), openOrder(12)],
+	suggestions_count: 3,
+	open_orders_count: 3,
+	...o
+});
+
+describe('briefName and orderTitle', () => {
+	it('prefers the own name, then payee, then purpose', () => {
+		expect(briefName(brief(1, { custom_name: 'Lamp', payee: 'AMAZON', purpose: 'x' }))).toBe('Lamp');
+		expect(briefName(brief(1, { payee: 'AMAZON', purpose: 'x' }))).toBe('AMAZON');
+		expect(briefName(brief(1, { purpose: 'only purpose' }))).toBe('only purpose');
+	});
+	it('uses the paid merchant for PayPal and the account otherwise', () => {
+		expect(orderTitle({ counterparty: 'Musterladen GmbH', merchant_name: 'PayPal' })).toBe('Musterladen GmbH');
+		expect(orderTitle({ counterparty: null, merchant_name: 'Amazon' })).toBe('Amazon');
+	});
+});
+
+describe('itemsPreview', () => {
+	it('shows the first items and counts the rest', () => {
+		expect(itemsPreview([1, 2, 3, 4])).toEqual({ shown: [1, 2], more: 2 });
+		expect(itemsPreview([1])).toEqual({ shown: [1], more: 0 });
+		expect(itemsPreview([])).toEqual({ shown: [], more: 0 });
+	});
+});
+
+describe('previewOpenOrders', () => {
+	const many = Array.from({ length: 15 }, (_, i) => openOrder(i));
+	it('cuts the list unless expanded', () => {
+		expect(previewOpenOrders(many, false)).toHaveLength(10);
+		expect(previewOpenOrders(many, true)).toHaveLength(15);
+		expect(previewOpenOrders(many, false, 3)).toHaveLength(3);
+	});
+});
+
+describe('withoutSuggestions', () => {
+	it('drops the given suggestions and updates the count', () => {
+		const r = withoutSuggestions(review(), [1, 3]);
+		expect(r.suggestions.map((s) => s.link_id)).toEqual([2]);
+		expect(r.suggestions_count).toBe(1);
+	});
+	it('drops all without ids', () => {
+		expect(withoutSuggestions(review())).toMatchObject({ suggestions: [], suggestions_count: 0 });
+	});
+});
+
+describe('withLinkedOrder', () => {
+	it('removes the order and the booking from the other candidates', () => {
+		const r = withLinkedOrder(review(), 10, 100);
+		expect(r.open_orders.map((o) => o.order.id)).toEqual([11, 12]);
+		expect(r.open_orders[0].candidates).toEqual([]);
+		expect(r.open_orders_count).toBe(2);
+	});
+	it('keeps the total of a capped list consistent', () => {
+		expect(withLinkedOrder(review({ open_orders_count: 250 }), 12, 5).open_orders_count).toBe(249);
+		expect(withLinkedOrder(review({ open_orders_count: 250 }), 99, 5).open_orders_count).toBe(250);
+	});
+});
+
+describe('reviewIsEmpty', () => {
+	it('is empty only without suggestions and open orders', () => {
+		expect(reviewIsEmpty({ suggestions_count: 0, open_orders_count: 0 })).toBe(true);
+		expect(reviewIsEmpty({ suggestions_count: 1, open_orders_count: 0 })).toBe(false);
+		expect(reviewIsEmpty({ suggestions_count: 0, open_orders_count: 2 })).toBe(false);
+	});
+});
+
+describe('unambiguousCount', () => {
+	it('counts suggestions without a competing one', () => {
+		expect(unambiguousCount({ suggestions: [suggestion(1), suggestion(2, true), suggestion(3, true), suggestion(4)] })).toBe(2);
+		expect(unambiguousCount({ suggestions: [suggestion(1, true)] })).toBe(0);
+		expect(unambiguousCount({ suggestions: [] })).toBe(0);
 	});
 });

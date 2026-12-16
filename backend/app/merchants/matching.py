@@ -116,6 +116,27 @@ def _candidate_amounts(order: MerchantOrder) -> set[Decimal]:
     return amounts
 
 
+def booking_window(kind: str) -> tuple[int, int]:
+    """Days before and after the order date in which a charge is booked."""
+    return WINDOWS.get(kind, WINDOWS["amazon"])
+
+
+def chargeable_amounts(order: MerchantOrder, kind: str) -> set[Decimal]:
+    """Debit amounts the order can appear as at the bank. Empty if it was never charged to the bank account.
+
+    Cancelled orders are skipped; PayPal payments also when they are not in EUR or not funded from the bank.
+    """
+    status = _normalized(order.status or "")
+    if any(word in status for word in SKIPPED_STATUS.get(kind, SKIPPED_STATUS["amazon"])):
+        return set()
+    if kind == "paypal":
+        method = (order.payment_method or "").casefold()
+        if order.currency != "EUR" or any(word in method for word in NOT_FROM_BANK):
+            return set()
+        return {order.total.quantize(CENT)}
+    return _candidate_amounts(order)
+
+
 @dataclass
 class MatchResult:
     confirmed: int = 0  # links created or upgraded to confirmed
@@ -215,20 +236,12 @@ def _match_merchant(db: Session, merchant: MerchantAccount, candidates: list[Tra
     ):
         paid[order_id] = amount
 
-    days_before, days_after = WINDOWS.get(merchant.kind, WINDOWS["amazon"])
-    skipped = SKIPPED_STATUS.get(merchant.kind, SKIPPED_STATUS["amazon"])
+    days_before, days_after = booking_window(merchant.kind)
     by_amount: dict[Decimal, list[MerchantOrder]] = defaultdict(list)
     for order in orders:
-        status = _normalized(order.status or "")
-        if any(word in status for word in skipped) or paid[order.id] >= order.total > 0:
+        if paid[order.id] >= order.total > 0:
             continue
-        if paypal:
-            method = (order.payment_method or "").casefold()
-            if order.currency != "EUR" or any(word in method for word in NOT_FROM_BANK):
-                continue
-            by_amount[order.total.quantize(CENT)].append(order)
-            continue
-        for amount in _candidate_amounts(order):
+        for amount in chargeable_amounts(order, merchant.kind):
             by_amount[amount].append(order)
 
     for t in debits:

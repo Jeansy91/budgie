@@ -14,6 +14,7 @@ from ..merchants import amazon, paypal
 from ..merchants.categorize import categorize_linked
 from ..merchants.common import UnknownFormatError
 from ..merchants.matching import match
+from ..merchants.review import conflicting_link_ids, open_orders, search_transactions, suggested_links
 from ..merchants.store import store_export
 from ..models import (
     MerchantAccount,
@@ -33,6 +34,12 @@ from ..schemas import (
     MerchantImportOut,
     MerchantOrderItemOut,
     MerchantOrderSummaryOut,
+    MerchantReviewOut,
+    ReviewConfirmIn,
+    ReviewConfirmOut,
+    ReviewOpenOrderOut,
+    ReviewSuggestionOut,
+    TransactionBriefOut,
     TransactionOrderIn,
     TransactionOrderLinkOut,
 )
@@ -230,27 +237,41 @@ def list_orders(
 # --- Links between transactions and orders --------------------------------
 
 
+def _order_out(order: MerchantOrder) -> LinkedOrderOut:
+    return LinkedOrderOut(
+        id=order.id,
+        merchant_id=order.merchant.id,
+        merchant_name=order.merchant.name,
+        merchant_kind=order.merchant.kind,
+        order_number=order.order_number,
+        order_date=order.order_date,
+        total=order.total,
+        currency=order.currency,
+        status=order.status,
+        payment_method=order.payment_method,
+        refunded=order.refunded,
+        counterparty=order.counterparty,
+        items=[MerchantOrderItemOut.model_validate(i) for i in order.items],
+    )
+
+
 def _link_out(link: TransactionOrderLink) -> TransactionOrderLinkOut:
-    order = link.order
     return TransactionOrderLinkOut(
-        link_id=link.id,
-        status=link.status.value,
-        method=link.method.value,
-        order=LinkedOrderOut(
-            id=order.id,
-            merchant_id=order.merchant.id,
-            merchant_name=order.merchant.name,
-            merchant_kind=order.merchant.kind,
-            order_number=order.order_number,
-            order_date=order.order_date,
-            total=order.total,
-            currency=order.currency,
-            status=order.status,
-            payment_method=order.payment_method,
-            refunded=order.refunded,
-            counterparty=order.counterparty,
-            items=[MerchantOrderItemOut.model_validate(i) for i in order.items],
-        ),
+        link_id=link.id, status=link.status.value, method=link.method.value, order=_order_out(link.order)
+    )
+
+
+def _brief(row: tuple[Transaction, str]) -> TransactionBriefOut:
+    t, account_name = row
+    return TransactionBriefOut(
+        id=t.id,
+        booking_date=t.booking_date,
+        amount=t.amount,
+        currency=t.currency,
+        payee=t.payee,
+        purpose=t.purpose,
+        custom_name=t.custom_name,
+        account_name=account_name,
     )
 
 
@@ -332,3 +353,73 @@ def reject_link(link_id: int, db: DB, user: CurrentUser):
     link = _get_link(db, user, link_id)
     link.status = OrderLinkStatus.rejected
     db.commit()
+
+
+# --- Review after an import --------------------------------------------------
+
+
+@router.get("/merchants/{merchant_id}/review", response_model=MerchantReviewOut)
+def review(merchant_id: int, db: DB, user: CurrentUser):
+    merchant = _get_merchant(db, user, merchant_id)
+    accounts = visible_account_ids(user)
+    suggestions = suggested_links(db, merchant.id, accounts)
+    conflicts = conflicting_link_ids(suggestions)
+    orders, orders_total = open_orders(db, merchant, accounts)
+    return MerchantReviewOut(
+        suggestions=[
+            ReviewSuggestionOut(
+                link_id=link.id,
+                method=link.method.value,
+                order=_order_out(link.order),
+                transaction=_brief(row),
+                conflict=link.id in conflicts,
+            )
+            for link, row in suggestions
+        ],
+        open_orders=[
+            ReviewOpenOrderOut(order=_order_out(o.order), candidates=[_brief(c) for c in o.candidates]) for o in orders
+        ],
+        suggestions_count=len(suggestions),
+        open_orders_count=orders_total,
+    )
+
+
+@router.post("/merchants/{merchant_id}/review/confirm", response_model=ReviewConfirmOut)
+def confirm_suggestions(merchant_id: int, data: ReviewConfirmIn, db: DB, user: CurrentUser):
+    merchant = _get_merchant(db, user, merchant_id)
+    wanted = set(data.link_ids or [])
+    suggestions = suggested_links(db, merchant.id, visible_account_ids(user))
+    if wanted:
+        links = [link for link, _ in suggestions if link.id in wanted]
+        skipped = 0
+    else:
+        # Without ids only the unambiguous ones: the user decides between competing suggestions
+        conflicts = conflicting_link_ids(suggestions)
+        links = [link for link, _ in suggestions if link.id not in conflicts]
+        skipped = len(suggestions) - len(links)
+    for link in links:
+        link.status = OrderLinkStatus.confirmed
+    db.flush()
+    categorize_linked(db, user.household_id, {link.transaction_id for link in links})
+    db.commit()
+    return ReviewConfirmOut(confirmed=len(links), skipped=skipped)
+
+
+@router.get("/merchants/{merchant_id}/orders/{order_id}/transactions", response_model=list[TransactionBriefOut])
+def order_transactions(
+    merchant_id: int,
+    order_id: int,
+    db: DB,
+    user: CurrentUser,
+    q: str | None = Query(None, description="Payee, purpose or custom name"),
+    limit: int = Query(20, ge=1, le=100),
+):
+    _get_merchant(db, user, merchant_id)
+    order = db.scalar(
+        select(MerchantOrder)
+        .where(MerchantOrder.id == order_id, MerchantOrder.merchant_account_id == merchant_id)
+        .options(selectinload(MerchantOrder.items), selectinload(MerchantOrder.merchant))
+    )
+    if order is None:
+        raise http_error(status.HTTP_404_NOT_FOUND, "merchants.order_not_found")
+    return [_brief(row) for row in search_transactions(db, order, visible_account_ids(user), q, limit)]

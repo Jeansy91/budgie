@@ -494,6 +494,45 @@ const en: Messages = {
 		importing: 'Importing …',
 		toTransactions: 'Go to transactions'
 	},
+	review: {
+		title: 'Review matches',
+		summary: {
+			suggestions: { one: '{count} suggestion', other: '{count} suggestions' },
+			open: { one: '{count} without booking', other: '{count} without booking' }
+		},
+		loading: 'Loading matches …',
+		suggestionsTitle: 'Suggestions',
+		confirmAll: 'Confirm all ({count})',
+		confirmSure: 'Confirm all unambiguous ({count})',
+		conflict: 'Several bookings fit – please check one by one',
+		bank: 'Booking',
+		openTitle: 'Without booking',
+		candidates: { one: 'Matching booking', other: 'Matching bookings' },
+		assign: 'Link',
+		search: 'Find booking',
+		searchOther: 'Find another booking',
+		searchLabel: 'Find booking',
+		searchPlaceholder: 'Payee or purpose',
+		sameAmount: 'Debits with the same amount. Type to search all debits.',
+		searchEmpty: 'No booking found',
+		searching: 'Searching …',
+		showAll: 'Show all ({count})',
+		showLess: 'Show less',
+		moreItems: { one: '+ {count} more item', other: '+ {count} more items' },
+		capped: 'Showing the first {shown} of {total}.',
+		amazon: {
+			order: 'Order',
+			suggestionsHint: 'Amount and date fit. Check the pairs and confirm them.',
+			openHint: 'Orders from the period of your bookings that are not linked to a booking yet.',
+			done: 'All orders are linked. There is nothing left to review.'
+		},
+		paypal: {
+			order: 'Payment',
+			suggestionsHint: 'Amount and date fit. Check the pairs and confirm them.',
+			openHint: 'Payments from the period of your bookings that are not linked to a booking yet.',
+			done: 'All payments are linked. There is nothing left to review.'
+		}
+	},
 	amazon: {
 		title: 'Amazon orders',
 		intro: 'Upload your order history. Budgie matches transactions to orders and shows the items in the transaction.',

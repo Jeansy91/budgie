@@ -349,3 +349,38 @@ export interface TransactionOrderLink {
 	method: 'order_number' | 'amount' | 'manual';
 	order: MerchantOrder;
 }
+
+/** Compact bank transaction of the order review lists */
+export interface TransactionBrief {
+	id: number;
+	booking_date: string;
+	amount: string;
+	currency: string;
+	payee: string;
+	purpose: string;
+	custom_name: string | null;
+	account_name: string;
+}
+
+export interface ReviewSuggestion {
+	link_id: number;
+	method: TransactionOrderLink['method'];
+	order: MerchantOrder;
+	transaction: TransactionBrief;
+	/** Several bookings fit this order (or several orders this booking): check one by one */
+	conflict: boolean;
+}
+
+export interface ReviewOpenOrder {
+	order: MerchantOrder;
+	/** Debits that fit amount, date and merchant: several of them is the case automatic matching skipped */
+	candidates: TransactionBrief[];
+}
+
+export interface MerchantReview {
+	suggestions: ReviewSuggestion[];
+	/** Capped; `open_orders_count` is the total */
+	open_orders: ReviewOpenOrder[];
+	suggestions_count: number;
+	open_orders_count: number;
+}

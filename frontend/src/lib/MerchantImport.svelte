@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { AMAZON_EXPORT_URL, PAYPAL_ACTIVITY_URL, createMerchant, importMerchantOrders, listMerchants } from './api';
+	import MerchantReview from './MerchantReview.svelte';
 	import { importStats } from './merchants';
 	import { MiddleTruncate, Select, type SelectOption } from './ui';
 	import { t } from './i18n/index.svelte';
@@ -24,10 +25,20 @@
 	let error = $state('');
 	let result = $state<{ name: string; data: MerchantImportResult } | null>(null);
 	let input = $state<HTMLInputElement>();
+	// The review list appears after an upload, and when the account still has suggestions to check
+	let reviewShown = $state(false);
+	let reviewVersion = $state(0);
 
 	let mine = $derived(merchants.filter((m) => m.kind === kind));
 	let options = $derived<SelectOption<string>[]>(mine.map((m) => ({ value: String(m.id), label: m.name })));
 	let stats = $derived(result ? importStats(result.data) : []);
+
+	let selected = $derived(mine.find((m) => String(m.id) === merchantId));
+	$effect(() => {
+		if (selected && selected.suggested_count > 0) reviewShown = true;
+	});
+
+	const reloadMerchants = () => listMerchants().then((m) => (merchants = m));
 
 	listMerchants()
 		.then((m) => {
@@ -131,6 +142,10 @@
 			</div>
 			<a class="go" href="/transactions">{t('merchantImport.toTransactions')} →</a>
 		</div>
+	{/if}
+
+	{#if reviewShown && merchantId}
+		<MerchantReview merchantId={Number(merchantId)} {kind} version={reviewVersion} onchange={reloadMerchants} />
 	{/if}
 </section>
 

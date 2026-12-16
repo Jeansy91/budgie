@@ -637,3 +637,46 @@ class TransactionOrderLinkOut(BaseModel):
 
 class TransactionOrderIn(BaseModel):
     order_id: int
+
+
+class TransactionBriefOut(BaseModel):
+    """Compact transaction for the order review lists."""
+
+    id: int
+    booking_date: date
+    amount: Decimal
+    currency: str
+    payee: str
+    purpose: str
+    custom_name: str | None
+    account_name: str
+
+
+class ReviewSuggestionOut(BaseModel):
+    link_id: int
+    method: Literal["order_number", "amount", "manual"]
+    order: LinkedOrderOut
+    transaction: TransactionBriefOut
+    # Several bookings fit the same order (or several orders the same booking): check one by one
+    conflict: bool = False
+
+
+class ReviewOpenOrderOut(BaseModel):
+    order: LinkedOrderOut
+    candidates: list[TransactionBriefOut]  # several candidates: the case automatic matching skipped
+
+
+class MerchantReviewOut(BaseModel):
+    suggestions: list[ReviewSuggestionOut]
+    open_orders: list[ReviewOpenOrderOut]  # capped; open_orders_count is the total
+    suggestions_count: int
+    open_orders_count: int
+
+
+class ReviewConfirmIn(BaseModel):
+    link_ids: list[int] | None = None  # None or empty: all current suggestions of the merchant
+
+
+class ReviewConfirmOut(BaseModel):
+    confirmed: int
+    skipped: int = 0  # conflicting suggestions left alone by "confirm all"
