@@ -371,11 +371,6 @@ const de = {
 		language: 'Sprache',
 		languageHint: '„Automatisch“ folgt der Sprache deines Browsers (derzeit {browser}). Die Auswahl gilt für dein Konto auf allen Geräten.',
 		accountSaved: 'Konto gespeichert.',
-		confirmDeleteAccount: {
-			one: 'Konto „{name}“ mit {count} Buchung löschen?',
-			other: 'Konto „{name}“ mit allen {count} Buchungen löschen?'
-		},
-		accountDeleted: 'Konto gelöscht.',
 		userCreated: 'Nutzer angelegt.',
 		confirmDeleteUser: 'Nutzer „{name}“ löschen?',
 		userDeleted: 'Nutzer gelöscht.',
@@ -398,7 +393,6 @@ const de = {
 		sharedBadge: 'Gemeinsam',
 		privateBadge: 'Privat: {names}',
 		privateNone: 'Privat',
-		editAccount: 'Konto {name} bearbeiten',
 		sections: {
 			accounts: 'Konten',
 			transfers: 'Umbuchungen',
@@ -446,6 +440,7 @@ const de = {
 			deleteButton: 'Konto löschen',
 			deleteConfirm: 'Wirklich endgültig löschen?',
 			deleteYes: 'Ja, löschen',
+			lastSync: 'Letzter Abruf',
 			stats: 'Überblick',
 			viewTransactions: 'Buchungen dieses Kontos ansehen →',
 			bankAccess: 'Bankzugang',

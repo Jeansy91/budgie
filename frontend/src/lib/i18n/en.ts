@@ -355,11 +355,6 @@ const en: Messages = {
 		language: 'Language',
 		languageHint: '“Automatic” follows your browser language (currently {browser}). The choice applies to your account on all devices.',
 		accountSaved: 'Account saved.',
-		confirmDeleteAccount: {
-			one: 'Delete the account “{name}” with its {count} transaction?',
-			other: 'Delete the account “{name}” with all {count} transactions?'
-		},
-		accountDeleted: 'Account deleted.',
 		userCreated: 'User created.',
 		confirmDeleteUser: 'Delete the user “{name}”?',
 		userDeleted: 'User deleted.',
@@ -382,7 +377,6 @@ const en: Messages = {
 		sharedBadge: 'Shared',
 		privateBadge: 'Private: {names}',
 		privateNone: 'Private',
-		editAccount: 'Edit account {name}',
 		sections: {
 			accounts: 'Accounts',
 			transfers: 'Transfers',
@@ -430,6 +424,7 @@ const en: Messages = {
 			deleteButton: 'Delete account',
 			deleteConfirm: 'Really delete permanently?',
 			deleteYes: 'Yes, delete',
+			lastSync: 'Last sync',
 			stats: 'Overview',
 			viewTransactions: 'View transactions of this account →',
 			bankAccess: 'Bank connection',
