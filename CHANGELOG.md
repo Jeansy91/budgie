@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- CI pulls the PostgreSQL test database from the Amazon ECR Public mirror of the Docker Official Images, so backend tests no longer fail on Docker Hub rate limits.
+- CI pulls the PostgreSQL test database, BuildKit and the Docker base images through Google's Docker Hub mirror (`mirror.gcr.io`), so builds no longer fail on Docker Hub's pull rate limit.
 
 ## [0.4.0] - 2026-12-16
 
