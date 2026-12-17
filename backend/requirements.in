@@ -8,4 +8,4 @@ scikit-learn==1.9.1
 pydantic-settings==2.16.4
 python-multipart==0.0.34
 fints==5.0.1
-cryptography==50.0.2
+cryptography==51.0.1
