@@ -136,6 +136,8 @@ class Account(Base):
     currency: Mapped[str] = mapped_column(String(3), default="EUR")
     # True: every user of the household sees the account. False: only its members.
     shared: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Holds cash payments; manual transactions without an account go here
+    is_cash: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # FinTS: the bank connection used to sync this account, and the balance it reported
     bank_connection_id: Mapped[int | None] = mapped_column(
         ForeignKey("bank_connections.id", ondelete="SET NULL"), index=True
@@ -317,6 +319,8 @@ class Transaction(Base):
     budget_shift: Mapped[BudgetShift | None] = mapped_column(_enum(BudgetShift, "budget_shift"))
 
     import_id: Mapped[int | None] = mapped_column(ForeignKey("imports.id", ondelete="SET NULL"))
+    # Entered by hand (e.g. a cash payment); only these can be edited and deleted
+    is_manual: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Fingerprint of the transaction, used to detect duplicate imports
     dedup_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -84,7 +84,25 @@ const en: Messages = {
 		confirm: 'Confirm category',
 		loadMore: 'Load more'
 	},
+	manual: {
+		new: 'New transaction',
+		editTitle: 'Edit transaction',
+		direction: 'Type of transaction',
+		amount: 'Amount',
+		amountInvalid: 'Enter an amount above 0, e.g. 12.50.',
+		description: 'Description',
+		date: 'Date',
+		newCashAccount: 'Cash (will be created)',
+		categoryAuto: 'Assigned automatically',
+		cashHint:
+			'Mark cash withdrawals at the ATM as a transfer in their details. Otherwise the money counts twice: once as a withdrawal, once as cash spending.',
+		edit: 'Edit',
+		deleteConfirm: 'Really delete permanently?',
+		deleteYes: 'Yes, delete'
+	},
 	detail: {
+		sourceManual: 'Entered manually',
+		enteredAt: 'Entered on',
 		bookingMonthNote: 'booking month',
 		nextMonthNote: 'following month',
 		ruleCreatedLater: 'Rule created. It applies from the next import.',

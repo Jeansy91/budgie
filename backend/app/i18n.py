@@ -39,6 +39,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "An account with this IBAN already exists",
     },
     "accounts.default_name": {"de": "Konto {suffix}", "en": "Account {suffix}"},
+    "accounts.cash_name": {"de": "Bargeld", "en": "Cash"},
     # Categories
     "categories.not_found": {"de": "Kategorie nicht gefunden", "en": "Category not found"},
     "categories.two_levels": {
@@ -64,6 +65,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "de": "Kein Empfänger für die Regel vorhanden",
         "en": "There is no payee to create a rule from",
     },
+    "transactions.not_manual": {
+        "de": "Nur manuell erfasste Buchungen können geändert oder gelöscht werden",
+        "en": "Only manually entered transactions can be changed or deleted",
+    },
+    "transactions.zero_amount": {"de": "Der Betrag darf nicht null sein", "en": "The amount must not be zero"},
     # Merchant accounts and orders
     "merchants.not_found": {"de": "Händlerkonto nicht gefunden", "en": "Merchant account not found"},
     "merchants.order_not_found": {"de": "Bestellung nicht gefunden", "en": "Order not found"},

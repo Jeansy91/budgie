@@ -2,7 +2,7 @@ from fastapi import APIRouter, status
 from sqlalchemy import func, select
 
 from ..deps import DB, CurrentUser, get_visible_account, visible_accounts_query
-from ..i18n import http_error
+from ..i18n import http_error, t
 from ..importers.common import normalize_iban
 from ..models import Account, Transaction, User
 from ..schemas import AccountIn, AccountOut, AccountPatch
@@ -37,6 +37,19 @@ def _members(db: DB, user: User, ids: list[int]) -> list[User]:
     if len(members) != len(set(ids)):
         raise http_error(status.HTTP_400_BAD_REQUEST, "accounts.unknown_user")
     return list(members)
+
+
+def get_cash_account(db: DB, user: User) -> Account:
+    """The cash account visible to the user, created if there is none. Does not commit."""
+    account = db.scalar(visible_accounts_query(user).where(Account.is_cash.is_(True)).order_by(Account.id).limit(1))
+    if account is None:
+        name = t("accounts.cash_name")
+        account = Account(
+            household_id=user.household_id, name=name, bank=name, shared=True, is_cash=True, members=[user]
+        )
+        db.add(account)
+        db.flush()
+    return account
 
 
 @router.get("", response_model=list[AccountOut])
