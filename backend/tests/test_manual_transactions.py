@@ -80,15 +80,19 @@ def test_invisible_account_is_not_found(admin, no_ai):
     private = account(admin, shared=False)
     other = second_user(admin)
     body = {"booking_date": "2026-11-14", "amount": "-1", "payee": "Kiosk"}
-    assert other.post("/api/transactions", json={**body, "account_id": private}).status_code == 404
+    r = other.post("/api/transactions", json={**body, "account_id": private})
+    assert r.status_code == 404
 
     own = add(other)
-    assert other.patch(f"/api/transactions/{own['id']}", json={"account_id": private}).status_code == 404
+    r = other.patch(f"/api/transactions/{own['id']}", json={"account_id": private})
+    assert r.status_code == 404
     assert items(other)[0]["account_id"] == own["account_id"]
 
     hidden = add(admin, account_id=private)
-    assert other.patch(f"/api/transactions/{hidden['id']}", json={"amount": "-9"}).status_code == 404
-    assert other.delete(f"/api/transactions/{hidden['id']}").status_code == 404
+    r = other.patch(f"/api/transactions/{hidden['id']}", json={"amount": "-9"})
+    assert r.status_code == 404
+    r = other.delete(f"/api/transactions/{hidden['id']}")
+    assert r.status_code == 404
 
 
 @pytest.mark.parametrize(
@@ -105,11 +109,13 @@ def test_invisible_account_is_not_found(admin, no_ai):
 )
 def test_invalid_input(admin, no_ai, bad):
     body = {"booking_date": "2026-11-14", "amount": "-2.50", "payee": "Kiosk"}
-    assert admin.post("/api/transactions", json={**body, **bad}).status_code == 422
+    r = admin.post("/api/transactions", json={**body, **bad})
+    assert r.status_code == 422
     assert admin.get("/api/accounts").json() == []
 
     t = add(admin)
-    assert admin.patch(f"/api/transactions/{t['id']}", json=bad).status_code == 422
+    r = admin.patch(f"/api/transactions/{t['id']}", json=bad)
+    assert r.status_code == 422
     assert items(admin) == [t]
 
 
@@ -131,7 +137,8 @@ def test_given_category_wins_over_rules(admin):
 
 def test_unknown_category(admin, no_ai):
     body = {"booking_date": "2026-11-14", "amount": "-2.50", "payee": "Kiosk", "category_id": 999999}
-    assert admin.post("/api/transactions", json=body).status_code == 404
+    r = admin.post("/api/transactions", json=body)
+    assert r.status_code == 404
     assert admin.get("/api/accounts").json() == []
 
 
@@ -186,10 +193,12 @@ def test_imported_transactions_cannot_be_edited_or_deleted(admin, sample_csv, no
         r = admin.patch(url, json={**body, "note": "must not be saved"}, headers={"Accept-Language": "en"})
         assert r.status_code == 400
         assert r.json()["detail"] == "Only manually entered transactions can be changed or deleted"
-    assert admin.delete(url).status_code == 400
+    r = admin.delete(url)
+    assert r.status_code == 400
     assert items(admin)[0] == imported
     # Everything else can still be changed
-    assert admin.patch(url, json={"note": "ok", "amount": None}).status_code == 200
+    r = admin.patch(url, json={"note": "ok", "amount": None})
+    assert r.status_code == 200
 
 
 def test_delete(admin, no_ai):
@@ -197,7 +206,8 @@ def test_delete(admin, no_ai):
     r = admin.delete(f"/api/transactions/{t['id']}")
     assert r.status_code == 204
     assert items(admin) == []
-    assert admin.delete(f"/api/transactions/{t['id']}").status_code == 404
+    r = admin.delete(f"/api/transactions/{t['id']}")
+    assert r.status_code == 404
 
 
 def test_overview_includes_cash_expense(admin, no_ai):
