@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Query, status
 from sqlalchemy import exists, func, or_, select
@@ -98,6 +99,9 @@ def list_transactions(
         None, description="Search in payee, purpose, custom name, note and the merchant of a linked PayPal payment"
     ),
     hide_transfers: bool = Query(False, description="Hide transactions in transfer categories"),
+    direction: Literal["in", "out"] | None = Query(
+        None, description="Filter by the sign of the amount: money in (positive) or money out (negative)"
+    ),
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
 ):
@@ -111,6 +115,10 @@ def list_transactions(
     if category_id is not None:
         children = select(Category.id).where(Category.parent_id == category_id)
         query = query.where(or_(Transaction.category_id == category_id, Transaction.category_id.in_(children)))
+    if direction == "in":
+        query = query.where(Transaction.amount > 0)
+    elif direction == "out":
+        query = query.where(Transaction.amount < 0)
     if uncategorized:
         query = query.where(Transaction.category_id.is_(None))
     if ai_review:

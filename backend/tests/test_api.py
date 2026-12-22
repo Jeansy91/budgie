@@ -185,6 +185,34 @@ def test_category_crud(admin):
     assert response.status_code == 204
 
 
+def test_transaction_direction_filter(admin, sample_csv, no_ai):
+    upload(admin, sample_csv)
+
+    def fetch(**params):
+        r = admin.get("/api/transactions", params=params)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    everything = fetch()
+    assert all(float(t["amount"]) != 0 for t in everything["items"])
+
+    money_in = fetch(direction="in")
+    money_out = fetch(direction="out")
+    assert money_in["items"] and all(float(t["amount"]) > 0 for t in money_in["items"])
+    assert money_out["items"] and all(float(t["amount"]) < 0 for t in money_out["items"])
+    assert money_in["total"] + money_out["total"] == everything["total"]
+
+    # Combines with the other filters
+    assert fetch(q="Bäckerei", direction="out")["total"] == 2
+    assert fetch(q="Bäckerei", direction="in")["total"] == 0
+
+    # The total counts all matches, not only the returned page
+    page = fetch(direction="out", limit=1)
+    assert len(page["items"]) == 1 and page["total"] == money_out["total"] > 1
+
+    assert admin.get("/api/transactions", params={"direction": "both"}).status_code == 422
+
+
 def test_transaction_custom_name(admin, sample_csv, no_ai):
     upload(admin, sample_csv)
     tx = admin.get("/api/transactions", params={"q": "REWE"}).json()["items"][0]

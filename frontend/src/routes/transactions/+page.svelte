@@ -5,7 +5,7 @@
 	import CategorySelect from '#lib/CategorySelect.svelte';
 	import BudgetMonthMenu from '#lib/BudgetMonthMenu.svelte';
 	import TransactionDetail from '#lib/TransactionDetail.svelte';
-	import { MonthPicker, Select, Switch, type SelectOption } from '#lib/ui/index.ts';
+	import { MonthPicker, RadioGroup, Select, Switch, type SelectOption } from '#lib/ui/index.ts';
 	import { categoryLabels, dateFormat, money, percent } from '#lib/format.ts';
 	import { avatarName, hasAlias, showsViaMerchant, txName } from '#lib/merchants.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
@@ -26,6 +26,10 @@
 	let uncategorized = $state(params.get('uncategorized') === '1');
 	let aiReview = $state(params.get('ai_review') === '1');
 	let q = $state(params.get('q') ?? '');
+	type Direction = '' | 'in' | 'out';
+	const urlDirection = params.get('direction');
+	// Unknown values from a stale link are ignored, the API would reject them
+	let direction = $state<Direction>(urlDirection === 'in' || urlDirection === 'out' ? urlDirection : '');
 	// Transfers between own accounts are hidden by default; the choice is remembered per browser
 	const HIDE_KEY = 'budgie.hideTransfers';
 	function storedHide(): boolean {
@@ -88,6 +92,12 @@
 		])
 	]);
 
+	let directionOptions = $derived<SelectOption<Direction>[]>([
+		{ value: '', label: t('transactions.directionAll') },
+		{ value: 'in', label: t('transactions.directionIn') },
+		{ value: 'out', label: t('transactions.directionOut') }
+	]);
+
 	const filters = () => ({
 		month,
 		account_id: accountId,
@@ -95,6 +105,7 @@
 		uncategorized,
 		ai_review: aiReview,
 		q,
+		direction,
 		hide_transfers: hideTransfers
 	});
 
@@ -198,6 +209,7 @@
 				searchPlaceholder={t('categorySelect.search')}
 			/>
 		</div>
+		<RadioGroup options={directionOptions} bind:value={direction} label={t('transactions.direction')} class="direction" />
 		<button class="pill" class:on={uncategorized} onclick={() => (uncategorized = !uncategorized)}>
 			{#if uncategorized}<Check size={15} />{/if}
 			{t('transactions.onlyUncategorized')}
@@ -347,6 +359,11 @@
 		align-self: flex-end;
 		flex-direction: row;
 		align-items: center;
+		height: 2.56rem; /* = pill height */
+	}
+	/* Same bottom edge and height as the pills and selects */
+	.filters :global(.radios.direction) {
+		align-self: flex-end;
 		height: 2.56rem; /* = pill height */
 	}
 	.field :global(.select-trigger) {

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Transaction list: filter by direction (all, money in, money out) based on the sign of the amount; the choice is part of the page URL.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added
