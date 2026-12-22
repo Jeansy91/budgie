@@ -96,7 +96,10 @@ MESSAGES: dict[str, dict[str, str]] = {
     },
     "transfers.invalid_iban": {"de": "Ungültige IBAN: {iban}", "en": "Invalid IBAN: {iban}"},
     # CSV import
-    "import.too_large": {"de": "Datei ist zu groß", "en": "The file is too large"},
+    "import.too_large": {
+        "de": "Datei ist zu groß (maximal {limit})",
+        "en": "The file is too large (maximum {limit})",
+    },
     "import.wrong_account": {
         "de": "Die Datei gehört zu {file_iban}, nicht zu {account_iban}",
         "en": "The file belongs to {file_iban}, not to {account_iban}",
@@ -309,6 +312,17 @@ def http_error(status_code: int, key: str, **params: object) -> HTTPException:
 def date_text(value) -> str:
     """Short numeric date in the current language."""
     return value.strftime("%d.%m.%Y") if get_locale() == "de" else value.isoformat()
+
+
+def size_text(size: int) -> str:
+    """File size with a binary unit, such as "10 MB" or "1,5 GB", in the current language."""
+    value, unit = float(size), "B"
+    for larger in ("KB", "MB", "GB"):
+        if value < 1024:
+            break
+        value, unit = value / 1024, larger
+    number = f"{value:.1f}".removesuffix(".0")
+    return f"{number.replace('.', ',') if get_locale() == 'de' else number} {unit}"
 
 
 def parse_accept_language(header: str | None) -> str:

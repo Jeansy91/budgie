@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Large merchant exports such as Amazon's original "Your Orders.zip" no longer fail with "The file is too large". Amazon and PayPal imports accept files up to 2 GB without loading the archive into memory; bank CSV uploads keep the 10 MB limit. The message now names the limit.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

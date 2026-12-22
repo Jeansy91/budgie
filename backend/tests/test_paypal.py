@@ -17,7 +17,7 @@ from sqlalchemy.engine import make_url
 from app.ai import service as ai
 from app.config import get_settings
 from app.db import SessionLocal, engine
-from app.merchants import paypal
+from app.merchants import common, paypal
 from app.merchants.common import UnknownFormatError, parse_date, slash_order
 from app.models import MerchantOrder, MerchantOrderItem, Transaction
 
@@ -460,7 +460,7 @@ def test_parse_zip_with_several_csv_files_and_nested_zip():
 
 
 def test_zip_member_too_large_is_skipped(monkeypatch):
-    monkeypatch.setattr(paypal, "MAX_MEMBER_BYTES", 10)
+    monkeypatch.setattr(common, "MAX_MEMBER_BYTES", 10)
     with pytest.raises(UnknownFormatError):
         paypal.parse_export(zip_of({"Download.csv": german_report()}))
 
