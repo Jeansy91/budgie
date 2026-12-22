@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .ai import service as ai
@@ -54,10 +54,30 @@ def own_ibans(db: Session, household_id: int) -> set[str]:
 def target_category(db: Session, household_id: int) -> Category | None:
     """The category detected transfers are assigned to, or None if there is none."""
     default = db.scalar(
-        select(Category).where(Category.household_id == household_id, Category.default_key == TARGET_KEY)
+        select(Category).where(
+            Category.household_id == household_id,
+            Category.default_key == TARGET_KEY,
+            # It may have been moved to an expense or income category since
+            Category.kind == CategoryKind.transfer,
+        )
     )
     if default is not None:
         return default
+    # The default category may have been merged into another one, which then holds the detected transfers
+    used = db.scalar(
+        select(Category)
+        .join(Transaction, Transaction.category_id == Category.id)
+        .where(
+            Category.household_id == household_id,
+            Category.kind == CategoryKind.transfer,
+            Transaction.category_source == CategorySource.transfer,
+        )
+        .group_by(Category.id)
+        .order_by(func.count(Transaction.id).desc(), Category.sort_order, Category.id)
+        .limit(1)
+    )
+    if used is not None:
+        return used
     main = select(Category.id).where(
         Category.household_id == household_id, Category.parent_id.is_(None), Category.kind == CategoryKind.transfer
     )
