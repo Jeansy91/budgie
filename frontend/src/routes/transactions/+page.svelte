@@ -7,9 +7,10 @@
 	import TransactionDetail from '#lib/TransactionDetail.svelte';
 	import { MonthPicker, Select, Switch, type SelectOption } from '#lib/ui/index.ts';
 	import { categoryLabels, dateFormat, money, percent } from '#lib/format.ts';
-	import { avatarName, hasAlias, showsViaMerchant, txName } from '#lib/merchants.ts';
+	import { hasAlias, showsViaMerchant, txName } from '#lib/merchants.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import { avatarColor, colorFor, initials } from '#lib/colors.ts';
+	import { colorFor } from '#lib/colors.ts';
+	import PayeeAvatar from '#lib/PayeeAvatar.svelte';
 	import Search from '@lucide/svelte/icons/search';
 	import Package from '@lucide/svelte/icons/package';
 	import Check from '@lucide/svelte/icons/check';
@@ -235,7 +236,7 @@
 					onclick={(e) => rowClick(e, tx)}
 					onkeydown={(e) => rowKey(e, tx)}
 				>
-					<span class="avatar" style:background={avatarColor(avatarName(tx))}>{initials(avatarName(tx))}</span>
+					<PayeeAvatar {tx} />
 					<div class="main">
 						<div class="payee-row">
 							<span class="payee" title={txName(tx)}>
@@ -407,16 +408,8 @@
 		outline: none;
 		box-shadow: inset 0 0 0 2px var(--accent);
 	}
-	.avatar {
+	.tx > :global(.avatar) {
 		grid-area: av;
-		display: grid;
-		place-items: center;
-		width: 2.6rem;
-		height: 2.6rem;
-		border-radius: 14px;
-		color: #fff;
-		font-weight: 700;
-		font-size: 0.85rem;
 	}
 	.main {
 		grid-area: main;
@@ -601,7 +594,7 @@
 			gap: 0.5rem 0.85rem;
 			padding: 0.8rem 1rem;
 		}
-		.avatar {
+		.tx > :global(.avatar) {
 			align-self: start;
 		}
 		/* Narrow rows: the "via" hint wraps below the name instead of squeezing it */

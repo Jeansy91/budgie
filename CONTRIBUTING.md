@@ -65,6 +65,16 @@ The frontend hooks need `npm ci` in `frontend/` first.
 
 New features and bug fixes should come with tests. FinTS code is tested against a fake bank client (`backend/tests/test_fints.py`); tests must never talk to a real bank.
 
+### Adding a brand logo
+
+Logos in front of transactions are bundled from [Simple Icons](https://simpleicons.org) (CC0) and, for a few brands missing there, [Font Awesome Free](https://fontawesome.com) (CC BY 4.0).
+
+1. Add the brand id and its Simple Icons slug (or Font Awesome export) to `frontend/scripts/build-brand-icons.mjs`. Check the `source` of the entry: it has to be the company meant, not another one with the same name. An icon with its own licence is rejected unless that licence is allowed in the script.
+2. Regenerate the committed `frontend/src/lib/brands/icons.ts` in `frontend/`, using the command in the header of the script. Do not add the icon packages to `package.json`.
+3. Add a rule to `frontend/src/lib/brands/match.ts`. Use `phrases` only for distinctive names; names that are also ordinary words, first names or surnames go into `strict`.
+4. Add examples with made-up data to `match.test.ts`, including names that must not match.
+5. If you add Font Awesome icons, list them in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ### Commits and pull requests
 
 - Write commit messages in the imperative mood ("Add CSV import for …", not "Added …"), with a short summary line and an optional body explaining *why*.

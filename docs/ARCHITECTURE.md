@@ -161,6 +161,10 @@ Payments with another status than completed are stored with their status; matchi
 
 **What is not stored.** Transaction code, date, merchant name, item title, EUR amount, currency, status, funding source, bank reference and refunded amount. E-mail addresses, shipping addresses, phone numbers, subjects and notes are not part of the alias table, so they are never read, let alone stored.
 
+## Payee logos
+
+The frontend recognizes well-known companies by the name of a transaction and shows their logo (`frontend/src/lib/brands`). Matching happens in the browser on whole words only (`match.ts`): a custom name wins, then the real merchant behind a payment service, then the payee. The icons are generated into the bundle (`icons.ts`), so nothing is requested from third parties at runtime.
+
 ## Languages
 
 The UI is available in German (default) and English.

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The transaction list and details show the logo of well-known companies (supermarkets, shops, streaming services, banks, travel and more) instead of the initials of the payee. Unknown payees keep their initials. The logos are bundled with the app, nothing is loaded from third parties; see `THIRD_PARTY_NOTICES.md` for sources and licences.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added
