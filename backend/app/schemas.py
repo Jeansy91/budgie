@@ -276,7 +276,7 @@ class TransactionPatch(BaseModel):
     apply_rule: bool = True
     # Budget month: auto = automatic detection, next = following month, same = booking month
     budget_shift: Literal["auto", "next", "same"] | None = None
-    # Only for manual transactions; None = unchanged
+    # Only for manual transactions; None = unchanged, except account_id: null = the cash account
     booking_date: date | None = None
     amount: ManualAmount | None = None
     payee: ManualPayee | None = None

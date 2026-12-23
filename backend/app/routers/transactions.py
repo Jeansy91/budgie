@@ -210,8 +210,10 @@ def update_transaction(transaction_id: int, data: TransactionPatch, db: DB, user
     manual_only = (data.booking_date, data.amount, data.payee, data.account_id)
     if not t.is_manual and any(value is not None for value in manual_only):
         raise http_error(status.HTTP_400_BAD_REQUEST, "transactions.not_manual")
-    if data.account_id is not None:
-        account = get_visible_account(db, user, data.account_id)
+    if t.is_manual and "account_id" in fields:
+        # As when creating: null is the cash account, created if there is none
+        account_id = data.account_id
+        account = get_cash_account(db, user) if account_id is None else get_visible_account(db, user, account_id)
         t.account_id, t.currency = account.id, account.currency
     if data.booking_date is not None:
         t.booking_date = data.booking_date
