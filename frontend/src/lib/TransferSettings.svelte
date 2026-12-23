@@ -1,23 +1,22 @@
 <script lang="ts">
 	import { api } from './api';
-	import { Switch } from './ui';
+	import { Modal } from './ui';
 	import { iban as formatIban } from './format';
 	import type { TransferSettings } from './types';
 	import { t } from './i18n/index.svelte';
-	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Check from '@lucide/svelte/icons/check';
 	import X from '@lucide/svelte/icons/x';
 
-	/** Household settings for transfers between own accounts. */
-	/** Without own heading and icon: the page header above already names the topic */
-	let { bare = false }: { bare?: boolean } = $props();
+	/**
+	 * Dialog with the own accounts used to detect transfers. The main switch is on
+	 * the settings page and is saved there.
+	 */
+	let { onclose, onsaved }: { onclose: () => void; onsaved: (s: TransferSettings) => void } = $props();
 
 	let s = $state<TransferSettings | null>(null);
 	let newName = $state('');
 	let newIban = $state('');
 	let error = $state('');
-	let notice = $state('');
 	let saving = $state(false);
 
 	api<TransferSettings>('/transfers/settings')
@@ -38,46 +37,22 @@
 		if (!s) return;
 		saving = true;
 		try {
-			s = await api<TransferSettings>('/transfers/settings', {
-				method: 'PUT',
-				body: { auto_detect: s.auto_detect, extra_accounts: s.extra_accounts }
-			});
-			error = '';
-			notice = t('transfers.saved', { count: s.changed });
+			const body = { auto_detect: s.auto_detect, extra_accounts: s.extra_accounts };
+			onsaved(await api<TransferSettings>('/transfers/settings', { method: 'PUT', body }));
+			onclose();
 		} catch (e) {
 			error = (e as Error).message;
-			notice = '';
-		} finally {
 			saving = false;
 		}
 	}
 </script>
 
-<section class="card">
-	{#if !bare}
-		<div class="title">
-			<span class="ic"><ArrowLeftRight size={18} /></span>
-			<div>
-				<h2>{t('transfers.title')}</h2>
-				<p class="muted small">{t('transfers.intro')}</p>
-			</div>
-		</div>
-	{:else}
-		<p class="muted small intro">{t('transfers.intro')}</p>
-	{/if}
-
-	{#if error}<div class="error">{error}</div>{/if}
+<Modal open title={t('transfers.title')} width="40rem" backdropClose={false} closable={!saving} {onclose}>
+	<p class="muted small intro">{t('transfers.intro')}</p>
+	<p class="muted small intro">{t('transfers.autoDetectHint')}</p>
 
 	{#if s}
-		<div class="opt">
-			<div>
-				<Switch bind:checked={s.auto_detect}><strong>{t('transfers.autoDetect')}</strong></Switch>
-				<span class="muted small">{t('transfers.autoDetectHint')}</span>
-				<span class="muted small">{t('transfers.detectedCount', { count: s.detected_count })}</span>
-			</div>
-		</div>
-
-		<div class="body" class:off={!s.auto_detect}>
+		<div class="body">
 			<div class="opt col">
 				<strong>{t('transfers.ownAccounts')}</strong>
 				{#if s.account_ibans.length}
@@ -129,41 +104,21 @@
 				</form>
 			</div>
 		</div>
-
-		<div class="row foot">
-			<button onclick={save} disabled={saving}>{saving ? t('common.saving') : t('common.save')}</button>
-			{#if notice}<span class="saved small"><Check size={15} /> {notice}</span>{/if}
-		</div>
 	{/if}
-</section>
+	{#snippet footer()}
+		{#if error}<div class="error">{error}</div>{/if}
+		<button type="button" class="secondary" onclick={onclose} disabled={saving}>{t('common.cancel')}</button>
+		<button type="button" onclick={save} disabled={!s || saving}>{saving ? t('common.saving') : t('common.save')}</button>
+	{/snippet}
+</Modal>
 
 <style>
 	.intro {
 		margin: 0 0 0.75rem;
-		max-width: 46rem;
 	}
-	.title {
-		display: flex;
-		gap: 0.85rem;
-		align-items: flex-start;
-		margin-bottom: 0.5rem;
-	}
-	.title h2 {
-		margin: 0 0 0.2rem;
-	}
-	.title p {
+	.error {
+		flex-basis: 100%;
 		margin: 0;
-		max-width: 46rem;
-	}
-	.ic {
-		display: grid;
-		place-items: center;
-		width: 2.4rem;
-		height: 2.4rem;
-		flex: none;
-		border-radius: 12px;
-		background: var(--accent-soft);
-		color: var(--accent-strong);
 	}
 	.opt {
 		display: flex;
@@ -173,11 +128,6 @@
 		padding: 0.9rem 0;
 		border-top: 1px solid var(--border);
 	}
-	.opt > div:first-child {
-		display: grid;
-		gap: 0.3rem;
-		max-width: 40rem;
-	}
 	.opt.col {
 		flex-direction: column;
 		align-items: stretch;
@@ -185,13 +135,6 @@
 	.head {
 		display: grid;
 		gap: 0.15rem;
-	}
-	.body {
-		transition: opacity 0.2s;
-	}
-	.body.off {
-		opacity: 0.45;
-		pointer-events: none;
 	}
 	.accounts {
 		list-style: none;
@@ -242,15 +185,5 @@
 		padding: 0.45rem 0.9rem;
 		white-space: nowrap;
 		flex: none;
-	}
-	.foot {
-		align-items: center;
-		margin-top: 0.25rem;
-	}
-	.saved {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		color: var(--accent-strong);
 	}
 </style>

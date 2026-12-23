@@ -1,14 +1,16 @@
 <script lang="ts">
 	import { ActionMenu, DatePicker, Modal, PasswordInput, RadioGroup, Switch } from '#lib/ui/index.ts';
+	import BankCard from '#lib/BankCard.svelte';
 	import BankPicker from '#lib/BankPicker.svelte';
+	import { groupAccountsByBank, splitByConnection } from '#lib/accounts.ts';
 	import { onDestroy } from 'svelte';
 	import { api } from '#lib/api.ts';
-	import { dateTime, day, timeOrDateTime } from '#lib/format.ts';
+	import { day, timeOrDateTime } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { summarizeSync } from '#lib/syncSummary.ts';
 	import { syncProgress } from '#lib/syncProgress.ts';
 	import { SYNC_STEPS, isSyncActive, syncStepIndex } from '#lib/syncStep.ts';
-	import type { Bank, BankConnection, FintsStatus, SyncJob } from '#lib/types.ts';
+	import type { Account, Bank, BankConnection, FintsStatus, SyncJob, User } from '#lib/types.ts';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Smartphone from '@lucide/svelte/icons/smartphone';
 	import KeyRound from '@lucide/svelte/icons/key-round';
@@ -21,8 +23,31 @@
 	import Lock from '@lucide/svelte/icons/lock';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Upload from '@lucide/svelte/icons/upload';
 
-	let { onsynced }: { onsynced?: () => void } = $props();
+	/**
+	 * The bank cards of the accounts page: one per own bank connection (fetch, automatic fetch, TAN, remove),
+	 * then the accounts without such a connection grouped by bank.
+	 */
+	let {
+		accounts,
+		users,
+		ready,
+		canAdd = $bindable(false),
+		onchanged,
+		onupload
+	}: {
+		accounts: Account[];
+		users: User[];
+		/** The accounts are loaded */
+		ready: boolean;
+		/** Set to true when bank connections can be added */
+		canAdd?: boolean;
+		/** Accounts may have changed (fetch finished, connection added or removed) */
+		onchanged: () => void;
+		/** Open the CSV upload, preselecting an account if given */
+		onupload: (accountId?: number) => void;
+	} = $props();
 
 	let status = $state<FintsStatus | null>(null);
 	let connections = $state<BankConnection[]>([]);
@@ -71,13 +96,33 @@
 	let removeFor = $state<BankConnection | null>(null);
 	let tanFor = $state<BankConnection | null>(null);
 
+	// The connection list is in (or failed): only then it is known which accounts have none
+	let loaded = $state(false);
+
 	async function load() {
 		status = await api<FintsStatus>('/fints/status');
+		canAdd = status.enabled;
 		connections = await api<BankConnection[]>('/fints/connections');
 	}
-	load().catch((e) => (error = (e as Error).message));
+	load()
+		.catch((e) => (error = (e as Error).message))
+		.finally(() => (loaded = true));
 
-	function openAdd() {
+	const split = $derived(
+		splitByConnection(
+			accounts,
+			connections.map((c) => c.id)
+		)
+	);
+	const otherBanks = $derived(groupAccountsByBank(split.others));
+	/** Accounts a CSV file can be imported into: cash accounts are filled by hand only */
+	const importable = (list: Account[]) => list.filter((a) => !a.is_cash);
+	const otherStatus = (list: Account[]) => {
+		if (!importable(list).length) return t('accountsPage.byHand');
+		return t(list.some((a) => a.bank_connection_id !== null) ? 'accountsPage.notYourConnection' : 'accountsPage.perCsv');
+	};
+
+	export function openAdd() {
 		modalError = '';
 		adding = true;
 	}
@@ -109,6 +154,7 @@
 			});
 			closeAdd();
 			await load();
+			onchanged();
 		} catch (err) {
 			modalError = (err as Error).message;
 		}
@@ -121,6 +167,7 @@
 			await api(`/fints/connections/${removeFor.id}`, { method: 'DELETE' });
 			removeFor = null;
 			await load();
+			onchanged();
 		} catch (err) {
 			modalError = (err as Error).message;
 		}
@@ -196,7 +243,8 @@
 			timer = setTimeout(poll, 1500);
 		} else {
 			await load();
-			if (job.state === 'done') onsynced?.();
+			// Also after errors and cancelling: some accounts may have been fetched already
+			onchanged();
 		}
 	}
 
@@ -329,77 +377,96 @@
 			}
 		];
 	});
-	const lastText = (c: BankConnection) =>
-		c.last_sync_at ? t('bank.lastShort', { when: dateTime(c.last_sync_at) }) : t('bank.neverSynced');
+	function statusText(c: BankConnection): string {
+		const auto = status?.enabled && c.auto_sync_enabled;
+		const next = auto && c.has_stored_pin && !c.auto_sync_paused_reason ? c.next_auto_sync_at : null;
+		return [
+			auto ? t('accountsPage.autoEvery', { hours: c.auto_sync_interval_hours }) : '',
+			next ? t('bank.auto.nextShort', { when: timeOrDateTime(next) }) : '',
+			c.last_sync_at ? t('accountsPage.lastFetched', { when: timeOrDateTime(c.last_sync_at) }) : t('accountsPage.neverFetched')
+		]
+			.filter(Boolean)
+			.join(' · ');
+	}
 
 	onDestroy(() => clearTimeout(timer));
 </script>
 
-<section class="card fints">
-	<div class="head">
-		<span class="head-icon"><RefreshCw size={20} /></span>
-		<div>
-			<h2>{t('bank.title')}</h2>
-			<p class="muted small">{t('bank.intro')}</p>
-		</div>
+{#if error}<div class="error"><CircleAlert size={18} /> <span>{error}</span></div>{/if}
+
+{#if status && !status.enabled}
+	<div class="warn">
+		<CircleAlert size={18} />
+		<span>{t('bank.notConfigured')} <code>.env</code>: {status.missing.join(', ')}</span>
 	</div>
+{/if}
 
-	{#if error}<div class="error"><CircleAlert size={18} /> {error}</div>{/if}
+{#each connections as c (c.id)}
+	<BankCard title={c.name} accounts={split.byConnection.get(c.id) ?? []} {users} empty={ready ? t('accountsPage.noAccountsYet') : ''}>
+		{#snippet status()}
+			<span class="muted small">{statusText(c)}</span>
+			{#if canAdd && c.auto_sync_enabled && c.auto_sync_paused_reason}
+				<span class="small hint-warn"><CircleAlert size={14} /> <span>{t(pausedText[c.auto_sync_paused_reason])}</span></span>
+			{:else if canAdd && c.auto_sync_enabled && !c.has_stored_pin}
+				<span class="small hint-warn"><CircleAlert size={14} /> <span>{t('bank.auto.needsPin')}</span></span>
+			{/if}
+			{#if c.last_error && !c.auto_sync_paused_reason}<span class="small err break-anywhere">{c.last_error}</span>{/if}
+		{/snippet}
+		{#snippet actions()}
+			<button type="button" class="main" aria-label={t('bank.syncTitle', { name: c.name })} onclick={() => openSync(c)} disabled={!canAdd}>
+				<RefreshCw size={18} /> <span>{t('bank.fetch')}</span>
+			</button>
+			<button
+				type="button"
+				class="ghost icon"
+				aria-label={`${t('bank.more')}: ${c.name}`}
+				aria-haspopup="menu"
+				aria-expanded={menuFor === c.id}
+				onclick={(e) => toggleMenu(e, c)}
+			>
+				<Ellipsis size={20} />
+			</button>
+		{/snippet}
+	</BankCard>
+{/each}
 
-	{#if status && !status.enabled}
-		<div class="warn">
-			<CircleAlert size={18} />
-			<span>{t('bank.notConfigured')} <code>.env</code>: {status.missing.join(', ')}</span>
-		</div>
-	{/if}
-
-	{#each connections as c (c.id)}
-		<div class="conn">
-			<div class="who">
-				<strong class="break-anywhere">{c.name}</strong>
-				<span class="muted small">{t('bank.res.accounts', { count: c.accounts.length })} · {lastText(c)}</span>
-				{#if status?.enabled && c.auto_sync_enabled}
-					<span class="muted small stamp">
-						<Clock size={14} />
-						<span>
-							{t('bank.auto.summary', { hours: c.auto_sync_interval_hours })}
-							{#if c.has_stored_pin && !c.auto_sync_paused_reason && c.next_auto_sync_at}
-								· {t('bank.auto.nextShort', { when: timeOrDateTime(c.next_auto_sync_at) })}
-							{/if}
-						</span>
-					</span>
+{#if loaded && ready}
+	{#each otherBanks as g (g.bank)}
+		{@const targets = importable(g.accounts)}
+		<BankCard title={g.bank} accounts={g.accounts} {users}>
+			{#snippet status()}
+				<span class="muted small">{otherStatus(g.accounts)}</span>
+			{/snippet}
+			{#snippet actions()}
+				{#if targets.length}
+					<button
+						type="button"
+						class="secondary main"
+						aria-label={`${t('accountsPage.upload')}: ${g.bank}`}
+						onclick={() => onupload(targets.length === 1 ? targets[0].id : undefined)}
+					>
+						<Upload size={18} /> <span>{t('accountsPage.upload')}</span>
+					</button>
 				{/if}
-				{#if status?.enabled && c.auto_sync_enabled && c.auto_sync_paused_reason}
-					<span class="small hint-warn"><CircleAlert size={14} /> <span>{t(pausedText[c.auto_sync_paused_reason])}</span></span>
-				{:else if status?.enabled && c.auto_sync_enabled && !c.has_stored_pin}
-					<span class="small hint-warn"><CircleAlert size={14} /> <span>{t('bank.auto.needsPin')}</span></span>
-				{/if}
-				{#if c.last_error && !c.auto_sync_paused_reason}<span class="small err break-anywhere">{c.last_error}</span>{/if}
-			</div>
-			<div class="actions">
-				<button onclick={() => openSync(c)} disabled={!status?.enabled}>{t('bank.sync')}</button>
-				<button
-					type="button"
-					class="ghost icon"
-					aria-label={t('bank.more')}
-					aria-haspopup="menu"
-					aria-expanded={menuFor === c.id}
-					onclick={(e) => toggleMenu(e, c)}
-				>
-					<Ellipsis size={20} />
-				</button>
-			</div>
-		</div>
+			{/snippet}
+		</BankCard>
 	{/each}
 
-	{#if status?.enabled}
-		{#if connections.length}
-			<button class="link small add-link" onclick={openAdd}><Plus size={14} /> {t('bank.add')}</button>
-		{:else}
-			<button class="add-first" onclick={openAdd}><Plus size={16} /> {t('bank.add')}</button>
-		{/if}
+	<!-- Cash accounts alone do not count: the way to a bank account stays on offer -->
+	{#if !connections.length && accounts.every((a) => a.is_cash)}
+		<section class="card start">
+			<h2>{t(accounts.length ? 'accountsPage.start.noBankTitle' : 'accountsPage.start.title')}</h2>
+			<p class="muted">{t('accountsPage.start.bank')}</p>
+			<p class="muted">{t('accountsPage.start.csv')}</p>
+			<div class="row">
+				{#if canAdd}
+					<button type="button" onclick={openAdd}><Plus size={16} /> {t('bank.add')}</button>
+				{/if}
+				<button type="button" class="secondary" onclick={() => onupload()}><Upload size={16} /> {t('accountsPage.addCsv')}</button>
+			</div>
+		</section>
 	{/if}
-</section>
+{/if}
 
 <!-- Menu of a connection row -->
 <ActionMenu anchor={menuFor === null ? null : menuAnchor} items={menuItems} label={menuConn?.name ?? ''} onclose={closeMenu} />
@@ -593,7 +660,7 @@
 		{:else}
 			{@const sum = summarizeSync(job.results)}
 			{#if sum.imported > 0}
-				<a class="btn-link" href={sum.categorized < sum.imported ? '/transactions?uncategorized=1' : '/transactions?month=all'}>
+				<a class="btn-link" href={sum.categorized < sum.imported ? '/transactions/review' : '/transactions?month=all'}>
 					{t('bank.toBookings')} →
 				</a>
 			{/if}
@@ -740,53 +807,11 @@
 </Modal>
 
 <style>
-	.fints {
-		margin-bottom: 1.5rem;
+	.start p {
+		margin: 0 0 0.6rem;
 	}
-	.head {
-		display: flex;
-		gap: 0.9rem;
-		align-items: center;
-		margin-bottom: 1rem;
-	}
-	.head h2 {
-		margin: 0;
-		font-size: 1.05rem;
-	}
-	.head p {
-		margin: 0.1rem 0 0;
-	}
-	.head-icon {
-		display: grid;
-		place-items: center;
-		width: 2.6rem;
-		height: 2.6rem;
-		border-radius: 14px;
-		background: var(--gradient);
-		color: #fff;
-		flex: none;
-	}
-	.conn {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem 0.75rem;
-		padding: 0.85rem 0;
-		border-top: 1px solid var(--border);
-	}
-	.who {
-		display: flex;
-		flex-direction: column;
-		gap: 0.1rem;
-		/* Grow next to the buttons, but wrap them below before getting squeezed */
-		flex: 1 1 14rem;
-		min-width: 0;
-	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.4rem;
-		align-items: center;
+	.start .row {
+		margin-top: 1rem;
 	}
 	.err {
 		color: var(--expense);
@@ -805,15 +830,6 @@
 	.hint-warn :global(svg) {
 		flex: none;
 		margin-top: 0.2rem;
-	}
-	.add-link {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		margin-top: 0.4rem;
-	}
-	.add-first {
-		margin-top: 0.25rem;
 	}
 	/* Dialogs */
 	.plain {

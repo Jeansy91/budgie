@@ -75,7 +75,7 @@ def _get_merchant(db: Session, user: User, merchant_id: int) -> MerchantAccount:
     return merchant
 
 
-def _merchant_out(db: Session, merchants: list[MerchantAccount]) -> list[MerchantAccountOut]:
+def _merchant_out(db: Session, user: User, merchants: list[MerchantAccount]) -> list[MerchantAccountOut]:
     ids = [m.id for m in merchants]
     orders = {
         row[0]: row[1:]
@@ -95,7 +95,15 @@ def _merchant_out(db: Session, merchants: list[MerchantAccount]) -> list[Merchan
         for merchant_id, link_status, n in db.execute(
             select(MerchantOrder.merchant_account_id, TransactionOrderLink.status, func.count())
             .join(MerchantOrder, MerchantOrder.id == TransactionOrderLink.order_id)
-            .where(MerchantOrder.merchant_account_id.in_(ids))
+            .join(Transaction, Transaction.id == TransactionOrderLink.transaction_id)
+            .where(
+                MerchantOrder.merchant_account_id.in_(ids),
+                # Open suggestions only count where the user can see (and so answer) them
+                or_(
+                    TransactionOrderLink.status != OrderLinkStatus.suggested,
+                    Transaction.account_id.in_(visible_account_ids(user)),
+                ),
+            )
             .group_by(MerchantOrder.merchant_account_id, TransactionOrderLink.status)
         )
     }
@@ -124,7 +132,7 @@ def list_merchants(db: DB, user: CurrentUser):
     merchants = db.scalars(
         select(MerchantAccount).where(MerchantAccount.household_id == user.household_id).order_by(MerchantAccount.id)
     ).all()
-    return _merchant_out(db, list(merchants))
+    return _merchant_out(db, user, list(merchants))
 
 
 @router.post("/merchants", response_model=MerchantAccountOut, status_code=201)
@@ -139,7 +147,7 @@ def create_merchant(data: MerchantAccountIn, db: DB, user: CurrentUser):
     )
     db.add(merchant)
     db.commit()
-    return _merchant_out(db, [merchant])[0]
+    return _merchant_out(db, user, [merchant])[0]
 
 
 @router.patch("/merchants/{merchant_id}", response_model=MerchantAccountOut)
@@ -154,7 +162,7 @@ def update_merchant(merchant_id: int, data: MerchantAccountPatch, db: DB, user: 
         db.flush()
         match(db, user.household_id)
     db.commit()
-    return _merchant_out(db, [merchant])[0]
+    return _merchant_out(db, user, [merchant])[0]
 
 
 @router.delete("/merchants/{merchant_id}", status_code=204)

@@ -6,6 +6,7 @@
 	import CategorySelect from '#lib/CategorySelect.svelte';
 	import BudgetMonthMenu from '#lib/BudgetMonthMenu.svelte';
 	import TransactionDetail from '#lib/TransactionDetail.svelte';
+	import TransactionTabs from '#lib/TransactionTabs.svelte';
 	import { MonthPicker, Popover, Select, Switch, type SelectOption } from '#lib/ui/index.ts';
 	import { categoryLabels, dateFormat, money, percent, shiftMonth } from '#lib/format.ts';
 	import { ALL_MONTHS, netSum, parseDirection, parseMonth, type Direction } from '#lib/transactionFilters.ts';
@@ -32,8 +33,6 @@
 	let month = $state(parseMonth(params));
 	let accountId = $state(params.get('account_id') ?? '');
 	let categoryId = $state<number | null>(params.get('category_id') ? Number(params.get('category_id')) : null);
-	let uncategorized = $state(params.get('uncategorized') === '1');
-	let aiReview = $state(params.get('ai_review') === '1');
 	let q = $state(params.get('q') ?? '');
 	let direction = $state<Direction>(parseDirection(params));
 	// Transfers between own accounts are hidden by default; the choice is remembered per browser
@@ -114,7 +113,7 @@
 	let tileChars = $derived(Math.max(...directionTiles.map((tile) => tile.text.length)));
 
 	// Filters behind the "Filter" button that currently narrow (or widen) the list
-	let panelCount = $derived([categoryId !== null, accountId !== '', uncategorized, aiReview, !hideTransfers].filter(Boolean).length);
+	let panelCount = $derived([categoryId !== null, accountId !== '', !hideTransfers].filter(Boolean).length);
 	let filtersOpen = $state(false);
 	let filterButton = $state<HTMLButtonElement>();
 	let filterPanel = $state<HTMLDivElement>();
@@ -138,8 +137,6 @@
 	function resetFilters() {
 		categoryId = null;
 		accountId = '';
-		uncategorized = false;
-		aiReview = false;
 		hideTransfers = true;
 		setHideTransfers(true);
 	}
@@ -161,8 +158,6 @@
 		month,
 		account_id: accountId,
 		category_id: categoryId,
-		uncategorized,
-		ai_review: aiReview,
 		q,
 		direction,
 		hide_transfers: hideTransfers
@@ -272,6 +267,8 @@
 
 <svelte:window onkeydown={filtersKey} />
 
+<TransactionTabs />
+
 <div class="card filters">
 	<div class="bar">
 		<div class="month">
@@ -358,8 +355,6 @@
 			<div class="field">{t('common.account')} <Select options={accountOptions} bind:value={accountId} label={t('common.account')} /></div>
 		{/if}
 		<Switch bind:checked={hideTransfers} onchange={setHideTransfers}>{t('transactions.hideTransfers')}</Switch>
-		<Switch bind:checked={uncategorized}>{t('transactions.onlyUncategorized')}</Switch>
-		<Switch bind:checked={aiReview} title={t('transactions.aiReviewTitle')}>{t('transactions.aiReview')}</Switch>
 		<div class="filter-foot">
 			<button type="button" class="secondary" onclick={resetFilters}>{t('transactions.resetFilters')}</button>
 			<button type="button" onclick={closeFilters}>{t('transactions.filtersDone')}</button>
@@ -419,8 +414,7 @@
 								<!-- eslint-disable-next-line svelte/no-useless-mustaches -- explicit separator string keeps its surrounding spaces -->
 								{tx.payee}{' · '}
 							{/if}
-							<!-- eslint-disable-next-line svelte/no-useless-mustaches -- explicit separator string keeps its surrounding spaces -->
-							{tx.booking_text}{#if tx.purpose}{' · '}{tx.purpose}{/if}
+							{[tx.booking_text, tx.purpose].filter(Boolean).join(' · ')}
 							<!-- eslint-disable-next-line svelte/no-useless-mustaches -- explicit separator string keeps its surrounding spaces -->
 							{#if accounts.length > 1}{tx.booking_text || tx.purpose ? ' · ' : ''}{accountNames.get(tx.account_id)}{/if}
 						</div>

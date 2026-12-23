@@ -96,7 +96,7 @@
 			<Sparkles size={22} />
 			<div>
 				<strong>{t('overview.emptyTitle')}</strong>
-				<a href="/import">{t('overview.emptyLink')}</a>{t('overview.emptyRest')}
+				<a href="/accounts">{t('overview.emptyLink')}</a>{t('overview.emptyRest')}
 			</div>
 		</div>
 	{/if}
@@ -132,7 +132,7 @@
 	</section>
 
 	{#if data.uncategorized_count > 0}
-		<a class="warn nudge" href={`/transactions?month=${month}&uncategorized=1`}>
+		<a class="warn nudge" href="/transactions/review">
 			<Sparkles size={18} />
 			<span>
 				<strong>{t('transactions.count', { count: data.uncategorized_count })}</strong>

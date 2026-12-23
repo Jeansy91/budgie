@@ -9,35 +9,29 @@
 	import { getLocale, t, type MessageKey } from '#lib/i18n/index.svelte.ts';
 	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 	import Receipt from '@lucide/svelte/icons/receipt';
-	import FileUp from '@lucide/svelte/icons/file-up';
+	import Landmark from '@lucide/svelte/icons/landmark';
 	import Tags from '@lucide/svelte/icons/tags';
-	import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
 	import Settings from '@lucide/svelte/icons/settings';
 	import LogOut from '@lucide/svelte/icons/log-out';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { loadNavCounts, navCounts } from '#lib/navCounts.svelte.ts';
 	import { clearPayeeLogos, loadPayeeLogos } from '#lib/payeeLogos.svelte.ts';
-	import { SETTINGS_SECTIONS } from '#lib/settingsSections.ts';
 	import { isUnder } from '#lib/settingsStatus.ts';
 
 	let { data, children } = $props();
 
+	// The same entries in the sidebar and in the tab bar
 	const nav: { href: string; key: MessageKey; icon: typeof LayoutDashboard }[] = [
 		{ href: '/', key: 'nav.overview', icon: LayoutDashboard },
 		{ href: '/transactions', key: 'nav.transactions', icon: Receipt },
-		{ href: '/import', key: 'nav.import', icon: FileUp },
+		{ href: '/accounts', key: 'nav.accounts', icon: Landmark },
 		{ href: '/categories', key: 'nav.categories', icon: Tags },
-		{ href: '/rules', key: 'nav.rules', icon: WandSparkles }
+		{ href: '/settings', key: 'nav.settings', icon: Settings }
 	];
 
-	const active = (href: string) => (href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href));
-
-	// Settings tree: expanded while a settings page is open
-	let inSettings = $derived(isUnder(page.url.pathname, '/settings'));
-	const sectionActive = (href: string) => isUnder(page.url.pathname, href);
-	/** Badge count of a settings sub-item (0 = no badge) */
-	const sectionCount = (id: string) => (id === 'merchants' ? navCounts.merchants : id === 'ai' ? navCounts.ai : 0);
+	const active = (href: string) => isUnder(page.url.pathname, href);
+	/** Things waiting for a review are shown on the transactions entry (0 = no badge) */
+	const badge = (href: string) => (href === '/transactions' ? navCounts.review : 0);
+	const badgeText = (count: number) => (count > 999 ? '999+' : String(count));
 
 	// Counters are refreshed after every navigation (also on the first load)
 	afterNavigate(() => {
@@ -62,43 +56,17 @@
 		<aside class="sidebar">
 			<a class="brand" href="/"><Logo size={34} /> <span>Budgie</span></a>
 			<nav>
-				<span class="group-label">{t('nav.groupMenu')}</span>
 				{#each nav as item (item.href)}
-					<a href={item.href} class:active={active(item.href)}>
+					{@const count = badge(item.href)}
+					<a href={item.href} class:active={active(item.href)} aria-current={active(item.href) ? 'page' : undefined}>
 						<item.icon size={19} strokeWidth={2} />
 						<span class="label">{t(item.key)}</span>
-						{#if item.href === '/transactions' && navCounts.uncategorized > 0}
-							<span class="count neutral">{navCounts.uncategorized}</span>
+						{#if count > 0}
+							<span class="count" aria-hidden="true">{badgeText(count)}</span>
+							<span class="sr-only">{t('nav.reviewCount', { count })}</span>
 						{/if}
 					</a>
 				{/each}
-				<span class="group-label manage">{t('nav.groupManage')}</span>
-				<a
-					href="/settings"
-					class:active={inSettings && page.url.pathname === '/settings'}
-					class:open={inSettings}
-					aria-expanded={inSettings}
-				>
-					<Settings size={19} />
-					<span class="label">{t('nav.settings')}</span>
-					{#if inSettings}<ChevronDown size={16} />{:else}<ChevronRight size={16} />{/if}
-				</a>
-				{#if inSettings}
-					<div class="tree">
-						{#each SETTINGS_SECTIONS as section (section.id)}
-							{@const count = sectionCount(section.id)}
-							<a
-								href={section.href}
-								class:active={sectionActive(section.href)}
-								aria-current={sectionActive(section.href) ? 'page' : undefined}
-							>
-								<span class="dot" aria-hidden="true"></span>
-								<span class="label">{t(section.key)}</span>
-								{#if count > 0}<span class="count warn-pill">{count}</span>{/if}
-							</a>
-						{/each}
-					</div>
-				{/if}
 			</nav>
 			<div class="spacer"></div>
 			<div class="me">
@@ -125,9 +93,14 @@
 
 		<nav class="tabbar">
 			{#each nav as item (item.href)}
-				<a href={item.href} class:active={active(item.href)}>
-					<item.icon size={21} />
-					<span>{t(item.key)}</span>
+				{@const count = badge(item.href)}
+				<a href={item.href} class:active={active(item.href)} aria-current={active(item.href) ? 'page' : undefined}>
+					<span class="ic">
+						<item.icon size={21} />
+						{#if count > 0}<span class="count" aria-hidden="true">{badgeText(count)}</span>{/if}
+					</span>
+					<span class="name">{t(item.key)}</span>
+					{#if count > 0}<span class="sr-only">{t('nav.reviewCount', { count })}</span>{/if}
 				</a>
 			{/each}
 		</nav>
@@ -191,17 +164,6 @@
 		background: var(--accent-soft);
 		color: var(--accent-strong);
 	}
-	.group-label {
-		padding: 0.25rem 0.8rem 0.2rem;
-		font-size: 0.7rem;
-		font-weight: 650;
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
-		color: var(--faint);
-	}
-	.group-label.manage {
-		margin-top: 0.9rem;
-	}
 	.sidebar .label {
 		flex: 1;
 		min-width: 0;
@@ -214,51 +176,13 @@
 		min-width: 1.35rem;
 		padding: 0.05rem 0.45rem;
 		border-radius: 999px;
+		background: var(--warn-soft);
+		color: var(--warn);
 		font-size: 0.72rem;
 		font-weight: 650;
 		line-height: 1.4;
 		text-align: center;
 		font-variant-numeric: tabular-nums;
-	}
-	.count.neutral {
-		background: var(--surface-3);
-		color: var(--muted);
-	}
-	.count.warn-pill {
-		background: var(--warn-soft);
-		color: var(--warn);
-	}
-	/* Sub-items of the settings: indented tree with a thin guide line */
-	.tree {
-		display: flex;
-		flex-direction: column;
-		gap: 0.1rem;
-		margin: 0.1rem 0 0.2rem 1rem;
-		padding-left: 0.35rem;
-		border-left: 1px solid var(--border);
-	}
-	.sidebar .tree a:not(.brand) {
-		gap: 0.5rem;
-		padding: 0.42rem 0.55rem;
-		font-size: 0.86rem;
-		font-weight: 500;
-	}
-	.tree .dot {
-		flex: none;
-		width: 0.4rem;
-		height: 0.4rem;
-		border-radius: 999px;
-		background: transparent;
-	}
-	.tree a.active .dot {
-		background: var(--accent);
-	}
-	/* Settings labels may wrap onto a second line instead of being cut off */
-	.sidebar .tree .label {
-		overflow: visible;
-		text-overflow: clip;
-		white-space: normal;
-		line-height: 1.25;
 	}
 	.spacer {
 		flex: 1;
@@ -345,24 +269,25 @@
 			flex-direction: row;
 			position: fixed;
 			z-index: 10;
-			left: 0.75rem;
-			right: 0.75rem;
+			left: 0.5rem;
+			right: 0.5rem;
 			bottom: calc(0.75rem + env(safe-area-inset-bottom));
-			justify-content: space-around;
-			padding: 0.4rem;
+			gap: 0;
+			padding: 0.3rem;
 			border-radius: 22px;
 			background: color-mix(in srgb, var(--surface) 88%, transparent);
 			backdrop-filter: blur(16px);
 			border: 1px solid var(--border);
 			box-shadow: var(--shadow-lg);
 		}
+		/* Sized by their labels, so the longest one is not cut off on narrow phones */
 		.tabbar a {
-			flex: 1;
+			flex: 1 1 auto;
 			display: flex;
 			flex-direction: column;
 			align-items: center;
 			gap: 0.15rem;
-			padding: 0.45rem 0;
+			padding: 0.45rem 0.1rem;
 			border-radius: 16px;
 			color: var(--faint);
 			text-decoration: none;
@@ -372,6 +297,20 @@
 		.tabbar a.active {
 			color: var(--accent-strong);
 			background: var(--accent-soft);
+		}
+		.ic {
+			position: relative;
+			display: flex;
+		}
+		/* The badge floats over the icon; an opaque base keeps it readable on the active entry */
+		.ic .count {
+			position: absolute;
+			top: -0.35rem;
+			left: 0.85rem;
+			min-width: 1.05rem;
+			padding: 0 0.3rem;
+			background: linear-gradient(var(--warn-soft), var(--warn-soft)) var(--surface);
+			font-size: 0.62rem;
 		}
 	}
 </style>

@@ -34,7 +34,7 @@ Budgie (budgerigar + budget) pulls your transactions straight from your bank via
 - **Optional local LLM** – uncertain cases can be handed to a language model running in [Ollama](https://ollama.com) on your own CPU.
 - **Rules** – deterministic rules on payee, sender, recipient or purpose (contains, equals, starts with, regex) always take precedence over the AI. Manual assignments are never overwritten.
 - **Transaction details** – tap a transaction to see everything the bank delivered: full purpose text, counterparty IBAN/BIC, mandate reference, creditor ID, end-to-end reference, import source and how the category was assigned. Change the category or budget month, give it a custom name (searchable, the bank's original data stays untouched), add a note or create a rule right from there.
-- **Merchant orders (Amazon)** – upload Amazon's official data export ("Your Orders") and Budgie links the orders to your bank transactions: by order number automatically, by amount and date as a suggestion you confirm. A review page, linked from the import page, lets you confirm all suggestions at once and link the remaining orders by hand. The transaction details then show what was bought. No scraping, no Amazon login; addresses and tracking numbers are not stored.
+- **Merchant orders (Amazon)** – upload Amazon's official data export ("Your Orders") and Budgie links the orders to your bank transactions: by order number automatically, by amount and date as a suggestion you confirm. A review page, linked from **Konten** (accounts) and **Buchungen → Zu prüfen**, lets you confirm all suggestions at once and link the remaining orders by hand. The transaction details then show what was bought. No scraping, no Amazon login; addresses and tracking numbers are not stored.
 - **PayPal payments** – bank statements only say "PayPal Europe S.a.r.l. et Cie S.C.A" for payments funded by direct debit. Upload PayPal's activity report ("Activity" → "Download" → CSV) and Budgie links the debits to the PayPal payments (by bank reference automatically, by amount and date as a suggestion you confirm), shows the real merchant in the transaction list and details, finds it in the search and uses it for the AI categorization. No PayPal login or API; e-mail addresses, shipping addresses and notes are not stored.
 - **Payee logos** – well-known companies are recognized by name and shown with their logo; the logos are bundled, so no third party learns where you shop. For other payees you can set your own logo per household: upload an image (SVG included), or enter the company's website and your Budgie server fetches its icon once, only when you ask for it.
 - **Budget month** – salary paid at the end of a month automatically counts towards the following month, so your monthly overview matches how you actually spend.
@@ -69,7 +69,7 @@ docker compose up -d
 
 Downloading just `docker-compose.yml` and `.env.example` works as well.
 
-Then open `https://<BUDGIE_HOST>`. On first launch you create the household and your admin account; the default categories are set up automatically. Additional users can be added under **Einstellungen** (settings).
+Then open `https://<BUDGIE_HOST>`. On first launch you create the household and your admin account; the default categories are set up automatically. Additional users can be added under **Einstellungen → Person hinzufügen** (settings).
 
 > [!IMPORTANT]
 > If you serve Budgie without HTTPS, set `BUDGIE_COOKIE_SECURE=false`, otherwise login will not work.
@@ -127,7 +127,7 @@ One-time setup:
 
 1. **Register a FinTS product** with the Deutsche Kreditwirtschaft. Registration is free and also open to individuals: [hbci-zka.de/register](https://www.hbci-zka.de/register/prod_register.htm). Put the assigned product ID into `.env` as `BUDGIE_FINTS_PRODUCT_ID`.
 2. **Generate an encryption key** with `openssl rand -base64 32` and set it as `BUDGIE_SECRET_KEY`. It encrypts the stored login name. Keep it safe: without it, stored bank connections cannot be decrypted.
-3. Restart with `docker compose up -d`, then add your bank login under **Import → Direkt von der Bank abrufen**: search your bank by name, city, bank code (BLZ) or BIC, and enter the login name you use for online banking. The FinTS server address comes from the bank directory and can be changed under **Erweitert**, where you can also enter a separate customer ID if your bank requires one.
+3. Restart with `docker compose up -d`, then add your bank login under **Konten → Hinzufügen → Bankzugang**: search your bank by name, city, bank code (BLZ) or BIC, and enter the login name you use for online banking. The FinTS server address comes from the bank directory and can be changed under **Erweitert**, where you can also enter a separate customer ID if your bank requires one.
 
 Syncing:
 
@@ -167,7 +167,7 @@ Notes:
 ## CSV import
 
 1. Export the transactions of an account as CSV in your online banking.
-2. Upload the file in Budgie under **Import**. The bank's layout is recognized from the header row; the account is detected by its IBAN and created on first import. Files without an IBAN (comdirect, N26) need a target account selected under **Importieren in**.
+2. Upload the file in Budgie under **Konten → Hinzufügen → CSV-Datei hochladen**. The bank's layout is recognized from the header row; the account is detected by its IBAN and created on first import. Files without an IBAN (comdirect, N26) need a target account selected under **Importieren in**.
 3. Transactions that were already imported are skipped, so overlapping periods are fine. Pending transactions in the export are left out.
 
 Recognized layouts: ING ("Umsatzanzeige"), Sparkasse (CSV-CAMT and CSV-MT940), Volksbank/Raiffeisenbank (Atruvia), DKB (current and pre-2023), comdirect (first account section of the file), Commerzbank, Deutsche Bank and N26 (current and old). These were written from the banks' export layouts and are tested against made-up sample files in `backend/tests/data/csv`; real exports may differ in details. If a layout is not recognized, Budgie shows the first rows of the file and lets you assign the columns (date, amount or debit/credit, payee, purpose, …). Saved as a template, the mapping is applied automatically to files with the same header row.
@@ -185,8 +185,8 @@ Use **Neue Buchung** on the transactions page to record a cash payment. The firs
 
 - **AI:** during import (CSV and FinTS), a local classifier categorizes every transaction that no rule matches. At or above 60 % confidence it assigns the category itself (badge "KI 87 %"); below that it shows a **suggestion** you can accept with one click.
 - **Learning:** every category you change and every AI assignment you confirm is a training example. A few seconds later Budgie retrains in the background and re-evaluates open transactions. Out of the box the model already knows typical German payees such as REWE, Aral or Netflix.
-- **Review:** the **KI prüfen** switch behind the **Filter** button under **Buchungen** shows all AI assignments and suggestions nobody has confirmed yet. **Einstellungen → KI-Kategorisierung** shows accuracy, training status and buttons to retrain immediately.
-- **Rules** always win: create them from the transaction list ("Regeln lernen") or under **Regeln** (payee, sender or recipient, or purpose; contains, equals, starts with, regex). Rules override AI assignments; manual assignments are never overwritten.
+- **Review:** **Buchungen → Zu prüfen** collects the AI assignments and suggestions nobody has confirmed yet, together with open order suggestions and transactions without a category. **Kategorien → Automatik** shows the order in which categories are found, the accuracy and training status, and buttons to retrain and sort again.
+- **Rules** always win: create them from the transaction list ("Regeln lernen") or under **Kategorien → Regeln** (payee, sender or recipient, or purpose; contains, equals, starts with, regex). Rules override AI assignments; manual assignments are never overwritten.
 - Transfers between your own accounts count as neither income nor expense.
 
 ### Optional: local language model
