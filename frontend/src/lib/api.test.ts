@@ -3,7 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const goto = vi.fn();
 vi.mock('$app/navigation', () => ({ goto: (...args: unknown[]) => goto(...args) }));
 
-import { ApiError, api } from './api';
+import {
+	ApiError,
+	api,
+	deleteReceipt,
+	listReceipts,
+	receiptFileUrl,
+	removeSplits,
+	saveReceiptItems,
+	saveSplits,
+	uploadReceipt
+} from './api';
 
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -121,5 +131,27 @@ describe('api responses', () => {
 		fetchMock.mockResolvedValue(json({ detail: 'Bad credentials' }, 401));
 		await expect(api('/auth/login', { method: 'POST', body: {} })).rejects.toMatchObject({ message: 'Bad credentials' });
 		expect(goto).not.toHaveBeenCalled();
+	});
+});
+
+describe('split and receipt endpoints', () => {
+	it('uses the paths and methods of the API', async () => {
+		fetchMock.mockImplementation(async () => json({}));
+		await saveSplits(1, [{ category_id: 2, amount: '-1.00', description: '' }]);
+		await removeSplits(1);
+		await listReceipts(1);
+		await uploadReceipt(1, new File(['x'], 'a.pdf'));
+		await deleteReceipt(3);
+		await saveReceiptItems(3, [{ name: 'a', quantity: null, amount: '-1.00', category_id: 2 }]);
+		expect(fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url}`)).toEqual([
+			'PUT /api/transactions/1/splits',
+			'DELETE /api/transactions/1/splits',
+			'GET /api/transactions/1/receipts',
+			'POST /api/transactions/1/receipts',
+			'DELETE /api/receipts/3',
+			'PUT /api/receipts/3/items'
+		]);
+		expect(fetchMock.mock.calls[3][1].body.get('file').name).toBe('a.pdf');
+		expect(receiptFileUrl(3)).toBe('/api/receipts/3/file');
 	});
 });

@@ -85,7 +85,7 @@ Overview: monthly totals per category, history, budget month
 
 The model only learns subcategories; the main category follows from them. Fine-tuning the LLM itself is out of scope.
 
-Category sources are tracked per transaction (`manual`, `rule`, `model`, `llm`). Manual assignments are never overwritten, rules override AI assignments.
+Category sources are tracked per transaction (`manual`, `rule`, `model`, `llm`, `transfer`, `split`). Manual assignments are never overwritten, rules override AI assignments.
 
 ## Budget month
 
@@ -166,6 +166,22 @@ Payments with another status than completed are stored with their status; matchi
 **AI.** `ai/service.tx_text` uses the counterparty as payee instead of the payment service, for training samples, prediction and the language model. The lookup is batched (`counterparties`). Matching runs before categorization when transactions are imported. After a PayPal import and after confirming a link, `merchants/categorize.py` lets the classifier look at the affected transactions again; manual and rule assignments are never touched, and a retrain is scheduled when such a transaction is among them because its training text changed.
 
 **What is not stored.** Transaction code, date, merchant name, item title, EUR amount, currency, status, funding source, bank reference and refunded amount. E-mail addresses, shipping addresses, phone numbers, subjects and notes are not part of the alias table, so they are never read, let alone stored.
+
+## Split transactions and receipts
+
+**Data model.** `transaction_splits` holds the shares of a transaction (position, category, amount, description). `receipts` holds the files attached to a transaction, including their bytes (`data`, a deferred column that lists never load), and `receipt_items` the lines of a receipt (name, quantity, amount, category). All of them are deleted with the transaction. Amounts are signed like the transaction.
+
+**Manual entries.** The amount of a split transaction cannot be edited unless the split is removed, for example by sending a category in the same request. If the sign of an unsplit entry changes, the totals and items of its receipts change sign with it. Deleting an entry deletes its shares and receipts.
+
+**Shares** (`app/splits.py`). A split transaction has at least two shares that add up exactly to its amount. Its `category_source` is `split` and `category_id` is the category of the share with the largest absolute amount, so it counts as categorized. Rules, classifier, language model and transfer detection never touch it, and it is no training data. Setting a single category removes the shares; removing the split categorizes the transaction like a new one.
+
+- The overview and its history count each share under its own category; a transaction counts once per category, however many of its shares are in it.
+- The category and "uncategorized" filters of the transaction list also match shares, and split transactions are never hidden together with transfers.
+- Merging categories moves shares and receipt items along. Deleting a category leaves the affected shares without a category and recomputes the primary category; if no share has a category left, the shares are removed and the transaction is uncategorized.
+
+**Receipts** (`app/receipts/`). PDF, JPEG, PNG and WebP files are accepted, recognized by their first bytes. PDFs with a text layer are read with pypdf at upload time (layout mode; if that finds nothing, plain mode, which also reads text inside form XObjects) and parsed into merchant, date, total and items (`parse.py`: German and basic English receipts and invoices, with the REWE eBon as the reference case). Scans and photos are attached only; there is no OCR. Items are a proposal until the user applies them, which groups them by category into shares (or sets the single category as a manual assignment). The proposed category of an item is the one last applied to an article of the same name, taken only from accounts the user can see, otherwise the transaction's category.
+
+**Privacy and safety.** Files stay in the database, so one database backup covers everything, and nothing is sent anywhere. Uploaded files are untrusted: size (`BUDGIE_MAX_RECEIPT_BYTES`, default 10 MB), pages, text length, content size including form XObjects and item count are limited, the parser uses no backtracking-prone patterns, and files are served with the detected content type, `nosniff`, `no-store` and a restrictive Content Security Policy.
 
 ## Languages
 

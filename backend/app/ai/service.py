@@ -220,7 +220,7 @@ def categorize(
 ) -> CategorizeResult:
     """Categorizes uncategorized transactions with the classifier.
 
-    Manual and rule assignments are left untouched. With `redo_model`, earlier
+    Manual and rule assignments and split transactions are left untouched. With `redo_model`, earlier
     classifier results are recomputed as well.
     """
     result = CategorizeResult()
@@ -228,7 +228,10 @@ def categorize(
     if not settings.ai_enabled:
         return result
     todo = [
-        t for t in transactions if t.category_id is None or (redo_model and t.category_source == CategorySource.model)
+        t
+        for t in transactions
+        if t.category_source != CategorySource.split
+        and (t.category_id is None or (redo_model and t.category_source == CategorySource.model))
     ]
     if not todo:
         return result
@@ -361,7 +364,7 @@ def _llm_job(household_id: int, transaction_ids: list[int]) -> None:
             real = counterparties(db, ids)
             for tid in ids:
                 t = db.get(Transaction, tid)
-                if t is None or t.category_id is not None:
+                if t is None or t.category_id is not None or t.category_source == CategorySource.split:
                     progress.total -= 1
                     continue
                 # Direction does not match: no income category for debits
@@ -383,7 +386,8 @@ def _llm_job(household_id: int, transaction_ids: list[int]) -> None:
                 db.refresh(t)
                 # The category may have been merged or deleted while the model was busy
                 exists = db.scalar(select(Category.id).where(Category.id == label_to_id[label]))
-                if t.category_id is None and exists is not None:
+                unchanged = t.category_id is None and t.category_source != CategorySource.split
+                if unchanged and exists is not None:
                     t.category_id, t.category_source, t.rule_id = label_to_id[label], CategorySource.llm, None
                     t.category_confidence = None
                     t.suggested_category_id, t.suggestion_confidence = None, None

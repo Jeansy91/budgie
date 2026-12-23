@@ -2,12 +2,12 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Query
-from sqlalchemy import ColumnElement, func, literal_column, select
+from sqlalchemy import ColumnElement, case, func, literal_column, select
 from sqlalchemy.orm import aliased
 
 from ..deps import DB, CurrentUser, visible_account_ids
 from ..i18n import category_name, t
-from ..models import Category, CategoryKind, Transaction
+from ..models import Category, CategoryKind, Transaction, TransactionSplit
 from ..schemas import CategorySum, MonthTotal, OverviewOut
 from .transactions import month_bounds
 
@@ -29,7 +29,8 @@ def overview(
     Totals are based on the budget month (`budget_date`): a salary paid at the
     end of a month counts towards the following month, see app/budget_month.py.
     Transfers between own accounts count as neither income nor expense.
-    Uncategorized transactions count by their sign.
+    Uncategorized transactions count by their sign. Each share of a split
+    transaction counts under its own category.
     """
     month = month or date.today().strftime("%Y-%m")
     start, end = month_bounds(month)
@@ -38,46 +39,69 @@ def overview(
     if account_id is not None:
         base.append(Transaction.account_id == account_id)
 
+    # One line per transaction, or per share of a split transaction
+    split_join = TransactionSplit.transaction_id == Transaction.id
+    is_share = TransactionSplit.id.is_not(None)
+    line_category = case((is_share, TransactionSplit.category_id), else_=Transaction.category_id)
+    line_amount = func.coalesce(TransactionSplit.amount, Transaction.amount)
+
     rows = db.execute(
-        select(Transaction.category_id, func.sum(Transaction.amount), func.count(Transaction.id))
+        select(
+            line_category,
+            func.sum(line_amount),
+            func.count(Transaction.id).filter(~is_share),
+            # Split transactions by ID: one with several shares in a category counts once there
+            func.array_agg(Transaction.id).filter(is_share),
+        )
+        .select_from(Transaction)
+        .outerjoin(TransactionSplit, split_join)
         .where(*base, Transaction.budget_date >= start, Transaction.budget_date < end)
-        .group_by(Transaction.category_id)
+        .group_by(line_category)
     ).all()
 
     categories = {c.id: c for c in db.scalars(select(Category).where(Category.household_id == user.household_id))}
 
     income = expenses = transfers = ZERO
     uncategorized_count = 0
+    # Split transactions already counted per bucket (main and subcategory)
+    counted: dict[int, set[int]] = {}
     groups: dict[CategoryKind, dict[int | None, CategorySum]] = {CategoryKind.expense: {}, CategoryKind.income: {}}
 
-    def add(kind: CategoryKind, main_id: int | None, main_name: str, sub: Category | None, amount, count):
+    def count_in(bucket: CategorySum, count: int, split_ids: set[int]) -> None:
+        seen = counted.setdefault(id(bucket), set())
+        bucket.count += count + len(split_ids - seen)
+        seen |= split_ids
+
+    def add(kind: CategoryKind, main_id: int | None, main_name: str, sub: Category | None, amount, count, split_ids):
         bucket = groups[kind].setdefault(
             main_id, CategorySum(category_id=main_id, name=main_name, amount=ZERO, count=0)
         )
         bucket.amount += amount
-        bucket.count += count
+        count_in(bucket, count, split_ids)
         if sub is not None:
             child = next((c for c in bucket.children if c.category_id == sub.id), None)
             if child is None:
                 child = CategorySum(category_id=sub.id, name=category_name(sub), amount=ZERO, count=0)
                 bucket.children.append(child)
             child.amount += amount
-            child.count += count
+            count_in(child, count, split_ids)
 
-    for category_id, amount, count in rows:
+    for category_id, amount, count, ids in rows:
+        split_ids = set(ids or [])
         amount = Decimal(amount)
         category = categories.get(category_id) if category_id is not None else None
         if category is None:
-            uncategorized_count += count
+            uncategorized_count += count + len(split_ids)
             kind = CategoryKind.income if amount > 0 else CategoryKind.expense
-            add(kind, None, t("categories.none"), None, amount, count)
+            add(kind, None, t("categories.none"), None, amount, count, split_ids)
         else:
             main = categories[category.parent_id] if category.parent_id else category
             kind = main.kind
             if kind == CategoryKind.transfer:
                 transfers += amount
                 continue
-            add(kind, main.id, category_name(main), category if category.parent_id else None, amount, count)
+            sub = category if category.parent_id else None
+            add(kind, main.id, category_name(main), sub, amount, count, split_ids)
         if kind == CategoryKind.income:
             income += amount
         else:
@@ -114,10 +138,12 @@ def overview(
     parent = aliased(Category)
     month_col = func.to_char(Transaction.budget_date, "YYYY-MM")
     kind_col = func.coalesce(parent.kind, Category.kind)
-    positive_col = Transaction.amount > literal_column("0")
+    positive_col = line_amount > literal_column("0")
     hist_rows = db.execute(
-        select(month_col, kind_col, positive_col, func.sum(Transaction.amount))
-        .outerjoin(Category, Transaction.category_id == Category.id)
+        select(month_col, kind_col, positive_col, func.sum(line_amount))
+        .select_from(Transaction)
+        .outerjoin(TransactionSplit, split_join)
+        .outerjoin(Category, line_category == Category.id)
         .outerjoin(parent, Category.parent_id == parent.id)
         .where(*base, Transaction.budget_date >= hist_start, Transaction.budget_date < end)
         .group_by(month_col, kind_col, positive_col)

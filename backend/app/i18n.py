@@ -69,6 +69,49 @@ MESSAGES: dict[str, dict[str, str]] = {
     },
     "categories.unknown": {"de": "Unbekannte Kategorie", "en": "Unknown category"},
     "categories.none": {"de": "Ohne Kategorie", "en": "Uncategorized"},
+    # Split transactions and receipts
+    "splits.too_few": {
+        "de": "Eine Aufteilung braucht mindestens zwei Teile",
+        "en": "A split needs at least two shares",
+    },
+    "splits.too_many": {"de": "Höchstens {max} Teile", "en": "At most {max} shares"},
+    "splits.no_category": {"de": "Jeder Teil braucht eine Kategorie", "en": "Every share needs a category"},
+    "splits.bad_amount": {
+        "de": "Beträge brauchen höchstens zwei Nachkommastellen und dürfen nicht 0 sein",
+        "en": "Amounts need at most two decimal places and must not be 0",
+    },
+    "splits.sum_mismatch": {
+        "de": "Die Summe der Teile muss genau dem Buchungsbetrag entsprechen",
+        "en": "The shares must add up to exactly the transaction amount",
+    },
+    "splits.amount_locked": {
+        "de": "Der Betrag einer aufgeteilten Buchung lässt sich nicht ändern. Hebe zuerst die Aufteilung auf.",
+        "en": "The amount of a split transaction cannot be changed. Remove the split first.",
+    },
+    "receipts.not_found": {"de": "Beleg nicht gefunden", "en": "Receipt not found"},
+    "receipts.too_large": {
+        "de": "Die Datei ist zu groß (höchstens {limit})",
+        "en": "The file is too large (at most {limit})",
+    },
+    "receipts.unsupported_type": {
+        "de": "Nur PDF, JPEG, PNG und WebP werden unterstützt",
+        "en": "Only PDF, JPEG, PNG and WebP are supported",
+    },
+    "receipts.too_many": {
+        "de": "Höchstens {max} Belege pro Buchung",
+        "en": "At most {max} receipts per transaction",
+    },
+    "receipts.no_items": {"de": "Der Beleg hat keine Positionen", "en": "The receipt has no items"},
+    "receipts.too_many_items": {"de": "Höchstens {max} Positionen", "en": "At most {max} items"},
+    "receipts.no_category": {"de": "Jede Position braucht eine Kategorie", "en": "Every item needs a category"},
+    "receipts.bad_item": {
+        "de": "Ungültige Position: Name, Menge oder Betrag prüfen",
+        "en": "Invalid item: check name, quantity and amount",
+    },
+    "receipts.sum_mismatch": {
+        "de": "Die Summe der Positionen muss genau dem Buchungsbetrag entsprechen",
+        "en": "The items must add up to exactly the transaction amount",
+    },
     # Rules and transactions
     "rules.not_found": {"de": "Regel nicht gefunden", "en": "Rule not found"},
     "rules.invalid_regex": {

@@ -57,6 +57,13 @@ export function shiftMonth(ym: string, delta: number): string {
 	return d.toISOString().slice(0, 7);
 }
 
+/** File size in whole kilobytes (at least 1) or megabytes, e.g. "240 kB" or "1,2 MB". */
+export function fileSize(bytes: number): string {
+	const mega = bytes >= 1024 * 1024;
+	const value = mega ? bytes / (1024 * 1024) : Math.max(1, bytes / 1024);
+	return number(value, { style: 'unit', unit: mega ? 'megabyte' : 'kilobyte', maximumFractionDigits: mega ? 1 : 0 });
+}
+
 /** Category names for select lists: "Main › Sub". */
 export function categoryLabels(tree: Category[]): Map<number, string> {
 	const map = new Map<number, string>();

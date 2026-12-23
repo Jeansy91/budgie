@@ -55,6 +55,39 @@ export interface Rule {
 	match_count: number;
 }
 
+/** One part of a split transaction; the amount is signed like the transaction */
+export interface Share {
+	/** null only after the category was deleted */
+	category_id: number | null;
+	amount: string;
+	description: string;
+}
+
+export interface ReceiptItem {
+	name: string;
+	quantity: string | null;
+	/** Signed like the transaction: an article on an expense is negative, a discount positive */
+	amount: string;
+	category_id: number | null;
+	category_source: 'learned' | 'transaction' | 'manual' | null;
+}
+
+/** A file attached to a transaction; items are a proposal until applied */
+export interface Receipt {
+	id: number;
+	transaction_id: number;
+	filename: string;
+	content_type: string;
+	size: number;
+	created_at: string;
+	status: 'parsed' | 'no_text' | 'unreadable' | 'image';
+	merchant: string | null;
+	receipt_date: string | null;
+	total: string | null;
+	applied: boolean;
+	items: ReceiptItem[];
+}
+
 export interface Transaction {
 	id: number;
 	account_id: number;
@@ -69,7 +102,7 @@ export interface Transaction {
 	/** User-defined display name; payee and purpose stay as delivered by the bank */
 	custom_name: string | null;
 	category_id: number | null;
-	category_source: 'manual' | 'rule' | 'model' | 'llm' | 'transfer' | null;
+	category_source: 'manual' | 'rule' | 'model' | 'llm' | 'transfer' | 'split' | null;
 	rule_id: number | null;
 	/** Date that decides which month the transaction counts towards (end-of-month salary → 1st of next month) */
 	budget_date: string;
@@ -82,6 +115,9 @@ export interface Transaction {
 	order_link: OrderLinkStatus | null;
 	/** Real merchant behind a payment service (PayPal), from a confirmed order link */
 	linked_merchant: string | null;
+	/** Shares of a split transaction, empty if not split */
+	splits: Share[];
+	receipt_count: number;
 	/** Recorded by hand: date, amount, description and account can be edited, and it can be deleted */
 	is_manual: boolean;
 }

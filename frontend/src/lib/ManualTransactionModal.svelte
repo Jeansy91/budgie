@@ -6,6 +6,7 @@
 	import { untrack } from 'svelte';
 	import { api } from './api';
 	import { parseAmount } from './amount';
+	import { editableCategory } from './splits';
 	import CategorySelect from './CategorySelect.svelte';
 	import { DatePicker, Modal, RadioGroup, Select, type SelectOption } from './ui';
 	import { intlLocale, t } from './i18n/index.svelte';
@@ -59,7 +60,7 @@
 		payee = initial?.payee ?? '';
 		date = initial?.booking_date ?? today();
 		accountId = initial?.account_id ?? null;
-		categoryId = initial?.category_id ?? null;
+		categoryId = initial ? editableCategory(initial) : null;
 		note = initial?.note ?? '';
 		saving = false;
 		error = '';
@@ -106,8 +107,8 @@
 		if (payee.trim() !== before.payee) body.payee = payee.trim();
 		if (selectedId !== before.account_id) body.account_id = selectedId;
 		if (note !== before.note) body.note = note;
-		// Sending the category marks it as assigned by hand
-		if (categoryId !== before.category_id) body.category_id = categoryId;
+		// Sending the category marks it as assigned by hand, and replaces the shares of a split
+		if (categoryId !== editableCategory(before)) body.category_id = categoryId;
 		return body;
 	}
 
@@ -183,7 +184,11 @@
 
 		<div class="field">
 			<span>{t('common.category')} <span class="muted">({t('common.optional')})</span></span>
-			<CategorySelect {categories} bind:value={categoryId} empty={t('manual.categoryAuto')} />
+			<CategorySelect
+				{categories}
+				bind:value={categoryId}
+				empty={initial?.category_source === 'split' ? t('manual.categoryKeepSplit') : t('manual.categoryAuto')}
+			/>
 		</div>
 
 		<label>

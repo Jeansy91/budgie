@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from .i18n import category_name, t
-from .models import BudgetShift, Category, CategoryKind, CategorySource, RuleField, RuleMatch
+from .models import BudgetShift, Category, CategoryKind, CategorySource, ReceiptStatus, RuleField, RuleMatch
 
 
 class ORM(BaseModel):
@@ -179,6 +179,25 @@ class ApplyRulesOut(BaseModel):
 # --- Transactions ---------------------------------------------------------
 
 
+class ShareOut(ORM):
+    """One part of a split transaction."""
+
+    # None only after the category was deleted
+    category_id: int | None
+    amount: Decimal
+    description: str
+
+
+class ShareIn(BaseModel):
+    category_id: int | None = None
+    amount: Decimal
+    description: str = Field("", max_length=255)
+
+
+class SplitsIn(BaseModel):
+    splits: list[ShareIn]
+
+
 class TransactionOut(ORM):
     id: int
     account_id: int
@@ -205,6 +224,9 @@ class TransactionOut(ORM):
     order_link: Literal["confirmed", "suggested"] | None = None
     # Real merchant behind a payment service (PayPal) from a confirmed order link
     linked_merchant: str | None = None
+    # Empty unless the transaction is split
+    splits: list[ShareOut] = []
+    receipt_count: int = 0
 
 
 class TransactionAccount(ORM):
@@ -715,3 +737,46 @@ class ReviewConfirmIn(BaseModel):
 class ReviewConfirmOut(BaseModel):
     confirmed: int
     skipped: int = 0  # conflicting suggestions left alone by "confirm all"
+
+
+# --- Receipts -------------------------------------------------------------
+
+
+class ReceiptItemOut(BaseModel):
+    name: str
+    quantity: Decimal | None
+    # Signed like the transaction
+    amount: Decimal
+    category_id: int | None
+    category_source: Literal["learned", "transaction", "manual"] | None
+
+
+class ReceiptOut(BaseModel):
+    id: int
+    transaction_id: int
+    filename: str
+    content_type: str
+    size: int
+    created_at: datetime
+    status: ReceiptStatus
+    merchant: str | None
+    receipt_date: date | None
+    total: Decimal | None
+    applied: bool
+    items: list[ReceiptItemOut]
+
+
+class ReceiptItemIn(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    quantity: Decimal | None = None
+    amount: Decimal
+    category_id: int | None = None
+
+
+class ReceiptItemsIn(BaseModel):
+    items: list[ReceiptItemIn]
+
+
+class ReceiptApplyOut(BaseModel):
+    receipt: ReceiptOut
+    transaction: TransactionOut

@@ -9,3 +9,4 @@ pydantic-settings==2.16.4
 python-multipart==0.0.34
 fints==5.0.1
 cryptography==51.0.1
+pypdf==7.4.2

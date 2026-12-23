@@ -17,7 +17,9 @@ from .routers import (
     imports,
     merchants,
     overview,
+    receipts,
     rules,
+    splits,
     transactions,
     transfers,
     users,
@@ -54,6 +56,8 @@ for module in (
     budget,
     transfers,
     merchants,
+    splits,
+    receipts,
 ):
     api.include_router(module.router)
 

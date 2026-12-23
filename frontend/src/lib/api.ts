@@ -6,6 +6,9 @@ import type {
 	MerchantImportResult,
 	MerchantOrderSummary,
 	MerchantReview,
+	Receipt,
+	Share,
+	Transaction,
 	TransactionBrief,
 	TransactionOrderLink
 } from './types';
@@ -134,3 +137,32 @@ export const confirmMerchantSuggestions = (id: number, linkIds?: number[]) =>
 
 export const searchOrderTransactions = (merchantId: number, orderId: number, params: { q?: string; limit?: number }) =>
 	api<TransactionBrief[]>(`/merchants/${merchantId}/orders/${orderId}/transactions`, { params });
+
+// --- Split transactions and receipts ------------------------------------------------------------
+
+export const saveSplits = (txId: number, splits: Share[]) =>
+	api<Transaction>(`/transactions/${txId}/splits`, { method: 'PUT', body: { splits } });
+
+export const removeSplits = (txId: number) => api<Transaction>(`/transactions/${txId}/splits`, { method: 'DELETE' });
+
+export const listReceipts = (txId: number) => api<Receipt[]>(`/transactions/${txId}/receipts`);
+
+export function uploadReceipt(txId: number, file: File) {
+	const form = new FormData();
+	form.append('file', file);
+	return api<Receipt>(`/transactions/${txId}/receipts`, { method: 'POST', form });
+}
+
+export const receiptFileUrl = (id: number) => `/api/receipts/${id}/file`;
+
+export const deleteReceipt = (id: number) => api<void>(`/receipts/${id}`, { method: 'DELETE' });
+
+export interface ReceiptItemInput {
+	name: string;
+	quantity: string | null;
+	amount: string;
+	category_id: number | null;
+}
+
+export const saveReceiptItems = (id: number, items: ReceiptItemInput[]) =>
+	api<{ receipt: Receipt; transaction: Transaction }>(`/receipts/${id}/items`, { method: 'PUT', body: { items } });

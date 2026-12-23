@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Split transactions: one transaction can be divided into shares with their own categories and descriptions. The overview, history, category filters and search count every share under its own category. Rules, the AI and transfer detection leave split transactions alone, and merging or deleting categories carries over to the shares.
+- Receipts: attach PDFs and photos to a transaction. PDFs with a text layer (for example the REWE eBon) are read into items; assign a category to each item and Budgie splits the transaction accordingly. The category last used for an article is proposed again. Files are stored in the database and nothing is sent anywhere; photos are only attached, not read.
 - Manual transactions: record cash payments and other bookings by hand with **New transaction** on the transactions page. They go to a cash account, which is created with the first entry, or to any other account, and are categorized by rules and AI unless a category is chosen. Manual transactions can be edited and deleted in their details; imported ones cannot. A bank import never treats a manual transaction as a duplicate.
 - Categories can be reorganized: the "⋯" menu on the categories page moves a subcategory to another main category ("Move…") or merges a category into another one ("Merge…"). Transactions, rules, AI suggestions and the salary setting of the budget month are kept. Merging main categories moves their subcategories along and combines those with the same name. Transfer detection and the built-in AI examples keep working with moved or merged default categories.
 

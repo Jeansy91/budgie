@@ -127,7 +127,7 @@ def _mark(t: Transaction, category: Category) -> bool:
 def detect_transfers(db: Session, household_id: int, transactions: Iterable[Transaction]) -> int:
     """Marks transactions with the IBAN of another own account as transfers.
 
-    Manual assignments are skipped. Returns the number of newly marked transactions.
+    Manual assignments and split transactions are skipped. Returns the number of newly marked transactions.
     """
     if not get_settings(db, household_id).auto_detect:
         return 0
@@ -138,7 +138,9 @@ def detect_transfers(db: Session, household_id: int, transactions: Iterable[Tran
     account_ibans = _account_ibans(db, household_id)
     changed = 0
     for t in transactions:
-        if t.category_source == CategorySource.manual or not _is_transfer(t, own, account_ibans):
+        if t.category_source in (CategorySource.manual, CategorySource.split) or not _is_transfer(
+            t, own, account_ibans
+        ):
             continue
         changed += _mark(t, category)
     return changed
@@ -159,7 +161,7 @@ def redetect(db: Session, household_id: int) -> int:
     changed = 0
     released: list[Transaction] = []
     for t in db.scalars(select(Transaction).where(Transaction.account_id.in_(accounts))):
-        if t.category_source == CategorySource.manual:
+        if t.category_source in (CategorySource.manual, CategorySource.split):
             continue
         if category is not None and _is_transfer(t, own, account_ibans):
             changed += _mark(t, category)
