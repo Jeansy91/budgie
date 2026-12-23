@@ -67,10 +67,16 @@ New features and bug fixes should come with tests. FinTS code is tested against 
 
 ### Adding a brand logo
 
-Logos in front of transactions are bundled from [Simple Icons](https://simpleicons.org) (CC0) and, for a few brands missing there, [Font Awesome Free](https://fontawesome.com) (CC BY 4.0).
+Logos in front of transactions are bundled from three sources. Use the first one that has the company:
 
-1. Add the brand id and its Simple Icons slug (or Font Awesome export) to `frontend/scripts/build-brand-icons.mjs`. Check the `source` of the entry: it has to be the company meant, not another one with the same name. An icon with its own licence is rejected unless that licence is allowed in the script.
-2. Regenerate the committed `frontend/src/lib/brands/icons.ts` in `frontend/`, using the command in the header of the script. Do not add the icon packages to `package.json`.
+1. [Simple Icons](https://simpleicons.org) (CC0), filled brand logos.
+2. [Font Awesome Free](https://fontawesome.com) (CC BY 4.0), for a few brands missing there.
+3. [Arcticons](https://arcticons.com) (CC BY-SA 4.0), line icons drawn after app icons.
+
+To add one:
+
+1. Add the brand id and its Simple Icons slug, Font Awesome export or Arcticons name to `frontend/scripts/build-brand-icons.mjs`. Check that it is the company meant, not another one with the same name: the `source` of a Simple Icons entry, and for all sources how the icon looks (for example, the `kik` icons are the messenger, not the discounter). A Simple Icons entry with its own licence is rejected unless that licence is allowed in the script.
+2. Regenerate the committed `icons.ts` and `arcticons.ts` in `frontend/src/lib/brands/`, using the command in the header of the script. Do not add the icon packages to `package.json`.
 3. Add a rule to `frontend/src/lib/brands/match.ts`. Use `phrases` only for distinctive names; names that are also ordinary words, first names or surnames go into `strict`.
 4. Add examples with made-up data to `match.test.ts`, including names that must not match.
 5. If you add Font Awesome icons, list them in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

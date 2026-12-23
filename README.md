@@ -256,6 +256,6 @@ Budgie is free and open source. If it saves you time, you can support its develo
 
 ## License
 
-Budgie is released under the [MIT License](LICENSE). The bundled company logos come from third parties under their own licences, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Budgie is released under the [MIT License](LICENSE). The bundled company logos come from third parties under their own licences (some of them CC BY-SA 4.0), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Budgie is not affiliated with ING or any other bank. Use it at your own risk and always keep your online banking credentials safe.

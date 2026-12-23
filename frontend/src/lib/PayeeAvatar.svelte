@@ -24,7 +24,23 @@
 
 {#if icon}
 	<span class="avatar logo" class:large style:background={icon.color} style:color={onColor(icon.color)}>
-		<svg viewBox={icon.viewBox ?? '0 0 24 24'} fill="currentColor" aria-hidden="true"><path d={icon.path} /></svg>
+		{#if icon.stroke}
+			<svg
+				class="line"
+				viewBox={icon.viewBox ?? '0 0 24 24'}
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2.2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				aria-hidden="true"
+			>
+				<path d={icon.path} />
+				{#if icon.fillPath}<path d={icon.fillPath} fill="currentColor" stroke="none" />{/if}
+			</svg>
+		{:else}
+			<svg viewBox={icon.viewBox ?? '0 0 24 24'} fill="currentColor" aria-hidden="true"><path d={icon.path} /></svg>
+		{/if}
 	</span>
 {:else}
 	<span class="avatar" class:large style:background={avatarColor(name)}>{initials(name)}</span>
@@ -54,5 +70,10 @@
 	svg {
 		width: 66%;
 		height: 66%;
+	}
+	/* Line drawings have their own padding and look small at the size of the filled logos */
+	.line {
+		width: 76%;
+		height: 76%;
 	}
 </style>
