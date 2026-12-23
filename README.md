@@ -96,7 +96,19 @@ Traefik routes `Host(BUDGIE_HOST) && PathPrefix(/api)` to `api` and everything e
 docker compose pull && docker compose up -d
 ```
 
-Images are rebuilt on every push to `main`, but only after all tests pass (`latest` tag). For a stable setup, pin a [release](https://github.com/Jeansy91/budgie/releases) with `BUDGIE_VERSION` in `.env`, e.g. `0.1.0` for the release `v0.1.0` (or `0.1` to follow its patch releases), or `sha-89f1785` for a specific commit. What changed between versions is listed in the [changelog](CHANGELOG.md).
+`BUDGIE_VERSION` in `.env` selects the image tag:
+
+| Tag | Contents |
+| --- | --- |
+| `latest` | The newest [release](https://github.com/Jeansy91/budgie/releases) (default). |
+| `edge` | The current `main` branch, rebuilt on every push once all tests pass. |
+| `0.4.0`, `0.4` | A specific release, or the newest patch release of a minor version. |
+| `sha-89f1785` | A specific commit. |
+
+What changed between versions is listed in the [changelog](CHANGELOG.md).
+
+> [!WARNING]
+> Database migrations only run forward. Do not switch to an older version than the one you are running, for example from `edge` back to a release that was published earlier.
 
 To build the images yourself instead: `docker compose up -d --build`.
 
@@ -106,7 +118,7 @@ All settings are read from `.env` (see [`.env.example`](.env.example)). Credenti
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `BUDGIE_VERSION` | `latest` | Image tag to pull. |
+| `BUDGIE_VERSION` | `latest` | Image tag to pull, see [Updating](#updating). |
 | `POSTGRES_PASSWORD` | – (required) | Password of the PostgreSQL user. |
 | `BUDGIE_HOST` | – (required) | Hostname Traefik serves Budgie on. |
 | `TRAEFIK_NETWORK` | `traefik` | External Docker network Traefik is attached to. |

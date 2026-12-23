@@ -146,8 +146,10 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/jeansy91/budgie-${{ matrix.name }}
+          # main is published as "edge". The semver rules also set "latest", but only
+          # for version tags without a pre-release suffix (metadata-action default).
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=edge,enable={{is_default_branch}}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,format=short
