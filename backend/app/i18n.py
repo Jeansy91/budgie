@@ -50,6 +50,22 @@ MESSAGES: dict[str, dict[str, str]] = {
         "de": "Die Art wird an der Hauptkategorie festgelegt",
         "en": "The kind is set on the main category",
     },
+    "categories.move_main": {
+        "de": "Hauptkategorien lassen sich nicht verschieben",
+        "en": "Main categories cannot be moved",
+    },
+    "categories.move_conflict": {
+        "de": "„{main}“ hat bereits eine Unterkategorie mit diesem Namen. Lege die beiden stattdessen zusammen.",
+        "en": "“{main}” already has a subcategory with this name. Merge the two instead.",
+    },
+    "categories.merge_self": {
+        "de": "Eine Kategorie lässt sich nicht mit sich selbst zusammenlegen",
+        "en": "A category cannot be merged with itself",
+    },
+    "categories.merge_levels": {
+        "de": "Zusammenlegen geht nur auf derselben Ebene: Haupt- oder Unterkategorien",
+        "en": "Only categories on the same level can be merged: two main categories or two subcategories",
+    },
     "categories.unknown": {"de": "Unbekannte Kategorie", "en": "Unknown category"},
     "categories.none": {"de": "Ohne Kategorie", "en": "Uncategorized"},
     # Rules and transactions

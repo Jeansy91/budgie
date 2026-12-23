@@ -36,7 +36,7 @@ Budgie (budgerigar + budget) pulls your transactions straight from your bank via
 - **Merchant orders (Amazon)** – upload Amazon's official data export ("Your Orders") and Budgie links the orders to your bank transactions: by order number automatically, by amount and date as a suggestion you confirm. A review page, linked from the import page, lets you confirm all suggestions at once and link the remaining orders by hand. The transaction details then show what was bought. No scraping, no Amazon login; addresses and tracking numbers are not stored.
 - **PayPal payments** – bank statements only say "PayPal Europe S.a.r.l. et Cie S.C.A" for payments funded by direct debit. Upload PayPal's activity report ("Activity" → "Download" → CSV) and Budgie links the debits to the PayPal payments (by bank reference automatically, by amount and date as a suggestion you confirm), shows the real merchant in the transaction list and details, finds it in the search and uses it for the AI categorization. No PayPal login or API; e-mail addresses, shipping addresses and notes are not stored.
 - **Budget month** – salary paid at the end of a month automatically counts towards the following month, so your monthly overview matches how you actually spend.
-- **Multi-user households** – separate logins, shared or private accounts, and a default set of 14 main categories with subcategories (fully editable).
+- **Multi-user households** – separate logins, shared or private accounts, and a default set of 14 main categories with subcategories (fully editable: subcategories can be moved and categories merged without losing transactions or rules).
 - **Modern, mobile-friendly UI** – light and dark mode, custom form controls, bottom sheets on phones.
 
 <p align="center">

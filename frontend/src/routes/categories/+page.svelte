@@ -1,12 +1,14 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { api } from '#lib/api.ts';
+	import { findCategory, mergeOptions, moveOptions } from '#lib/categories.ts';
+	import CategoryDialog from '#lib/CategoryDialog.svelte';
 	import type { Category, Kind } from '#lib/types.ts';
 	import { colorFor } from '#lib/colors.ts';
-	import { RadioGroup, Select } from '#lib/ui/index.ts';
+	import { ActionMenu, RadioGroup, Select, type MenuItem } from '#lib/ui/index.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Pencil from '@lucide/svelte/icons/pencil';
-	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 
 	let categories = $state<Category[]>([]);
 	let error = $state('');
@@ -48,6 +50,44 @@
 		const key = c.children?.length ? 'categories.confirmDeleteMain' : 'categories.confirmDelete';
 		if (confirm(t(key, { name: c.name }))) run(() => api(`/categories/${c.id}`, { method: 'DELETE' }));
 	};
+
+	// "More actions" menu of a category
+	let menu = $state<{ id: number; anchor: HTMLElement } | null>(null);
+	let menuCategory = $derived(menu ? findCategory(categories, menu.id)?.category : undefined);
+	// Open move or merge dialog
+	let dialog = $state<{ action: 'move' | 'merge'; id: number } | null>(null);
+	let dialogSource = $derived(dialog ? findCategory(categories, dialog.id)?.category : undefined);
+
+	const toggleMenu = (e: MouseEvent, c: Category) =>
+		(menu = menu?.id === c.id ? null : { id: c.id, anchor: e.currentTarget as HTMLElement });
+
+	let menuItems = $derived.by((): MenuItem[] => {
+		const c = menuCategory;
+		if (!c) return [];
+		const move: MenuItem = {
+			label: t('categories.moveMenu'),
+			disabled: !moveOptions(categories, c).length,
+			onselect: () => (dialog = { action: 'move', id: c.id })
+		};
+		return [
+			{ label: t('categories.rename'), onselect: () => rename(c) },
+			...(c.parent_id === null ? [] : [move]),
+			{
+				label: t('categories.mergeMenu'),
+				disabled: !mergeOptions(categories, c).length,
+				onselect: () => (dialog = { action: 'merge', id: c.id })
+			},
+			{ label: t('common.delete'), danger: true, onselect: () => remove(c) }
+		];
+	});
+
+	async function dialogDone(id: number) {
+		await run(async () => {});
+		dialog = null;
+		// The row that opened the dialog is gone: continue at the resulting category
+		await tick();
+		document.querySelector<HTMLElement>(`[data-menu="${id}"]`)?.focus();
+	}
 </script>
 
 <div class="page-head">
@@ -59,11 +99,30 @@
 </div>
 {#if error}<div class="error">{error}</div>{/if}
 
+{#snippet menuButton(c: Category, text?: string)}
+	<button
+		type="button"
+		class={text ? 'ghost small' : 'ghost icon sm'}
+		data-menu={c.id}
+		title={t('categories.actions', { name: c.name })}
+		aria-label={t('categories.actions', { name: c.name })}
+		aria-haspopup="menu"
+		aria-expanded={menu?.id === c.id}
+		onclick={(e) => toggleMenu(e, c)}
+	>
+		<Ellipsis size={18} />
+		{text}
+	</button>
+{/snippet}
+
 <div class="grid">
 	{#each categories as main, i (main.id)}
 		<section class="card" style:--c={colorFor(i)}>
 			<div class="head">
-				<h2><span class="dot" style:background="var(--c)"></span>{main.name}</h2>
+				<h2>
+					<span class="dot" style:background="var(--c)"></span>
+					<span class="clamp-2" title={main.name}>{main.name}</span>
+				</h2>
 				<Select
 					options={kindOptions}
 					value={main.kind}
@@ -76,15 +135,8 @@
 			<ul>
 				{#each main.children as sub (sub.id)}
 					<li>
-						<span>{sub.name}</span>
-						<span class="actions">
-							<button class="ghost icon sm" onclick={() => rename(sub)} title={t('categories.rename')} aria-label={t('categories.rename')}>
-								<Pencil size={14} />
-							</button>
-							<button class="ghost icon sm" onclick={() => remove(sub)} title={t('common.delete')} aria-label={t('common.delete')}>
-								<Trash2 size={14} />
-							</button>
-						</span>
+						<span class="truncate" title={sub.name}>{sub.name}</span>
+						{@render menuButton(sub)}
 					</li>
 				{/each}
 			</ul>
@@ -98,10 +150,8 @@
 				<input placeholder={t('categories.newSub')} bind:value={newSub[main.id]} required />
 				<button class="secondary icon" aria-label={t('common.add')}><Plus size={18} /></button>
 			</form>
-			<div class="foot">
-				<button class="ghost small" onclick={() => rename(main)}><Pencil size={14} /> {t('categories.rename')}</button>
-				<button class="ghost small" onclick={() => remove(main)}><Trash2 size={14} /> {t('common.delete')}</button>
-			</div>
+			<!-- Not in the head: the name would not fit next to the kind select on narrow cards -->
+			<div class="foot">{@render menuButton(main, t('categories.mainCategory'))}</div>
 		</section>
 	{/each}
 	<section class="card new">
@@ -120,6 +170,12 @@
 	</section>
 </div>
 
+<ActionMenu anchor={menu?.anchor ?? null} items={menuItems} label={menuCategory?.name ?? ''} onclose={() => (menu = null)} />
+
+{#if dialog && dialogSource}
+	<CategoryDialog action={dialog.action} source={dialogSource} {categories} onclose={() => (dialog = null)} ondone={dialogDone} />
+{/if}
+
 <style>
 	.grid {
 		display: grid;
@@ -128,6 +184,7 @@
 	}
 	.grid .card {
 		margin: 0;
+		min-width: 0;
 		border-top: 4px solid var(--c, var(--border));
 	}
 	.grid .card.new {
@@ -141,19 +198,37 @@
 		gap: 0.55rem;
 	}
 	.sm {
+		flex: none;
 		width: 1.9rem;
 		height: 1.9rem;
 	}
 	.head {
 		display: flex;
 		justify-content: space-between;
-		align-items: start;
+		align-items: center;
 		gap: 0.5rem;
+		margin-bottom: 0.75rem;
+	}
+	.head h2 {
+		flex: 1;
+		min-width: 0;
+		margin: 0;
+		overflow-wrap: break-word;
+	}
+	.head h2 .clamp-2 {
+		min-width: 0;
 	}
 	.head :global(.select-trigger) {
 		font-size: 0.8rem;
 		padding: 0.3rem 0.45rem 0.3rem 0.65rem;
 		flex: none;
+	}
+	.foot {
+		display: flex;
+		margin-top: 0.6rem;
+	}
+	.foot button {
+		font-size: 0.8rem;
 	}
 	ul {
 		list-style: none;
@@ -164,27 +239,14 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		padding: 0.2rem 0.4rem 0.2rem 0.6rem;
+		gap: 0.5rem;
+		padding: 0.2rem 0.2rem 0.2rem 0.6rem;
 		border-radius: 10px;
 		min-height: 2.3rem;
 		font-size: 0.93rem;
 	}
 	li:hover {
 		background: var(--surface-2);
-	}
-	.actions {
-		display: flex;
-		gap: 0.1rem;
-		opacity: 0;
-		transition: opacity 0.15s;
-	}
-	@media (hover: none) {
-		.actions {
-			opacity: 1;
-		}
-	}
-	li:hover .actions {
-		opacity: 1;
 	}
 	.add {
 		display: flex;
@@ -203,13 +265,5 @@
 	/* the add card is narrow: keep the three kind labels untruncated */
 	.add :global(.kind .opt) {
 		padding-inline: 0.2rem;
-	}
-	.foot {
-		display: flex;
-		gap: 0.25rem;
-		margin-top: 0.6rem;
-	}
-	.foot button {
-		font-size: 0.8rem;
 	}
 </style>

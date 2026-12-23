@@ -10,4 +10,5 @@ export { default as Popover } from './Popover.svelte';
 export { default as PageHeader } from './PageHeader.svelte';
 export { default as Modal } from './Modal.svelte';
 export { default as MiddleTruncate } from './MiddleTruncate.svelte';
+export { default as ActionMenu, type MenuItem } from './ActionMenu.svelte';
 export type { SelectOption } from './types';
