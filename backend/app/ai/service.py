@@ -24,6 +24,7 @@ from ..models import (
     Transaction,
     TransactionOrderLink,
 )
+from ..seed import DEFAULT_NAMES
 from . import llm
 from .classifier import WEIGHT_EXAMPLE, WEIGHT_MANUAL, WEIGHT_RULE, Classifier, Sample, cross_validate, train
 from .examples import EXAMPLES
@@ -88,6 +89,11 @@ def category_index(db: Session, household_id: int) -> CategoryIndex:
             main = names.get(c.parent_id, "")
             idx.labels[c.id] = f"{main} › {c.name}"
             idx.by_name[(main.casefold(), c.name.casefold())] = c.id
+    # Default categories that were moved are still found under their original names (for the built-in examples)
+    for c in cats:
+        if c.parent_id is not None and c.default_key:
+            main, sub = (DEFAULT_NAMES[key]["de"] for key in (c.default_key.split(".")[0], c.default_key))
+            idx.by_name.setdefault((main.casefold(), sub.casefold()), c.id)
     return idx
 
 
@@ -375,7 +381,9 @@ def _llm_job(household_id: int, transaction_ids: list[int]) -> None:
                         break  # Ollama does not respond at all, try again later
                     continue
                 db.refresh(t)
-                if t.category_id is None:
+                # The category may have been merged or deleted while the model was busy
+                exists = db.scalar(select(Category.id).where(Category.id == label_to_id[label]))
+                if t.category_id is None and exists is not None:
                     t.category_id, t.category_source, t.rule_id = label_to_id[label], CategorySource.llm, None
                     t.category_confidence = None
                     t.suggested_category_id, t.suggestion_confidence = None, None
