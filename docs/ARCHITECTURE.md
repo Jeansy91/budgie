@@ -117,6 +117,8 @@ Categories can be changed at any time in the UI. The default categories carry a 
 | Umbuchungen | Transfers zwischen eigenen Konten (transfers between own accounts; counted as neither income nor expense) |
 | Sonstiges | Bargeld, Unkategorisiert |
 
+**Moving and merging** (`app/categories.py`). A subcategory can be moved to another main category (`PATCH /categories/{id}` with `parent_id`; it takes over that category's kind), and a category can be merged into another one on the same level (`POST /categories/{id}/merge`). Both run in one database transaction and keep transactions, their category source, rules and AI suggestions; merging main categories moves the subcategories along and merges those with the same name. Salary categories are carried over, the budget month is recomputed and the classifier retrains. Detected transfers go to the default transfer category only while it is still of the transfer kind, otherwise to the transfer category that already holds most of them. Moved default categories keep their key, so their translation and built-in seed examples still apply.
+
 ## Merchant accounts and orders
 
 A bank statement only says "AMAZON PAYMENTS"; a merchant account adds what was actually bought. There are two kinds: Amazon (orders) and PayPal (payments, see [PayPal](#paypal)). Both use the same tables (`MerchantAccount`, `MerchantOrder`, `MerchantOrderItem`, `TransactionOrderLink`), the same store (`store_export`) and the same matching entry point; the parser is chosen by `MerchantAccount.kind`. Helpers shared by the parsers (number and date parsing, header normalization, delimiter and encoding detection) live in `app/merchants/common.py`.

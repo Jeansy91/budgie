@@ -103,6 +103,12 @@ class CategoryPatch(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=100)
     kind: CategoryKind | None = None
     sort_order: int | None = None
+    # Moves a subcategory under this main category
+    parent_id: int | None = None
+
+
+class CategoryMerge(BaseModel):
+    target_id: int
 
 
 class CategoryOut(ORM):

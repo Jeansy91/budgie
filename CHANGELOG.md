@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - The transaction list and details show the logo of well-known companies (supermarkets, shops, streaming services, banks, travel and more) instead of the initials of the payee. Unknown payees keep their initials. The logos are bundled with the app, nothing is loaded from third parties; see `THIRD_PARTY_NOTICES.md` for sources and licences.
+- Categories can be reorganized: the "⋯" menu on the categories page moves a subcategory to another main category ("Move…") or merges a category into another one ("Merge…"). Transactions, rules, AI suggestions and the salary setting of the budget month are kept. Merging main categories moves their subcategories along and combines those with the same name. Transfer detection and the built-in AI examples keep working with moved or merged default categories.
+
+### Fixed
+
+- Changing the kind (expense, income, transfer) of a main category now recomputes the budget month of the transactions.
 
 ## [0.4.0] - 2026-12-16
 
