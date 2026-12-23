@@ -7,10 +7,12 @@
 	import { pushState } from '$app/navigation';
 	import { api, confirmOrderLink, getMerchantReview, listMerchants, removeOrderLink } from '#lib/api.ts';
 	import CategorySelect from '#lib/CategorySelect.svelte';
+	import SplitChip from '#lib/SplitChip.svelte';
 	import TransactionDetail from '#lib/TransactionDetail.svelte';
 	import TransactionTabs from '#lib/TransactionTabs.svelte';
 	import { loadNavCounts } from '#lib/navCounts.svelte.ts';
 	import { UNCATEGORIZED_FILTER, UNSURE_FILTER } from '#lib/reviewCounts.ts';
+	import { categoryColors } from '#lib/colors.ts';
 	import { briefName, itemsPreview, orderTitle, txName } from '#lib/merchants.ts';
 	import { categoryLabels, day, money } from '#lib/format.ts';
 	import { getLocale, t } from '#lib/i18n/index.svelte.ts';
@@ -49,6 +51,7 @@
 	let rowErrors = $state<Record<string, string>>({});
 
 	let labels = $derived(categoryLabels(categories));
+	let catColor = $derived(categoryColors(categories));
 	let accountNames = $derived(new Map(accounts.map((a) => [a.id, a.name])));
 	let merchantsWithSuggestions = $derived([...new Map(suggestions.map((s) => [s.merchant.id, s.merchant])).values()]);
 	let done = $derived(unsure.total === 0 && open.total === 0 && suggestions.length === 0);
@@ -238,6 +241,9 @@
 									<div class="change">
 										<CategorySelect {categories} value={guess} triggerText={t('reviewPage.change')} onchange={(v) => setCategory(tx, v)} />
 									</div>
+								{:else if tx.category_source === 'split'}
+									<!-- Only a share lacks its category: a choice here would replace the whole split -->
+									<SplitChip splits={tx.splits} {labels} colors={catColor} onclick={() => openDetail(tx.id)} />
 								{:else}
 									<div class="choose">
 										<CategorySelect

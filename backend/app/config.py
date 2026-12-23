@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     # Maximum size of an uploaded CSV file in bytes
     max_upload_bytes: int = 10 * 1024 * 1024
+    # Maximum size of a receipt (PDF or photo) in bytes. Receipts are stored in the database.
+    max_receipt_bytes: int = 10 * 1024 * 1024
     # Maximum size of a merchant export upload (Amazon, PayPal) in bytes. These archives can be large;
     # they are read from the spooled temporary file, not into memory.
     max_merchant_upload_bytes: int = 2 * 1024**3

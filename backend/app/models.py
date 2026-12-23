@@ -51,6 +51,17 @@ class CategorySource(str, enum.Enum):
     model = "model"  # local classifier (scikit-learn)
     llm = "llm"  # local language model via Ollama
     transfer = "transfer"  # detected transfer between own accounts (counterparty IBAN)
+    # The member name hides str.split, which is never used on these values
+    split = "split"  # type: ignore[assignment]  # divided into shares by the user, see app/splits.py
+
+
+class ReceiptStatus(str, enum.Enum):
+    """What could be read from an uploaded receipt."""
+
+    parsed = "parsed"  # PDF with a text layer (possibly without recognized items)
+    no_text = "no_text"  # PDF without text, e.g. a scan
+    unreadable = "unreadable"  # broken or password protected PDF
+    image = "image"  # photo, only attached
 
 
 class BudgetShift(str, enum.Enum):
@@ -329,6 +340,67 @@ class Transaction(Base):
     category: Mapped[Category | None] = relationship(foreign_keys=[category_id])
     rule: Mapped[Rule | None] = relationship()
     import_batch: Mapped[ImportBatch | None] = relationship()
+    # Shares of a split transaction, empty otherwise
+    splits: Mapped[list[TransactionSplit]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="TransactionSplit.position"
+    )
+
+
+class TransactionSplit(Base):
+    """One share of a split transaction. The shares add up to the transaction amount."""
+
+    __tablename__ = "transaction_splits"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    transaction_id: Mapped[int] = mapped_column(ForeignKey("transactions.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    # NULL only after the category was deleted
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"), index=True)
+    # Signed like the transaction
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    description: Mapped[str] = mapped_column(String(255), default="")
+
+
+class Receipt(Base):
+    """A file attached to a transaction. It is stored in the database, so one backup covers everything."""
+
+    __tablename__ = "receipts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    transaction_id: Mapped[int] = mapped_column(ForeignKey("transactions.id", ondelete="CASCADE"), index=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    # Detected from the content, never taken from the client
+    content_type: Mapped[str] = mapped_column(String(50))
+    size: Mapped[int] = mapped_column(Integer)
+    status: Mapped[ReceiptStatus] = mapped_column(_enum(ReceiptStatus, "receipt_status"))
+    merchant: Mapped[str | None] = mapped_column(String(100))
+    receipt_date: Mapped[date | None] = mapped_column(Date)
+    # Signed like the transaction
+    total: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    applied: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Only loaded when the file itself is requested
+    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+
+    items: Mapped[list[ReceiptItem]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="ReceiptItem.position"
+    )
+
+
+class ReceiptItem(Base):
+    __tablename__ = "receipt_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    receipt_id: Mapped[int] = mapped_column(ForeignKey("receipts.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    name: Mapped[str] = mapped_column(String(255))
+    # Casefolded name with collapsed whitespace, to find the category used for the same article before
+    name_key: Mapped[str] = mapped_column(Text, index=True)
+    quantity: Mapped[Decimal | None] = mapped_column(Numeric(12, 3))
+    # Signed like the transaction
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    # Set when the receipt is applied; before that, categories are only proposed
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"), index=True)
 
 
 class ClassifierModel(Base):

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from .ai import service as ai
 from .budget_month import recompute
 from .i18n import category_name, http_error
-from .models import BudgetSettings, Category, Rule, Transaction
+from .models import BudgetSettings, Category, ReceiptItem, Rule, Transaction, TransactionSplit
 
 
 def _same_name(a: Category, b: Category) -> bool:
@@ -80,6 +80,8 @@ def _reassign(db: Session, source: Category, target: Category) -> None:
         .values(suggested_category_id=target.id)
     )
     db.execute(update(Rule).where(Rule.category_id == source.id).values(category_id=target.id))
+    for model in (TransactionSplit, ReceiptItem):
+        db.execute(update(model).where(model.category_id == source.id).values(category_id=target.id))
 
 
 def _merge_leaf(db: Session, source: Category, target: Category, salary: _SalaryCategories) -> None:

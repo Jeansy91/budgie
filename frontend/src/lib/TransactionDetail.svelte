@@ -8,8 +8,20 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api, confirmOrderLink, linkOrder, listMerchants, removeOrderLink, searchMerchantOrders, transactionOrders } from './api';
+	import {
+		api,
+		confirmOrderLink,
+		linkOrder,
+		listMerchants,
+		removeOrderLink,
+		removeSplits,
+		searchMerchantOrders,
+		transactionOrders
+	} from './api';
 	import CategorySelect from './CategorySelect.svelte';
+	import ReceiptSection from './ReceiptSection.svelte';
+	import SplitEditor from './SplitEditor.svelte';
+	import SplitShares from './SplitShares.svelte';
 	import ManualTransactionModal from './ManualTransactionModal.svelte';
 	import { Popover, RadioGroup, Select, Switch, type SelectOption } from './ui';
 	import { hasAlias, linkedMerchant, orderSearchAmount, orderSectionTitleKey, showOrderSection, sortLinks, txName } from './merchants';
@@ -30,6 +42,7 @@
 	import FileSpreadsheet from '@lucide/svelte/icons/file-spreadsheet';
 	import Package from '@lucide/svelte/icons/package';
 	import Search from '@lucide/svelte/icons/search';
+	import Split from '@lucide/svelte/icons/split';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import PencilLine from '@lucide/svelte/icons/pencil-line';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -79,6 +92,7 @@
 		ruleOpen = false;
 		links = [];
 		searchOpen = false;
+		splitOpen = false;
 		editing = false;
 		confirmingDelete = false;
 		loadLinks();
@@ -119,6 +133,34 @@
 		} catch (e) {
 			error = (e as Error).message;
 		}
+	}
+
+	// --- Split and receipts ---------------------------------------------------
+	let splitOpen = $state(false);
+
+	/** The server changed the transaction (split, undo, applied receipt) */
+	function applyUpdate(updated: Transaction) {
+		if (!tx || tx.id !== updated.id) return;
+		Object.assign(tx, updated);
+		if (updated.category_source !== 'rule') tx.rule = null;
+		else load(); // the name of the rule is only part of the details
+		onchange?.(updated);
+		error = '';
+	}
+
+	async function undoSplit() {
+		if (!tx) return;
+		try {
+			applyUpdate(await removeSplits(tx.id));
+		} catch (e) {
+			error = (e as Error).message;
+		}
+	}
+
+	function setReceiptCount(count: number) {
+		if (!tx) return;
+		tx.receipt_count = count;
+		onchange?.(tx);
 	}
 
 	// --- Entries recorded by hand ----------------------------------------------
@@ -230,7 +272,8 @@
 			field: tx.payee ? (Number(tx.amount) > 0 ? 'sender' : 'payee') : 'purpose',
 			match_type: 'contains',
 			pattern: '',
-			category_id: tx.category_id ?? tx.suggested_category_id,
+			// A split has no single category to take over
+			category_id: tx.category_source === 'split' ? null : (tx.category_id ?? tx.suggested_category_id),
 			apply: true
 		};
 		rule.pattern = defaultPattern(rule.field);
@@ -457,9 +500,13 @@
 				<!-- Category -->
 				<section>
 					<h3>{t('common.category')}</h3>
-					<div class="cat-select">
-						<CategorySelect {categories} value={tx.category_id} onchange={(v) => patch({ category_id: v })} />
-					</div>
+					{#if tx.category_source === 'split'}
+						<SplitShares {tx} {categories} onedit={() => (splitOpen = true)} onundo={undoSplit} />
+					{:else}
+						<div class="cat-select">
+							<CategorySelect {categories} value={tx.category_id} onchange={(v) => patch({ category_id: v })} />
+						</div>
+					{/if}
 					<div class="origin" class:ai={isAi}>
 						{#if tx.category_source === 'manual'}
 							<Hand size={16} />
@@ -491,6 +538,9 @@
 						{:else if tx.category_source === 'transfer'}
 							<ArrowLeftRight size={16} />
 							<span class="grow">{t('detail.byTransfer')}</span>
+						{:else if tx.category_source === 'split'}
+							<Split size={16} />
+							<span class="grow">{t('split.byHand')}</span>
 						{:else if tx.category_source === 'llm'}
 							<Bot size={16} />
 							<span class="grow">{t('source.llmTitle')}</span>
@@ -505,13 +555,23 @@
 							</button>
 						{/if}
 					</div>
-					{#if transferTarget && !inTransferCategory}
-						<button class="mark-transfer" type="button" onclick={() => patch({ category_id: transferTarget!.id })}>
-							<ArrowLeftRight size={14} />
-							{t('detail.markTransfer')}
-						</button>
+					{#if tx.category_source !== 'split'}
+						<div class="quick">
+							{#if transferTarget && !inTransferCategory}
+								<button class="mark-transfer" type="button" onclick={() => patch({ category_id: transferTarget!.id })}>
+									<ArrowLeftRight size={14} />
+									{t('detail.markTransfer')}
+								</button>
+							{/if}
+							{#if Number(tx.amount) !== 0}
+								<button class="mark-transfer" type="button" onclick={() => (splitOpen = true)}>
+									<Split size={14} />
+									{t('split.open')}
+								</button>
+							{/if}
+						</div>
 					{/if}
-					{#if tx.category_id === null && tx.suggested_category_id !== null}
+					{#if tx.category_source !== 'split' && tx.category_id === null && tx.suggested_category_id !== null}
 						<button class="suggest" type="button" onclick={() => patch({ category_id: tx!.suggested_category_id })}>
 							<WandSparkles size={14} />
 							<span class="txt">{t('transactions.suggestion')} <strong>{labels.get(tx.suggested_category_id)}</strong></span>
@@ -546,6 +606,11 @@
 						<p class="purpose">{tx.purpose}</p>
 					</section>
 				{/if}
+
+				<!-- Loaded again when the amount of a manual entry changed: the signs of its receipts follow it -->
+				{#key tx.amount}
+					<ReceiptSection {tx} {categories} oncount={setReceiptCount} onsaved={applyUpdate} />
+				{/key}
 
 				<!-- Orders -->
 				{#if orderSection}
@@ -830,6 +895,10 @@
 	</div>
 </div>
 
+{#if splitOpen && tx}
+	<SplitEditor {tx} {categories} onclose={() => (splitOpen = false)} onsaved={applyUpdate} />
+{/if}
+
 <ManualTransactionModal
 	open={editing}
 	transaction={editing && tx ? { ...tx, note } : null}
@@ -1037,6 +1106,11 @@
 		background: var(--accent);
 		color: #fff;
 		filter: none;
+	}
+	.quick {
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: 0.5rem;
 	}
 	.mark-transfer {
 		display: inline-flex;

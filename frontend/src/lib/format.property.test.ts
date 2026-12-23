@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, it } from 'vitest';
-import { day, iban, money, monthLabel, number, percent, shiftMonth } from './format';
+import { day, fileSize, iban, money, monthLabel, number, percent, shiftMonth } from './format';
 
 const strip = (s: string) => s.replace(/\s+/g, '');
 
@@ -64,6 +64,10 @@ describe('formatters (properties)', () => {
 				return money(n).length > 0 && number(n).length > 0 && percent(n).length > 0 && money(String(n)).length > 0;
 			})
 		);
+	});
+
+	it('fileSize never shows zero', () => {
+		fc.assert(fc.property(fc.nat(), (bytes) => /^[1-9][\d.,]*\s?(kB|MB)$/.test(fileSize(bytes))));
 	});
 
 	it('money of arbitrary numeric strings never throws', () => {

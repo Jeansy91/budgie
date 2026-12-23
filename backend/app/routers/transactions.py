@@ -1,11 +1,13 @@
 from datetime import date
+from decimal import Decimal
 from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Query, status
-from sqlalchemy import exists, func, or_, select
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy import SQLColumnExpression, case, exists, func, or_, select
+from sqlalchemy.orm import Session, aliased, selectinload
 
+from .. import splits
 from ..ai import service as ai
 from ..deps import DB, CurrentUser, get_visible_account, visible_account_ids
 from ..i18n import http_error
@@ -16,13 +18,17 @@ from ..models import (
     CategorySource,
     MerchantOrder,
     OrderLinkStatus,
+    Receipt,
+    ReceiptItem,
     Rule,
     RuleField,
     RuleMatch,
     Transaction,
     TransactionOrderLink,
+    TransactionSplit,
     User,
 )
+from ..receipts.service import flip_receipt_signs, receipt_counts
 from ..rules import apply_rules
 from ..schemas import (
     RuleOut,
@@ -80,13 +86,21 @@ def order_links(db: Session, transaction_ids: list[int]) -> dict[int, str]:
 
 
 def attach_links(db: Session, out: list[TransactionOut]) -> None:
-    """Sets order_link and linked_merchant (the real merchant behind PayPal) on transactions, in two queries."""
+    """Sets order_link, linked_merchant (the real merchant behind PayPal) and receipt_count, in three queries."""
     links = order_links(db, [o.id for o in out])
     confirmed = [tid for tid, state in links.items() if state == "confirmed"]
     merchants = ai.counterparties(db, confirmed) if confirmed else {}
+    receipts = receipt_counts(db, [o.id for o in out])
     for o in out:
+        o.receipt_count = receipts.get(o.id, 0)
         o.order_link = links.get(o.id)  # type: ignore[assignment]
         o.linked_merchant = merchants.get(o.id)
+
+
+def transaction_out(db: Session, t: Transaction) -> TransactionOut:
+    out = TransactionOut.model_validate(t)
+    attach_links(db, [out])
+    return out
 
 
 @router.get("", response_model=TransactionPage)
@@ -101,7 +115,9 @@ def list_transactions(
     no_suggestion: bool = Query(False, description="Only transactions without a category suggestion"),
     no_order_suggestion: bool = Query(False, description="Hide transactions with a suggested merchant order"),
     q: str | None = Query(
-        None, description="Search in payee, purpose, custom name, note and the merchant of a linked PayPal payment"
+        None,
+        description="Search in payee, purpose, custom name, note, share descriptions, receipt items "
+        "and the merchant of a linked PayPal payment",
     ),
     hide_transfers: bool = Query(False, description="Hide transactions in transfer categories"),
     direction: Literal["in", "out"] | None = Query(
@@ -113,15 +129,19 @@ def list_transactions(
     query = select(Transaction).where(Transaction.account_id.in_(visible_account_ids(user)))
     if account_id is not None:
         query = query.where(Transaction.account_id == account_id)
+    # Which shares of a split transaction the category filters ask for
+    share_filters = []
     if month:
         start, end = month_bounds(month)
         # Filter by budget month so the list matches the overview
         query = query.where(Transaction.budget_date >= start, Transaction.budget_date < end)
     if category_id is not None:
-        children = select(Category.id).where(Category.parent_id == category_id)
-        query = query.where(or_(Transaction.category_id == category_id, Transaction.category_id.in_(children)))
+        wanted = select(Category.id).where(or_(Category.id == category_id, Category.parent_id == category_id))
+        share_filters.append(TransactionSplit.category_id.in_(wanted))
+        query = query.where(or_(Transaction.category_id.in_(wanted), splits.has_share(share_filters[-1])))
     if uncategorized:
-        query = query.where(Transaction.category_id.is_(None))
+        share_filters.append(TransactionSplit.category_id.is_(None))
+        query = query.where(or_(Transaction.category_id.is_(None), splits.has_share(share_filters[-1])))
     if ai_review:
         query = query.where(
             or_(
@@ -145,8 +165,14 @@ def list_transactions(
             .outerjoin(main, main.id == Category.parent_id)
             .where(or_(Category.kind == CategoryKind.transfer, main.kind == CategoryKind.transfer))
         )
-        # NULL-safe: uncategorized transactions stay visible
-        query = query.where(or_(Transaction.category_id.is_(None), Transaction.category_id.not_in(transfer_ids)))
+        # NULL-safe: uncategorized transactions stay visible. Split transactions are never hidden.
+        query = query.where(
+            or_(
+                Transaction.category_id.is_(None),
+                Transaction.category_id.not_in(transfer_ids),
+                Transaction.category_source == CategorySource.split,
+            )
+        )
     if q:
         like = f"%{q.strip()}%"
         query = query.where(
@@ -155,6 +181,12 @@ def list_transactions(
                 Transaction.purpose.ilike(like),
                 Transaction.custom_name.ilike(like),
                 Transaction.note.ilike(like),
+                splits.has_share(TransactionSplit.description.ilike(like)),
+                exists().where(
+                    Receipt.transaction_id == Transaction.id,
+                    ReceiptItem.receipt_id == Receipt.id,
+                    ReceiptItem.name.ilike(like),
+                ),
                 exists().where(
                     TransactionOrderLink.transaction_id == Transaction.id,
                     TransactionOrderLink.status == OrderLinkStatus.confirmed,
@@ -163,12 +195,23 @@ def list_transactions(
                 ),
             )
         )
-    # Summed before the direction filter, so both sums stay available while one direction is selected
-    matches = query.subquery()
+    # Summed before the direction filter, so both sums stay available while one direction is selected.
+    # With a category filter, a split transaction counts only with the shares it asks for, like in the
+    # overview. The sign of the whole transaction decides between in and out, like the direction filter.
+    counted: SQLColumnExpression[Decimal] = Transaction.amount
+    if share_filters:
+        part = (
+            select(func.coalesce(func.sum(TransactionSplit.amount), 0))
+            .where(TransactionSplit.transaction_id == Transaction.id, or_(*share_filters))
+            .correlate(Transaction)
+            .scalar_subquery()
+        )
+        counted = case((Transaction.category_source == CategorySource.split, part), else_=Transaction.amount)
+    matches = query.with_only_columns(Transaction.amount, counted.label("counted")).subquery()
     sum_in, sum_out = db.execute(
         select(
-            func.coalesce(func.sum(matches.c.amount).filter(matches.c.amount > 0), 0),
-            func.coalesce(func.sum(matches.c.amount).filter(matches.c.amount < 0), 0),
+            func.coalesce(func.sum(matches.c.counted).filter(matches.c.amount > 0), 0),
+            func.coalesce(func.sum(matches.c.counted).filter(matches.c.amount < 0), 0),
         )
     ).one()
     if direction == "in":
@@ -177,7 +220,10 @@ def list_transactions(
         query = query.where(Transaction.amount < 0)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     items = db.scalars(
-        query.order_by(Transaction.booking_date.desc(), Transaction.id.desc()).limit(limit).offset(offset)
+        query.options(selectinload(Transaction.splits))
+        .order_by(Transaction.booking_date.desc(), Transaction.id.desc())
+        .limit(limit)
+        .offset(offset)
     ).all()
     out = [TransactionOut.model_validate(t) for t in items]
     attach_links(db, out)
@@ -234,9 +280,15 @@ def get_transaction_detail(transaction_id: int, db: DB, user: CurrentUser):
 def update_transaction(transaction_id: int, data: TransactionPatch, db: DB, user: CurrentUser):
     t = get_transaction(db, user, transaction_id)
     fields = data.model_fields_set
+    if data.amount is not None:
+        splits.lock(db, t)  # no shares may be saved while the amount changes
     manual_only = (data.booking_date, data.amount, data.payee, data.account_id)
     if not t.is_manual and any(value is not None for value in manual_only):
         raise http_error(status.HTTP_400_BAD_REQUEST, "transactions.not_manual")
+    new_amount = data.amount if data.amount != t.amount else None
+    # A category sent along removes the shares, then the amount is free to change
+    if new_amount is not None and t.category_source == CategorySource.split and "category_id" not in fields:
+        raise http_error(status.HTTP_400_BAD_REQUEST, "splits.amount_locked")
     if t.is_manual and "account_id" in fields:
         # As when creating: null is the cash account, created if there is none
         account_id = data.account_id
@@ -244,8 +296,11 @@ def update_transaction(transaction_id: int, data: TransactionPatch, db: DB, user
         t.account_id, t.currency = account.id, account.currency
     if data.booking_date is not None:
         t.booking_date = data.booking_date
-    if data.amount is not None:
-        t.amount = data.amount
+    if new_amount is not None:
+        # The items of receipts are signed like the transaction
+        if (new_amount < 0) != (t.amount < 0):
+            flip_receipt_signs(db, t.id)
+        t.amount = new_amount
     if data.payee is not None:
         t.payee = data.payee
     if data.note is not None:
@@ -259,6 +314,7 @@ def update_transaction(transaction_id: int, data: TransactionPatch, db: DB, user
     other_changed = 0
 
     if "category_id" in fields:
+        t.splits = []  # a single category replaces the shares
         was_manual = t.category_source == CategorySource.manual
         household_id = user.household_id
         t.category_confidence = None
@@ -295,9 +351,7 @@ def update_transaction(transaction_id: int, data: TransactionPatch, db: DB, user
 
     db.commit()
     db.refresh(t)
-    out = TransactionOut.model_validate(t)
-    attach_links(db, [out])
-    return TransactionPatchOut(transaction=out, rule=rule_result, other_changed=other_changed)
+    return TransactionPatchOut(transaction=transaction_out(db, t), rule=rule_result, other_changed=other_changed)
 
 
 @router.delete("/{transaction_id}", status_code=204)

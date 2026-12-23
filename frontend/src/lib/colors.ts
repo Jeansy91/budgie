@@ -21,6 +21,15 @@ export function colorFor(index: number | undefined): string {
 	return index === undefined || index < 0 ? NONE_COLOR : PALETTE[index % PALETTE.length];
 }
 
+/** Color per category ID: subcategories have the color of their main category. */
+export function categoryColors(categories: { id: number; children: { id: number }[] }[]): Map<number, string> {
+	const colors = new Map<number, string>();
+	categories.forEach((main, i) => {
+		for (const c of [main, ...main.children]) colors.set(c.id, colorFor(i));
+	});
+	return colors;
+}
+
 /** Color for a payee avatar, derived deterministically from the name. */
 export function avatarColor(name: string): string {
 	let h = 0;

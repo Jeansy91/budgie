@@ -5,6 +5,8 @@
 	import { api } from '#lib/api.ts';
 	import CategorySelect from '#lib/CategorySelect.svelte';
 	import BudgetMonthMenu from '#lib/BudgetMonthMenu.svelte';
+	import SplitChip from '#lib/SplitChip.svelte';
+	import { countedCents, partIn, signOf } from '#lib/splits.ts';
 	import TransactionDetail from '#lib/TransactionDetail.svelte';
 	import TransactionTabs from '#lib/TransactionTabs.svelte';
 	import { MonthPicker, Popover, Select, Switch, type SelectOption } from '#lib/ui/index.ts';
@@ -14,7 +16,7 @@
 	import { loadNavCounts } from '#lib/navCounts.svelte.ts';
 	import { hasAlias, showsViaMerchant, txName } from '#lib/merchants.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import { colorFor } from '#lib/colors.ts';
+	import { colorFor, categoryColors } from '#lib/colors.ts';
 	import PayeeAvatar from '#lib/PayeeAvatar.svelte';
 	import Search from '@lucide/svelte/icons/search';
 	import Package from '@lucide/svelte/icons/package';
@@ -24,6 +26,7 @@
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import Wand from '@lucide/svelte/icons/wand-sparkles';
+	import Paperclip from '@lucide/svelte/icons/paperclip';
 	import Plus from '@lucide/svelte/icons/plus';
 	import type { Account, Category, Transaction } from '#lib/types.ts';
 
@@ -63,24 +66,23 @@
 	let labels = $derived(categoryLabels(categories));
 	let accountNames = $derived(new Map(accounts.map((a) => [a.id, a.name])));
 	// Color per category: the color of its main category
-	let catColor = $derived.by(() => {
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, non-reactive value
-		const map = new Map<number, string>();
-		categories.forEach((main, i) => {
-			map.set(main.id, colorFor(i));
-			for (const sub of main.children) map.set(sub.id, colorFor(i));
-		});
-		return map;
+	let catColor = $derived(categoryColors(categories));
+	// The categories matched by the filter (a main category includes its subcategories)
+	let filterIds = $derived.by(() => {
+		const main = categories.find((c) => c.id === categoryId);
+		return new Set(main ? [main.id, ...main.children.map((c) => c.id)] : categoryId === null ? [] : [categoryId]);
 	});
 	let weekday = $derived(dateFormat({ weekday: 'long', day: 'numeric', month: 'long' }));
 	let groups = $derived.by(() => {
 		const out: { date: string; items: Transaction[]; sum: number }[] = [];
+		// Summed in cents, converted at the end
 		for (const tx of items) {
 			let g = out.at(-1);
 			if (!g || g.date !== tx.booking_date) out.push((g = { date: tx.booking_date, items: [], sum: 0 }));
 			g.items.push(tx);
-			g.sum += Number(tx.amount);
+			g.sum += countedCents(tx, filterIds);
 		}
+		for (const g of out) g.sum /= 100;
 		return out;
 	});
 
@@ -407,6 +409,11 @@
 									<Package size={13} />
 								</span>
 							{/if}
+							{#if tx.receipt_count > 0}
+								<span class="order-icon" title={t('receipts.title')} role="img" aria-label={t('receipts.title')}>
+									<Paperclip size={13} />
+								</span>
+							{/if}
 							<BudgetMonthMenu {tx} onchange={(n) => Object.assign(tx, n)} onerror={(m) => (error = m)} />
 						</div>
 						<div class="purpose" title={hasAlias(tx) ? [tx.payee, tx.purpose].filter(Boolean).join(' · ') : tx.purpose || tx.booking_text}>
@@ -419,7 +426,7 @@
 							{#if accounts.length > 1}{tx.booking_text || tx.purpose ? ' · ' : ''}{accountNames.get(tx.account_id)}{/if}
 						</div>
 					</div>
-					{#if tx.category_id === null && tx.suggested_category_id !== null}
+					{#if tx.category_source !== 'split' && tx.category_id === null && tx.suggested_category_id !== null}
 						<button
 							class="suggest"
 							onclick={() => setCategory(tx, tx.suggested_category_id)}
@@ -431,34 +438,50 @@
 							<span class="take">{t('transactions.accept')}</span>
 						</button>
 					{/if}
-					<div
-						class="cat"
-						style:--c={tx.category_id ? catColor.get(tx.category_id) : 'var(--faint)'}
-						style:--src-chars={tx.category_source && tx.category_source !== 'transfer' ? sourceLabel(tx).length : null}
-						title={tx.category_id ? labels.get(tx.category_id) : ''}
-					>
-						<CategorySelect {categories} value={tx.category_id} onchange={(v) => setCategory(tx, v)} />
-						{#if tx.category_source === 'transfer'}
-							<span class="src icon" title={t('source.transferTitle')} aria-label={t('source.transferTitle')} role="img">
-								<ArrowLeftRight size={13} />
-							</span>
-						{:else if tx.category_source}
-							<span class="src" class:ai={isAi(tx)} title={sourceTitle(tx)}>{sourceLabel(tx)}</span>
-						{/if}
-						{#if isAi(tx)}
-							<button
-								class="confirm"
-								onclick={() => setCategory(tx, tx.category_id)}
-								title={t('transactions.confirmTitle')}
-								aria-label={t('transactions.confirm')}
-							>
-								<Check size={15} />
-							</button>
-						{:else}
+					{#if tx.category_source === 'split'}
+						<div class="cat">
+							<SplitChip splits={tx.splits} {labels} colors={catColor} onclick={() => openDetail(tx)} />
 							<span class="confirm-slot"></span>
+						</div>
+					{:else}
+						<div
+							class="cat"
+							style:--c={tx.category_id ? catColor.get(tx.category_id) : 'var(--faint)'}
+							style:--src-chars={tx.category_source && tx.category_source !== 'transfer' ? sourceLabel(tx).length : null}
+							title={tx.category_id ? labels.get(tx.category_id) : ''}
+						>
+							<CategorySelect {categories} value={tx.category_id} onchange={(v) => setCategory(tx, v)} />
+							{#if tx.category_source === 'transfer'}
+								<span class="src icon" title={t('source.transferTitle')} aria-label={t('source.transferTitle')} role="img">
+									<ArrowLeftRight size={13} />
+								</span>
+							{:else if tx.category_source}
+								<span class="src" class:ai={isAi(tx)} title={sourceTitle(tx)}>{sourceLabel(tx)}</span>
+							{/if}
+							{#if isAi(tx)}
+								<button
+									class="confirm"
+									onclick={() => setCategory(tx, tx.category_id)}
+									title={t('transactions.confirmTitle')}
+									aria-label={t('transactions.confirm')}
+								>
+									<Check size={15} />
+								</button>
+							{:else}
+								<span class="confirm-slot"></span>
+							{/if}
+						</div>
+					{/if}
+					<div class="amount sum" class:pos={Number(tx.amount) > 0}>
+						{money(tx.amount)}
+						{#if tx.category_source === 'split' && partIn(tx.splits, filterIds) !== 0}
+							<small class="part">
+								{t('split.ofWhich', {
+									amount: money((partIn(tx.splits, filterIds) * signOf(tx.amount)) / 100, tx.currency)
+								})}
+							</small>
 						{/if}
 					</div>
-					<div class="amount sum" class:pos={Number(tx.amount) > 0}>{money(tx.amount)}</div>
 				</article>
 			{/each}
 		</div>
@@ -889,6 +912,12 @@
 	.sum {
 		font-weight: 650;
 	}
+	.part {
+		display: block;
+		font-size: 0.72rem;
+		font-weight: 500;
+		color: var(--muted);
+	}
 	.more {
 		display: flex;
 		justify-content: center;
@@ -909,7 +938,8 @@
 			row-gap: 0.15rem;
 		}
 		.payee {
-			flex: 1 1 8rem;
+			/* Low enough that the order and receipt icons stay beside the name */
+			flex: 1 1 6rem;
 			white-space: normal;
 			display: -webkit-box;
 			-webkit-box-orient: vertical;
