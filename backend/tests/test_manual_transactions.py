@@ -162,8 +162,8 @@ def test_edit_all_fields(admin, no_ai):
     assert (out["booking_date"], out["budget_date"]) == ("2026-10-03", "2026-10-03")
     assert (out["amount"], out["payee"], out["account_id"], out["note"]) == ("-7.20", "Bakery", other_account, "bread")
     assert out["category_id"] is None
-    # Omitted and null fields stay as they are
-    assert patch(booking_date=None, amount=None, payee=None, account_id=None) == out
+    # Null fields stay as they are (except account_id, where null is the cash account)
+    assert patch(booking_date=None, amount=None, payee=None) == out
 
     # An expense moving to another month, also at the end of a month
     assert patch(booking_date="2026-11-30")["budget_date"] == "2026-11-30"
@@ -226,3 +226,15 @@ def test_manual_entry_does_not_suppress_import(admin, sample_csv, no_ai):
     assert len(items(admin)) == 8
     # Importing the same file again still recognizes everything
     assert upload(admin, sample_csv)["rows_duplicate"] == 7
+
+
+def test_move_to_cash_account_that_does_not_exist_yet(admin, no_ai):
+    giro = account(admin)
+    t = add(admin, account_id=giro)
+    r = admin.patch(f"/api/transactions/{t['id']}", json={"account_id": None})
+    assert r.status_code == 200
+    cash = next(a for a in admin.get("/api/accounts").json() if a["is_cash"])
+    assert r.json()["transaction"]["account_id"] == cash["id"]
+    # Omitting the account keeps it
+    r = admin.patch(f"/api/transactions/{t['id']}", json={"note": "x"})
+    assert r.json()["transaction"]["account_id"] == cash["id"]
