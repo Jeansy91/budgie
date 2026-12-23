@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated
 from urllib.parse import quote
 
@@ -10,11 +11,12 @@ from ..config import get_settings
 from ..deps import DB, CurrentUser, visible_account_ids
 from ..i18n import http_error, size_text
 from ..models import Receipt, Transaction, User
-from ..receipts import detect, service
+from ..receipts import detect, ocr, service
 from ..schemas import ReceiptApplyOut, ReceiptItemsIn, ReceiptOut
 from .transactions import get_transaction, transaction_out
 
 router = APIRouter(tags=["receipts"])
+log = logging.getLogger(__name__)
 
 # Uploaded files are untrusted: nothing in them may load or run anything.
 # `object-src` and `style-src` keep the PDF viewers of browsers working.
@@ -43,10 +45,16 @@ def list_receipts(transaction_id: int, db: DB, user: CurrentUser):
     return service.to_out(db, user, t, receipts)
 
 
+def _check_count(db: Session, transaction_id: int) -> None:
+    if service.receipt_counts(db, [transaction_id]).get(transaction_id, 0) >= service.MAX_RECEIPTS:
+        raise http_error(status.HTTP_400_BAD_REQUEST, "receipts.too_many", max=service.MAX_RECEIPTS)
+
+
 # Not async: reading and parsing run in the thread pool and do not block the event loop
 @router.post("/transactions/{transaction_id}/receipts", response_model=ReceiptOut, status_code=201)
 def upload_receipt(transaction_id: int, db: DB, user: CurrentUser, file: Annotated[UploadFile, File()]):
-    t = get_transaction(db, user, transaction_id)
+    get_transaction(db, user, transaction_id)
+    _check_count(db, transaction_id)
     limit = get_settings().max_receipt_bytes
     data = file.file.read(limit + 1)
     if len(data) > limit:
@@ -54,12 +62,38 @@ def upload_receipt(transaction_id: int, db: DB, user: CurrentUser, file: Annotat
     content_type = detect.detect(data)
     if content_type is None:
         raise http_error(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "receipts.unsupported_type")
-    # Parsing takes a moment, so it happens before the transaction is locked
-    receipt = service.build(data, content_type, file.filename, t)
+    # Reading takes a while: no database transaction stays open, and nothing is locked yet
+    db.rollback()
+    reading = service.read(data, content_type)
+    t = get_transaction(db, user, transaction_id)
     splits.lock(db, t)
-    if service.receipt_counts(db, [t.id]).get(t.id, 0) >= service.MAX_RECEIPTS:
-        raise http_error(status.HTTP_400_BAD_REQUEST, "receipts.too_many", max=service.MAX_RECEIPTS)
+    _check_count(db, t.id)
+    receipt = service.build(data, content_type, file.filename, t, reading)
     db.add(receipt)
+    db.commit()
+    return service.to_out(db, user, t, [receipt])[0]
+
+
+@router.post("/receipts/{receipt_id}/read", response_model=ReceiptOut)
+def read_receipt(receipt_id: int, db: DB, user: CurrentUser):
+    """Runs text recognition on a receipt that was attached without being read."""
+    receipt = _get_receipt(db, user, receipt_id)
+    if not service.can_read(receipt):
+        raise http_error(status.HTTP_409_CONFLICT, "receipts.cannot_read")
+    data, content_type = receipt.data, receipt.content_type
+    db.rollback()  # no open transaction while reading
+    try:
+        reading = service.recognize(data, content_type)
+    except ocr.OcrError as exc:
+        log.warning("Text recognition failed: %s", exc)
+        raise http_error(status.HTTP_503_SERVICE_UNAVAILABLE, "receipts.read_failed") from exc
+    receipt = _get_receipt(db, user, receipt_id)
+    t = get_transaction(db, user, receipt.transaction_id)
+    splits.lock(db, t)
+    db.refresh(receipt)  # it may have been read or applied meanwhile
+    if not service.can_read(receipt):
+        raise http_error(status.HTTP_409_CONFLICT, "receipts.cannot_read")
+    service.fill(receipt, reading, t)
     db.commit()
     return service.to_out(db, user, t, [receipt])[0]
 

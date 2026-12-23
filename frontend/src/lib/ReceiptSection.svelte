@@ -1,10 +1,10 @@
 <!--
 	"Receipts" section of the transaction details: attach files (picker, camera or drag and drop),
-	open and remove them, and review the items found on a PDF.
+	open and remove them, start the text recognition and review the items found on them.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { deleteReceipt, listReceipts, receiptFileUrl, uploadReceipt } from './api';
+	import { deleteReceipt, listReceipts, readReceipt, receiptFileUrl, uploadReceipt } from './api';
 	import SplitEditor from './SplitEditor.svelte';
 	import { MiddleTruncate } from './ui';
 	import { fileSize } from './format';
@@ -14,6 +14,7 @@
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
+	import ScanText from '@lucide/svelte/icons/scan-text';
 	import Trash from '@lucide/svelte/icons/trash-2';
 
 	let {
@@ -35,6 +36,8 @@
 	let uploading = $state(false);
 	let dragging = $state(false);
 	let removing = $state<number | null>(null);
+	/** The receipt whose text is being recognized */
+	let reading = $state<number | null>(null);
 	let reviewing = $state<Receipt | null>(null);
 	let input = $state<HTMLInputElement>();
 
@@ -45,6 +48,23 @@
 			error = (e as Error).message;
 		}
 	});
+
+	const hasItems = (r: Receipt) => r.status === 'parsed' && r.items.length > 0;
+
+	async function read(receipt: Receipt) {
+		if (reading !== null) return;
+		reading = receipt.id;
+		error = '';
+		try {
+			const updated = await readReceipt(receipt.id);
+			receipts = receipts.map((r) => (r.id === updated.id ? updated : r));
+			if (hasItems(updated)) reviewing = updated;
+		} catch (e) {
+			error = (e as Error).message;
+		} finally {
+			reading = null;
+		}
+	}
 
 	async function upload(files: FileList | null | undefined) {
 		if (!files?.length || uploading) return;
@@ -58,7 +78,7 @@
 				const receipt = await uploadReceipt(id, file);
 				receipts = [...receipts, receipt];
 				oncount(receipts.length);
-				if (receipt.status === 'parsed' && receipt.items.length) found ??= receipt;
+				if (hasItems(receipt)) found ??= receipt;
 			}
 		} catch (e) {
 			error = (e as Error).message;
@@ -141,8 +161,15 @@
 							<ListChecks size={14} />
 							{r.applied ? t('receipts.view') : t('receipts.review')}
 						</button>
+					{:else if r.can_read}
+						<button type="button" class="secondary review" disabled={reading !== null} aria-busy={reading === r.id} onclick={() => read(r)}>
+							<ScanText size={14} />
+							{reading === r.id ? t('receipts.uploading') : t('receipts.read')}
+						</button>
 					{:else}
-						<p class="hint">{r.status === 'image' ? t('receipts.image') : t('receipts.noText')}</p>
+						<p class="hint">
+							{r.read_by === 'ocr' ? t('receipts.nothingRead') : r.status === 'image' ? t('receipts.image') : t('receipts.noText')}
+						</p>
 					{/if}
 				</li>
 			{/each}

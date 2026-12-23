@@ -101,6 +101,14 @@ MESSAGES: dict[str, dict[str, str]] = {
         "de": "Höchstens {max} Belege pro Buchung",
         "en": "At most {max} receipts per transaction",
     },
+    "receipts.cannot_read": {
+        "de": "Dieser Beleg kann nicht (noch einmal) ausgelesen werden",
+        "en": "This receipt cannot be read (again)",
+    },
+    "receipts.read_failed": {
+        "de": "Der Beleg konnte gerade nicht gelesen werden. Versuche es später noch einmal.",
+        "en": "The receipt could not be read right now. Try again later.",
+    },
     "receipts.no_items": {"de": "Der Beleg hat keine Positionen", "en": "The receipt has no items"},
     "receipts.too_many_items": {"de": "Höchstens {max} Positionen", "en": "At most {max} items"},
     "receipts.no_category": {"de": "Jede Position braucht eine Kategorie", "en": "Every item needs a category"},

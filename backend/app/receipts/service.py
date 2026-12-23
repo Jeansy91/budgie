@@ -5,7 +5,9 @@ Nothing here commits. Amounts are stored signed like the transaction.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
+from dataclasses import dataclass
 from decimal import Decimal
 
 from fastapi import status
@@ -13,12 +15,15 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from .. import splits
+from ..config import get_settings
 from ..deps import visible_account_ids
 from ..i18n import http_error
-from ..models import CategorySource, Receipt, ReceiptItem, ReceiptStatus, Transaction, User
+from ..models import CategorySource, Receipt, ReceiptItem, ReceiptReadBy, ReceiptStatus, Transaction, User
 from ..schemas import ReceiptItemIn, ReceiptItemOut, ReceiptOut
-from . import detect, pdf
-from .parse import MAX_ITEMS, MAX_NAME_LENGTH, parse
+from . import detect, ocr, pdf
+from .parse import MAX_ITEMS, MAX_NAME_LENGTH, ParsedReceipt, parse
+
+log = logging.getLogger(__name__)
 
 MAX_RECEIPTS = 20
 MAX_FILENAME_LENGTH = 255
@@ -63,33 +68,55 @@ def flip_receipt_signs(db: Session, transaction_id: int) -> None:
     db.execute(update(ReceiptItem).where(ReceiptItem.receipt_id.in_(receipts)).values(amount=-ReceiptItem.amount))
 
 
-def build(data: bytes, content_type: str, filename: str | None, t: Transaction) -> Receipt:
-    """A new receipt for the transaction. PDFs with a text layer are parsed into items."""
-    receipt = Receipt(
-        transaction_id=t.id,
-        filename=safe_filename(filename, content_type),
-        content_type=content_type,
-        size=len(data),
-        data=data,
-        status=ReceiptStatus.image,
-        applied=False,
-    )
-    if content_type != detect.PDF:
-        return receipt
-    try:
-        text = pdf.extract_text(data)
-    except pdf.UnreadablePdf:
-        receipt.status = ReceiptStatus.unreadable
-        return receipt
+@dataclass
+class Reading:
+    """What could be read from a file."""
+
+    status: ReceiptStatus
+    read_by: ReceiptReadBy | None = None
+    parsed: ParsedReceipt | None = None
+
+
+def recognize(data: bytes, content_type: str) -> Reading:
+    """Text recognition on a photo or a PDF without text layer. Raises ocr.OcrError."""
+    text = ocr.read_pdf(data) if content_type == detect.PDF else ocr.read_image(data)
     if not text.strip():
-        receipt.status = ReceiptStatus.no_text
-        return receipt
-    parsed = parse(text)
+        return Reading(ReceiptStatus.no_text, ReceiptReadBy.ocr)
+    return Reading(ReceiptStatus.parsed, ReceiptReadBy.ocr, parse(text, ocr=True))
+
+
+def read(data: bytes, content_type: str) -> Reading:
+    """Reads an uploaded file. Slow for photos and scans; call it without an open database transaction."""
+    unread = Reading(ReceiptStatus.image)
+    if content_type == detect.PDF:
+        try:
+            text = pdf.extract_text(data)
+        except pdf.UnreadablePdf:
+            return Reading(ReceiptStatus.unreadable)
+        if text.strip():
+            return Reading(ReceiptStatus.parsed, ReceiptReadBy.text, parse(text))
+        unread = Reading(ReceiptStatus.no_text)
+    if not get_settings().ocr_enabled:
+        return unread
+    try:
+        return recognize(data, content_type)
+    except ocr.OcrError as exc:
+        # The upload must not get lost: the file is attached without items
+        log.warning("Text recognition failed: %s", exc)
+        return unread
+
+
+def fill(receipt: Receipt, reading: Reading, t: Transaction) -> None:
+    """Sets status and, if text was read, the parsed data and items of the receipt."""
+    receipt.status = reading.status
+    receipt.read_by = reading.read_by
+    parsed = reading.parsed
+    if parsed is None:
+        return
     # Signed like the transaction: on an expense, what was bought is negative. A receipt that already
     # prints a negative total (return slip) keeps its direction relative to the transaction.
     printed = -1 if parsed.total is not None and parsed.total < 0 else 1
     sign = (-1 if t.amount < 0 else 1) * printed
-    receipt.status = ReceiptStatus.parsed
     receipt.merchant = parsed.merchant
     receipt.receipt_date = parsed.date
     receipt.total = None if parsed.total is None else sign * parsed.total
@@ -103,7 +130,30 @@ def build(data: bytes, content_type: str, filename: str | None, t: Transaction) 
         )
         for i, item in enumerate(parsed.items)
     ]
+
+
+def build(data: bytes, content_type: str, filename: str | None, t: Transaction, reading: Reading) -> Receipt:
+    """A new receipt for the transaction."""
+    receipt = Receipt(
+        transaction_id=t.id,
+        filename=safe_filename(filename, content_type),
+        content_type=content_type,
+        size=len(data),
+        data=data,
+        applied=False,
+    )
+    fill(receipt, reading, t)
     return receipt
+
+
+def can_read(receipt: Receipt) -> bool:
+    """Whether text recognition can be run on an attached receipt."""
+    return (
+        get_settings().ocr_enabled
+        and receipt.status in (ReceiptStatus.image, ReceiptStatus.no_text)
+        and not receipt.applied
+        and receipt.read_by != ReceiptReadBy.ocr
+    )
 
 
 def _learned(db: Session, user: User, keys: set[str]) -> dict[str, int]:
@@ -157,6 +207,8 @@ def to_out(db: Session, user: User, t: Transaction, receipts: Sequence[Receipt])
             size=r.size,
             created_at=r.created_at,
             status=r.status,
+            read_by=r.read_by,
+            can_read=can_read(r),
             merchant=r.merchant,
             receipt_date=r.receipt_date,
             total=r.total,

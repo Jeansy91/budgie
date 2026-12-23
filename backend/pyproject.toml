@@ -30,7 +30,7 @@ warn_redundant_casts = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["fints.*", "sklearn.*", "joblib.*", "scipy.*"]
+module = ["fints.*", "sklearn.*", "joblib.*", "scipy.*", "pypdfium2"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

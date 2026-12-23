@@ -81,6 +81,10 @@ export interface Receipt {
 	size: number;
 	created_at: string;
 	status: 'parsed' | 'no_text' | 'unreadable' | 'image';
+	/** How the text was read: from the text layer of a PDF or by text recognition */
+	read_by: 'text' | 'ocr' | null;
+	/** Text recognition can be started now */
+	can_read: boolean;
 	merchant: string | null;
 	receipt_date: string | null;
 	total: string | null;

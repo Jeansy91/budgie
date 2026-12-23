@@ -8,6 +8,7 @@ import {
 	api,
 	deleteReceipt,
 	listReceipts,
+	readReceipt,
 	receiptFileUrl,
 	removeSplits,
 	saveReceiptItems,
@@ -143,13 +144,15 @@ describe('split and receipt endpoints', () => {
 		await uploadReceipt(1, new File(['x'], 'a.pdf'));
 		await deleteReceipt(3);
 		await saveReceiptItems(3, [{ name: 'a', quantity: null, amount: '-1.00', category_id: 2 }]);
+		await readReceipt(3);
 		expect(fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url}`)).toEqual([
 			'PUT /api/transactions/1/splits',
 			'DELETE /api/transactions/1/splits',
 			'GET /api/transactions/1/receipts',
 			'POST /api/transactions/1/receipts',
 			'DELETE /api/receipts/3',
-			'PUT /api/receipts/3/items'
+			'PUT /api/receipts/3/items',
+			'POST /api/receipts/3/read'
 		]);
 		expect(fetchMock.mock.calls[3][1].body.get('file').name).toBe('a.pdf');
 		expect(receiptFileUrl(3)).toBe('/api/receipts/3/file');

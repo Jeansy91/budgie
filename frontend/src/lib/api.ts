@@ -156,6 +156,9 @@ export function uploadReceipt(txId: number, file: File) {
 	return api<Receipt>(`/transactions/${txId}/receipts`, { method: 'POST', form });
 }
 
+/** Text recognition for a receipt that was attached without being read */
+export const readReceipt = (id: number) => api<Receipt>(`/receipts/${id}/read`, { method: 'POST' });
+
 export const receiptFileUrl = (id: number) => `/api/receipts/${id}/file`;
 
 export const deleteReceipt = (id: number) => api<void>(`/receipts/${id}`, { method: 'DELETE' });

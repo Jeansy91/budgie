@@ -332,6 +332,8 @@ def encrypted(user_password: str) -> bytes:
 def test_pdf_status(setup, data, expected):
     r = uploaded(setup, data=data)
     assert r["status"] == expected
+    # The blank scan goes through text recognition, which finds nothing
+    assert r["read_by"] == {"parsed": "text", "no_text": "ocr", "unreadable": None}[expected]
     # Only the readable receipt has items
     assert len(r["items"]) == (len(REWE_ITEMS) if r["total"] else 0)
 
@@ -512,6 +514,7 @@ def assert_no_access(client: TestClient, transaction_id: int, receipt_id: int, c
     assert client.get(f"/api/receipts/{receipt_id}/file").status_code == 404
     response = client.put(f"/api/receipts/{receipt_id}/items", json=body)
     assert response.status_code == 404
+    assert client.post(f"/api/receipts/{receipt_id}/read").status_code == 404
     response = client.delete(f"/api/receipts/{receipt_id}")
     assert response.status_code == 404
 
