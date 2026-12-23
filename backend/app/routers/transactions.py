@@ -250,8 +250,10 @@ def update_transaction(transaction_id: int, data: TransactionPatch, db: DB, user
     # A category sent along removes the shares, then the amount is free to change
     if new_amount is not None and t.category_source == CategorySource.split and "category_id" not in fields:
         raise http_error(status.HTTP_400_BAD_REQUEST, "splits.amount_locked")
-    if data.account_id is not None:
-        account = get_visible_account(db, user, data.account_id)
+    if t.is_manual and "account_id" in fields:
+        # As when creating: null is the cash account, created if there is none
+        account_id = data.account_id
+        account = get_cash_account(db, user) if account_id is None else get_visible_account(db, user, account_id)
         t.account_id, t.currency = account.id, account.currency
     if data.booking_date is not None:
         t.booking_date = data.booking_date
