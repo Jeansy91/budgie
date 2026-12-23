@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from ..config import get_settings
 from ..deps import DB, CurrentUser, get_visible_account, visible_accounts_query
-from ..i18n import http_error, t
+from ..i18n import http_error, size_text, t
 from ..importers import bank_csv, ing_csv
 from ..importers.common import CsvError, ParsedStatement
 from ..importers.store import store_transactions
@@ -26,9 +26,10 @@ def list_imports(db: DB, user: CurrentUser):
 
 
 async def _read(file: UploadFile) -> bytes:
-    raw = await file.read(get_settings().max_upload_bytes + 1)
-    if len(raw) > get_settings().max_upload_bytes:
-        raise http_error(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "import.too_large")
+    limit = get_settings().max_upload_bytes
+    raw = await file.read(limit + 1)
+    if len(raw) > limit:
+        raise http_error(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "import.too_large", limit=size_text(limit))
     return raw
 
 
