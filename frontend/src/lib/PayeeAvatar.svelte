@@ -1,11 +1,14 @@
 <!--
-	Tile in front of a transaction: the logo of a well-known company, otherwise the initials of the payee.
+	Tile in front of a transaction: the household's own logo for the payee, else the logo of a
+	well-known company, else the initials of the payee.
 -->
 <script lang="ts">
 	import { ICONS } from './brands/icons';
 	import { txBrand } from './brands/match';
 	import { avatarColor, initials, onColor } from './colors';
 	import { avatarName } from './merchants';
+	import { logoImageUrl, matchLogo } from './payeeLogos';
+	import { payeeLogos } from './payeeLogos.svelte';
 	import type { Transaction } from './types';
 
 	let {
@@ -20,9 +23,17 @@
 	let brand = $derived(txBrand(tx));
 	let icon = $derived(brand ? ICONS[brand] : null);
 	let name = $derived(avatarName(tx));
+	let logo = $derived(matchLogo(tx, payeeLogos.list));
+	let logoUrl = $derived(logo ? logoImageUrl(logo) : null);
+	/** An image that did not load: show what would be there without it */
+	let failed = $state<string | null>(null);
 </script>
 
-{#if icon}
+{#if logoUrl && logoUrl !== failed}
+	<span class="avatar own" class:large>
+		<img src={logoUrl} alt="" loading="lazy" onerror={() => (failed = logoUrl)} />
+	</span>
+{:else if icon}
 	<span class="avatar logo" class:large style:background={icon.color} style:color={onColor(icon.color)}>
 		{#if icon.stroke}
 			<svg
@@ -66,6 +77,16 @@
 	/* The thin ring keeps very dark tiles visible in dark mode and very light ones in light mode */
 	.logo {
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent);
+	}
+	/* Website icons are drawn for light backgrounds, so the tile stays white in dark mode */
+	.own {
+		background: #fff;
+		box-shadow: inset 0 0 0 1px rgb(15 23 42 / 0.14);
+	}
+	img {
+		width: 80%;
+		height: 80%;
+		object-fit: contain;
 	}
 	svg {
 		width: 66%;

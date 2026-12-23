@@ -11,7 +11,7 @@
 	import CategorySelect from './CategorySelect.svelte';
 	import { Popover, RadioGroup, Select, Switch, type SelectOption } from './ui';
 	import { hasAlias, linkedMerchant, orderSearchAmount, orderSectionTitleKey, showOrderSection, sortLinks, txName } from './merchants';
-	import PayeeAvatar from './PayeeAvatar.svelte';
+	import LogoButton from './LogoButton.svelte';
 	import { categoryLabels, dateFormat, dateTime, day, money, monthLabel, percent, shiftMonth } from './format';
 	import { t } from './i18n/index.svelte';
 	import type { Category, MerchantOrderSummary, Rule, Transaction, TransactionDetail, TransactionOrderLink } from './types';
@@ -91,8 +91,8 @@
 
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key !== 'Escape') return;
-		// A dropdown of the panel is open: let it close first
-		if (document.querySelector('body > .layer')) return;
+		// A dropdown or dialog of the panel is open: let it close first
+		if (document.querySelector('body > .layer, body > .modal-overlay')) return;
 		onclose();
 	}
 
@@ -362,7 +362,7 @@
 		<div class="grip" aria-hidden="true"></div>
 		<header>
 			{#if tx}
-				<PayeeAvatar {tx} large />
+				<LogoButton {tx} />
 				<div class="title">
 					<h2 id="tx-detail-title">{txName(tx) || t('detail.transaction')}</h2>
 					{#if hasAlias(tx) && (tx.payee || tx.booking_text)}

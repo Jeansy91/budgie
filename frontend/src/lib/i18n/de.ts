@@ -158,6 +158,25 @@ const de = {
 		transfer: 'Umbuchung',
 		transferTitle: 'Automatisch als Umbuchung zwischen eigenen Konten erkannt'
 	},
+	payeeLogo: {
+		edit: 'Logo ändern',
+		title: 'Eigenes Logo',
+		household: 'Gilt für den ganzen Haushalt.',
+		preview: 'Vorschau des neuen Logos',
+		unsaved: 'Noch nicht gespeichert',
+		website: 'Website',
+		websitePlaceholder: 'beispiel.de',
+		fetch: 'Logo holen',
+		fetching: 'Wird geholt …',
+		fetchHint: 'Der Budgie-Server ruft die Website dafür einmal auf.',
+		upload: 'Bild hochladen',
+		pattern: 'Gilt für Empfänger mit',
+		match: 'Passt zu dieser Buchung',
+		noMatch: 'Passt nicht zu dieser Buchung',
+		tooShort: 'Mindestens 2 Buchstaben oder Ziffern',
+		shadowed: 'Das genauere Logo für „{pattern}“ hat hier weiter Vorrang',
+		remove: 'Eigenes Logo entfernen'
+	},
 	budgetMenu: {
 		auto: 'Automatisch',
 		autoHint: 'Gehalt zum Monatsende zählt für den Folgemonat',

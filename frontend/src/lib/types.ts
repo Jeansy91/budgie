@@ -384,3 +384,12 @@ export interface MerchantReview {
 	suggestions_count: number;
 	open_orders_count: number;
 }
+
+export interface PayeeLogo {
+	id: number;
+	/** Normalized phrase a payee name has to contain as whole words */
+	pattern: string;
+	source_host: string | null;
+	/** Changes when the image is replaced */
+	version: string;
+}

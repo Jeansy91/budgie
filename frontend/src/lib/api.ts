@@ -6,6 +6,7 @@ import type {
 	MerchantImportResult,
 	MerchantOrderSummary,
 	MerchantReview,
+	PayeeLogo,
 	TransactionBrief,
 	TransactionOrderLink
 } from './types';
@@ -134,3 +135,19 @@ export const confirmMerchantSuggestions = (id: number, linkIds?: number[]) =>
 
 export const searchOrderTransactions = (merchantId: number, orderId: number, params: { q?: string; limit?: number }) =>
 	api<TransactionBrief[]>(`/merchants/${merchantId}/orders/${orderId}/transactions`, { params });
+
+// --- Own payee logos -----------------------------------------------------------------------------
+
+/** The server fetches the icon of the website; nothing is stored. `image` is a base64 PNG. */
+export const fetchPayeeLogo = (website: string) =>
+	api<{ image: string; source_host: string }>('/payee-logos/fetch', { method: 'POST', body: { website } });
+
+export function savePayeeLogo(pattern: string, file: Blob, sourceHost: string | null) {
+	const form = new FormData();
+	form.append('pattern', pattern);
+	form.append('file', file, 'logo');
+	if (sourceHost) form.append('source_host', sourceHost);
+	return api<PayeeLogo>('/payee-logos', { method: 'POST', form });
+}
+
+export const deletePayeeLogo = (id: number) => api<void>(`/payee-logos/${id}`, { method: 'DELETE' });

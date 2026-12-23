@@ -111,6 +111,37 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "Please give the account a name",
     },
     "transfers.invalid_iban": {"de": "Ungültige IBAN: {iban}", "en": "Invalid IBAN: {iban}"},
+    # Own payee logos
+    "logos.not_found": {"de": "Logo nicht gefunden", "en": "Logo not found"},
+    "logos.invalid_pattern": {
+        "de": "Der Name muss 2 bis 200 Buchstaben oder Ziffern enthalten",
+        "en": "The name needs 2 to 200 letters or digits",
+    },
+    "logos.too_large": {"de": "Das Bild ist größer als 2 MB", "en": "The image is larger than 2 MB"},
+    "logos.dimensions": {
+        "de": "Das Bild hat zu viele Pixel (höchstens 4096 × 4096)",
+        "en": "The image has too many pixels (at most 4096 × 4096)",
+    },
+    "logos.unsupported_image": {
+        "de": "Kein lesbares Bild. Erlaubt sind PNG, JPEG, WebP, GIF und ICO.",
+        "en": "Not a readable image. PNG, JPEG, WebP, GIF and ICO are allowed.",
+    },
+    "logos.svg_not_supported": {
+        "de": "SVG wird nicht unterstützt. Bitte PNG, JPEG, WebP, GIF oder ICO hochladen.",
+        "en": "SVG is not supported. Please upload PNG, JPEG, WebP, GIF or ICO.",
+    },
+    "logos.invalid_address": {
+        "de": "Ungültige Adresse. Bitte eine Website wie beispiel.de oder eine https-Adresse angeben.",
+        "en": "Invalid address. Please enter a website such as example.com or an https address.",
+    },
+    "logos.no_icon": {
+        "de": "Kein Logo gefunden. Du kannst stattdessen ein Bild hochladen.",
+        "en": "No logo found. You can upload an image instead.",
+    },
+    "logos.busy": {
+        "de": "Gerade werden schon Logos geholt. Bitte gleich noch einmal versuchen.",
+        "en": "Logos are already being fetched. Please try again in a moment.",
+    },
     # CSV import
     "import.too_large": {"de": "Datei ist zu groß", "en": "The file is too large"},
     "import.wrong_account": {

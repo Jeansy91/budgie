@@ -167,6 +167,22 @@ Payments with another status than completed are stored with their status; matchi
 
 The frontend recognizes well-known companies by the name of a transaction and shows their logo (`frontend/src/lib/brands`). Matching happens in the browser on whole words only (`match.ts`): a custom name wins, then the real merchant behind a payment service, then the payee. The icons are generated into the bundle (`icons.ts`), so nothing is requested from third parties at runtime.
 
+### Own logos
+
+A household can set its own logo for a payee (table `payee_logos`, router `/api/payee-logos`). The key is a `pattern`: a normalized phrase that has to occur in the name as whole words; the longest matching pattern wins, and own logos come before the bundled ones. The browser matches (`frontend/src/lib/payeeLogos.ts`), so `normalize()` exists in TypeScript and Python (`app/logos/normalize.py`); both test suites run `backend/tests/data/normalize_cases.json`.
+
+**Images** (`app/logos/images.py`), uploaded or fetched, are untrusted. Only PNG, JPEG, WebP, GIF and ICO up to 2 MB and 4096×4096 pixels are read (no SVG), and everything is re-encoded as a PNG of at most 128×128 without metadata. The API serves it to the household only, with `nosniff` and a sandboxing `Content-Security-Policy`.
+
+**Fetching** (`app/logos/fetch.py`) is the only feature that makes the server request an address a user typed, and the server usually sits in a home network. It runs only on "Fetch logo" and is guarded against server-side request forgery:
+
+- `https` on port 443 only; no IP literals, names without a dot or credentials.
+- For every request (the page, each of at most 5 redirects, each icon URL named by the page) the name is resolved, **all** addresses must be globally routable (IPv6 wrappers such as IPv4-mapped, 6to4, Teredo or NAT64 around private addresses are refused), and the connection goes to exactly the checked address, with the host name in the `Host` header and as TLS server name. A second DNS answer therefore cannot redirect it (DNS rebinding), and the certificate is still verified against the name.
+- Proxy settings of the environment are ignored, no cookies, `User-Agent: Budgie`.
+- Limits: 10 s in total, 512 KB of HTML, 2 MB per image (also after decompression), 5 icon candidates, 2 fetches at a time per process.
+- The answer only tells "invalid address" (the text itself) or "no logo found", not why a host was not reached.
+
+A deployment that can reach the internet only through an HTTP proxy cannot fetch logos; uploading still works.
+
 ## Languages
 
 The UI is available in German (default) and English.
