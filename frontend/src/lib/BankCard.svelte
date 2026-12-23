@@ -5,6 +5,7 @@
 	import type { Snippet } from 'svelte';
 	import AccountRow from '#lib/AccountRow.svelte';
 	import type { Account, User } from '#lib/types.ts';
+	import Banknote from '@lucide/svelte/icons/banknote';
 	import Landmark from '@lucide/svelte/icons/landmark';
 
 	let {
@@ -23,11 +24,13 @@
 		status: Snippet;
 		actions: Snippet;
 	} = $props();
+
+	const Icon = $derived(accounts.length && accounts.every((a) => a.is_cash) ? Banknote : Landmark);
 </script>
 
 <section class="card bank" aria-label={title}>
 	<div class="head">
-		<span class="icon"><Landmark size={20} /></span>
+		<span class="icon"><Icon size={20} /></span>
 		<div class="info">
 			<h2 class="break-anywhere">{title}</h2>
 			{@render status()}

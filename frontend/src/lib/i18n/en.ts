@@ -678,6 +678,7 @@ const en: Messages = {
 		noAccountsYet: 'No accounts yet. They appear after the first fetch.',
 		start: {
 			title: 'No accounts yet',
+			noBankTitle: 'No bank account yet',
 			bank: 'Connect your bank and Budgie fetches the transactions directly (FinTS).',
 			csv: 'Or upload a CSV file from your online banking. The account is created on the way.'
 		},
@@ -721,6 +722,10 @@ const en: Messages = {
 			deleteText: {
 				one: 'Deletes the account and its {count} transaction. While the bank connection exists, a sync recreates the account.',
 				other: 'Deletes the account and its {count} transactions. While the bank connection exists, a sync recreates the account.'
+			},
+			deleteTextCash: {
+				one: 'Deletes the account and its {count} transaction.',
+				other: 'Deletes the account and its {count} transactions.'
 			},
 			deleteButton: 'Delete account',
 			deleteConfirm: 'Really delete permanently?',

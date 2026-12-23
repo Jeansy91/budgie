@@ -452,9 +452,10 @@
 		</BankCard>
 	{/each}
 
-	{#if !accounts.length && !connections.length}
+	<!-- Cash accounts alone do not count: the way to a bank account stays on offer -->
+	{#if !connections.length && accounts.every((a) => a.is_cash)}
 		<section class="card start">
-			<h2>{t('accountsPage.start.title')}</h2>
+			<h2>{t(accounts.length ? 'accountsPage.start.noBankTitle' : 'accountsPage.start.title')}</h2>
 			<p class="muted">{t('accountsPage.start.bank')}</p>
 			<p class="muted">{t('accountsPage.start.csv')}</p>
 			<div class="row">

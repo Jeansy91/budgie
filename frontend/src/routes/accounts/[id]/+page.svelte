@@ -128,7 +128,11 @@
 
 			<section class="card danger-card">
 				<h2>{t('accountsPage.detail.deleteTitle')}</h2>
-				<p class="muted small">{t('accountsPage.detail.deleteText', { count: account.transaction_count })}</p>
+				<p class="muted small">
+					{t(account.is_cash ? 'accountsPage.detail.deleteTextCash' : 'accountsPage.detail.deleteText', {
+						count: account.transaction_count
+					})}
+				</p>
 				{#if confirmingDelete}
 					<p class="confirm"><CircleAlert size={16} /> {t('accountsPage.detail.deleteConfirm')}</p>
 					<div class="actions">

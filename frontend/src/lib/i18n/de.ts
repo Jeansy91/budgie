@@ -696,6 +696,7 @@ const de = {
 		noAccountsYet: 'Noch keine Konten. Sie erscheinen nach dem ersten Abruf.',
 		start: {
 			title: 'Noch keine Konten',
+			noBankTitle: 'Noch kein Bankkonto',
 			bank: 'Verbinde deine Bank, dann ruft Budgie die Umsätze direkt ab (FinTS).',
 			csv: 'Oder lade eine CSV-Datei aus deinem Online-Banking hoch. Das Konto wird dabei angelegt.'
 		},
@@ -739,6 +740,10 @@ const de = {
 			deleteText: {
 				one: 'Löscht das Konto und seine {count} Buchung. Solange der Bankzugang besteht, legt ein Abruf das Konto neu an.',
 				other: 'Löscht das Konto und seine {count} Buchungen. Solange der Bankzugang besteht, legt ein Abruf das Konto neu an.'
+			},
+			deleteTextCash: {
+				one: 'Löscht das Konto und seine {count} Buchung.',
+				other: 'Löscht das Konto und seine {count} Buchungen.'
 			},
 			deleteButton: 'Konto löschen',
 			deleteConfirm: 'Wirklich endgültig löschen?',
