@@ -1,16 +1,18 @@
 <script lang="ts">
+	import { flushSync } from 'svelte';
 	import { page } from '$app/state';
 	import { goto, pushState } from '$app/navigation';
 	import { api } from '#lib/api.ts';
 	import CategorySelect from '#lib/CategorySelect.svelte';
 	import BudgetMonthMenu from '#lib/BudgetMonthMenu.svelte';
 	import SplitChip from '#lib/SplitChip.svelte';
-	import { partIn, signOf } from '#lib/splits.ts';
+	import { countedCents, partIn, signOf } from '#lib/splits.ts';
 	import TransactionDetail from '#lib/TransactionDetail.svelte';
+	import { MonthPicker, Popover, Select, Switch, type SelectOption } from '#lib/ui/index.ts';
+	import { categoryLabels, dateFormat, money, percent, shiftMonth } from '#lib/format.ts';
+	import { ALL_MONTHS, netSum, parseDirection, parseMonth, type Direction } from '#lib/transactionFilters.ts';
 	import ManualTransactionModal from '#lib/ManualTransactionModal.svelte';
 	import { loadNavCounts } from '#lib/navCounts.svelte.ts';
-	import { MonthPicker, Select, Switch, type SelectOption } from '#lib/ui/index.ts';
-	import { categoryLabels, dateFormat, money, percent } from '#lib/format.ts';
 	import { hasAlias, showsViaMerchant, txName } from '#lib/merchants.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { colorFor } from '#lib/colors.ts';
@@ -18,6 +20,9 @@
 	import Search from '@lucide/svelte/icons/search';
 	import Package from '@lucide/svelte/icons/package';
 	import Check from '@lucide/svelte/icons/check';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import Wand from '@lucide/svelte/icons/wand-sparkles';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
@@ -27,12 +32,13 @@
 	const PAGE = 100;
 	const params = page.url.searchParams;
 
-	let month = $state(params.get('month') ?? '');
+	let month = $state(parseMonth(params));
 	let accountId = $state(params.get('account_id') ?? '');
 	let categoryId = $state<number | null>(params.get('category_id') ? Number(params.get('category_id')) : null);
 	let uncategorized = $state(params.get('uncategorized') === '1');
 	let aiReview = $state(params.get('ai_review') === '1');
 	let q = $state(params.get('q') ?? '');
+	let direction = $state<Direction>(parseDirection(params));
 	// Transfers between own accounts are hidden by default; the choice is remembered per browser
 	const HIDE_KEY = 'budgie.hideTransfers';
 	function storedHide(): boolean {
@@ -53,6 +59,8 @@
 
 	let items = $state<Transaction[]>([]);
 	let total = $state(0);
+	// null until the first response
+	let sums = $state<{ in: string; out: string } | null>(null);
 	let categories = $state<Category[]>([]);
 	let accounts = $state<Account[]>([]);
 	let error = $state('');
@@ -76,12 +84,14 @@
 	let weekday = $derived(dateFormat({ weekday: 'long', day: 'numeric', month: 'long' }));
 	let groups = $derived.by(() => {
 		const out: { date: string; items: Transaction[]; sum: number }[] = [];
+		// Summed in cents, converted at the end
 		for (const tx of items) {
 			let g = out.at(-1);
 			if (!g || g.date !== tx.booking_date) out.push((g = { date: tx.booking_date, items: [], sum: 0 }));
 			g.items.push(tx);
-			g.sum += Number(tx.amount);
+			g.sum += countedCents(tx, filterIds, uncategorized);
 		}
+		for (const g of out) g.sum /= 100;
 		return out;
 	});
 
@@ -101,6 +111,62 @@
 		])
 	]);
 
+	let directionTiles = $derived(
+		(
+			[
+				{ value: '', label: t('transactions.directionAll'), sum: sums && netSum(sums.in, sums.out) },
+				{ value: 'in', label: t('transactions.directionIn'), sum: sums?.in },
+				{ value: 'out', label: t('transactions.directionOut'), sum: sums?.out }
+			] as const
+		).map((tile) => ({ ...tile, text: money(tile.sum) }))
+	);
+	// The longest sum sets the font size of all three
+	let tileChars = $derived(Math.max(...directionTiles.map((tile) => tile.text.length)));
+
+	// Filters behind the "Filter" button that currently narrow (or widen) the list
+	let panelCount = $derived([categoryId !== null, accountId !== '', uncategorized, aiReview, !hideTransfers].filter(Boolean).length);
+	let filtersOpen = $state(false);
+	let filterButton = $state<HTMLButtonElement>();
+	let filterPanel = $state<HTMLDivElement>();
+
+	function toggleFilters() {
+		filtersOpen = !filtersOpen;
+		// The panel is attached to <body>; move the focus into it
+		if (filtersOpen) requestAnimationFrame(() => filterPanel?.focus({ preventScroll: true }));
+	}
+	function closeFilters() {
+		filtersOpen = false;
+		filterButton?.focus();
+	}
+	// A dropdown inside the panel handles its own Escape and stops it from getting here
+	function filtersKey(e: KeyboardEvent) {
+		if (filtersOpen && e.key === 'Escape' && !e.defaultPrevented) {
+			e.preventDefault();
+			closeFilters();
+		}
+	}
+	function resetFilters() {
+		categoryId = null;
+		accountId = '';
+		uncategorized = false;
+		aiReview = false;
+		hideTransfers = true;
+		setHideTransfers(true);
+	}
+
+	// Phones: the search field is behind an icon button and stays visible while it has text
+	let searchOpen = $state(false);
+	let searchInput = $state<HTMLInputElement>();
+	function toggleSearch() {
+		if (searchOpen && !q) {
+			searchOpen = false;
+			return;
+		}
+		// Synchronously, so that focusing still counts as part of the tap (opens the keyboard on iOS)
+		flushSync(() => (searchOpen = true));
+		searchInput?.focus();
+	}
+
 	const filters = () => ({
 		month,
 		account_id: accountId,
@@ -108,19 +174,26 @@
 		uncategorized,
 		ai_review: aiReview,
 		q,
+		direction,
 		hide_transfers: hideTransfers
 	});
 
+	// Number of the newest request that replaces the list; answers of older ones are ignored
+	let newestRequest = 0;
+
 	async function load(append = false) {
+		const request = append ? newestRequest : ++newestRequest;
 		try {
-			const res = await api<{ items: Transaction[]; total: number }>('/transactions', {
+			const res = await api<{ items: Transaction[]; total: number; sum_in: string; sum_out: string }>('/transactions', {
 				params: { ...filters(), limit: PAGE, offset: append ? items.length : 0 }
 			});
+			if (request !== newestRequest) return;
 			items = append ? [...items, ...res.items] : res.items;
 			total = res.total;
+			sums = { in: res.sum_in, out: res.sum_out };
 			error = '';
 		} catch (e) {
-			error = (e as Error).message;
+			if (request === newestRequest) error = (e as Error).message;
 		}
 	}
 
@@ -128,7 +201,7 @@
 		const f = filters();
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, non-reactive value
 		const qs = new URLSearchParams();
-		for (const [k, v] of Object.entries(f)) if (v) qs.set(k, v === true ? '1' : String(v));
+		for (const [k, v] of Object.entries({ ...f, month: f.month || ALL_MONTHS })) if (v) qs.set(k, v === true ? '1' : String(v));
 		goto(`?${qs}`, { replace: true, reset: false });
 		const tx = setTimeout(() => load(), 200);
 		return () => clearTimeout(tx);
@@ -207,16 +280,80 @@
 	</div>
 </div>
 
+<svelte:window onkeydown={filtersKey} />
+
 <div class="card filters">
-	<div class="search">
-		<Search size={18} />
-		<input type="search" bind:value={q} placeholder={t('transactions.searchPlaceholder')} />
+	<div class="bar">
+		<div class="month">
+			<button
+				type="button"
+				class="secondary icon step"
+				disabled={!month}
+				aria-label={t('ui.date.prevMonth')}
+				onclick={() => (month = shiftMonth(month, -1))}
+			>
+				<ChevronLeft size={18} />
+			</button>
+			<MonthPicker bind:value={month} placeholder={t('ui.month.all')} class="month-trigger" />
+			<button
+				type="button"
+				class="secondary icon step"
+				disabled={!month}
+				aria-label={t('ui.date.nextMonth')}
+				onclick={() => (month = shiftMonth(month, 1))}
+			>
+				<ChevronRight size={18} />
+			</button>
+		</div>
+		<div class="search" class:show={searchOpen || q !== ''}>
+			<Search size={18} />
+			<input
+				bind:this={searchInput}
+				type="search"
+				bind:value={q}
+				onfocus={() => (searchOpen = true)}
+				placeholder={t('transactions.searchPlaceholder')}
+				aria-label={t('transactions.search')}
+			/>
+		</div>
+		<button
+			type="button"
+			class="secondary icon search-toggle"
+			class:on={q !== ''}
+			aria-label={t('transactions.search')}
+			aria-expanded={searchOpen || q !== ''}
+			onclick={toggleSearch}
+		>
+			<Search size={18} />
+		</button>
+		<button
+			bind:this={filterButton}
+			type="button"
+			class="secondary filter-button"
+			class:on={panelCount > 0}
+			aria-haspopup="dialog"
+			aria-expanded={filtersOpen}
+			aria-label={panelCount > 0 ? t('transactions.filtersActive', { count: panelCount }) : t('transactions.filters')}
+			onclick={toggleFilters}
+		>
+			<SlidersHorizontal size={17} />
+			<span class="filter-text">{t('transactions.filters')}</span>
+			{#if panelCount > 0}<span class="filter-count"><span class="filter-text">· </span>{panelCount}</span>{/if}
+		</button>
 	</div>
-	<div class="row">
-		<div class="field">{t('common.month')} <MonthPicker bind:value={month} placeholder={t('ui.month.all')} /></div>
-		{#if accounts.length > 1}
-			<div class="field">{t('common.account')} <Select options={accountOptions} bind:value={accountId} label={t('common.account')} /></div>
-		{/if}
+	<div class="tiles" role="radiogroup" aria-label={t('transactions.direction')} style:--chars={tileChars}>
+		{#each directionTiles as tile (tile.value)}
+			<label class="tile" class:on={direction === tile.value}>
+				<input type="radio" class="sr-only" name="direction" checked={direction === tile.value} onchange={() => (direction = tile.value)} />
+				<span class="tile-label">{tile.label}</span>
+				<span class="tile-sum">{tile.text}</span>
+			</label>
+		{/each}
+	</div>
+</div>
+
+<Popover bind:open={filtersOpen} anchor={filterButton} label={t('transactions.filters')} matchWidth={false} minWidth={320}>
+	<div class="filter-panel" role="dialog" aria-label={t('transactions.filters')} tabindex="-1" bind:this={filterPanel}>
 		<div class="field">
 			{t('common.category')}
 			<Select
@@ -227,24 +364,30 @@
 				searchPlaceholder={t('categorySelect.search')}
 			/>
 		</div>
-		<button class="pill" class:on={uncategorized} onclick={() => (uncategorized = !uncategorized)}>
-			{#if uncategorized}<Check size={15} />{/if}
-			{t('transactions.onlyUncategorized')}
-		</button>
-		<button class="pill" class:on={aiReview} onclick={() => (aiReview = !aiReview)} title={t('transactions.aiReviewTitle')}>
-			{#if aiReview}<Check size={15} />{:else}<Wand size={15} />{/if}
-			{t('transactions.aiReview')}
-		</button>
-		<div class="field hide-transfers">
-			<Switch bind:checked={hideTransfers} onchange={setHideTransfers}>{t('transactions.hideTransfers')}</Switch>
+		{#if accounts.length > 1}
+			<div class="field">{t('common.account')} <Select options={accountOptions} bind:value={accountId} label={t('common.account')} /></div>
+		{/if}
+		<Switch bind:checked={hideTransfers} onchange={setHideTransfers}>{t('transactions.hideTransfers')}</Switch>
+		<Switch bind:checked={uncategorized}>{t('transactions.onlyUncategorized')}</Switch>
+		<Switch bind:checked={aiReview} title={t('transactions.aiReviewTitle')}>{t('transactions.aiReview')}</Switch>
+		<div class="filter-foot">
+			<button type="button" class="secondary" onclick={resetFilters}>{t('transactions.resetFilters')}</button>
+			<button type="button" onclick={closeFilters}>{t('transactions.filtersDone')}</button>
 		</div>
 	</div>
-</div>
+</Popover>
 
 {#if error}<div class="error">{error}</div>{/if}
 
 {#if items.length === 0}
-	<div class="card muted">{t('transactions.empty')}</div>
+	<div class="card muted">
+		{t('transactions.empty')}
+		{#if month && sums}
+			<div class="all-months">
+				<button type="button" class="secondary" onclick={() => (month = '')}>{t('transactions.searchAllMonths')}</button>
+			</div>
+		{/if}
+	</div>
 {/if}
 
 {#each groups as g (g.date)}
@@ -345,9 +488,11 @@
 					{/if}
 					<div class="amount sum" class:pos={Number(tx.amount) > 0}>
 						{money(tx.amount)}
-						{#if tx.category_source === 'split' && partIn(tx.splits, filterIds) !== 0}
+						{#if tx.category_source === 'split' && partIn(tx.splits, filterIds, uncategorized) !== 0}
 							<small class="part">
-								{t('split.ofWhich', { amount: money((partIn(tx.splits, filterIds) * signOf(tx.amount)) / 100, tx.currency) })}
+								{t('split.ofWhich', {
+									amount: money((partIn(tx.splits, filterIds, uncategorized) * signOf(tx.amount)) / 100, tx.currency)
+								})}
 							</small>
 						{/if}
 					</div>
@@ -376,9 +521,37 @@
 	}
 	.filters {
 		display: grid;
-		gap: 1rem;
+		gap: 0.75rem;
+	}
+	.bar {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.month {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		min-width: 0;
+	}
+	.step {
+		flex: none;
+		width: 2.75rem;
+		height: 2.75rem;
+	}
+	/* Fixed width, so the arrows do not move when the month name changes */
+	.month :global(.month-trigger) {
+		width: 13rem;
+		height: 2.75rem;
+		justify-content: center;
+		font-weight: 600;
+	}
+	.month :global(.month-trigger .value) {
+		flex: 0 1 auto;
 	}
 	.search {
+		flex: 1;
+		min-width: 0;
 		position: relative;
 		display: flex;
 		align-items: center;
@@ -390,39 +563,154 @@
 	}
 	.search input {
 		width: 100%;
+		height: 2.75rem;
 		padding-left: 2.6rem !important;
 		font-size: 1rem;
 	}
-	.field {
-		flex: 1 1 160px;
-		min-width: 0;
+	.search-toggle {
+		display: none;
 	}
-	/* Sits on the bottom edge like the pills and selects; same height so the switch is centred with them */
-	.field.hide-transfers {
-		flex: 0 0 auto;
-		align-self: flex-end;
-		flex-direction: row;
-		align-items: center;
-		height: 2.56rem; /* = pill height */
+	.filter-button {
+		flex: none;
+		height: 2.75rem;
+		min-width: 2.75rem;
+		padding: 0 1rem;
+		white-space: nowrap;
+	}
+	.filter-button.on,
+	.search-toggle.on {
+		background: var(--accent-soft);
+		color: var(--accent-strong);
+	}
+	.filter-count {
+		white-space: pre;
+		font-variant-numeric: tabular-nums;
+	}
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 0.5rem;
+	}
+	.tile {
+		position: relative;
+		/* The sum below scales with the width of its tile (cqi) */
+		container-type: inline-size;
+		gap: 0.1rem;
+		padding: 0.55rem 0.75rem;
+		border: 1.5px solid transparent;
+		border-radius: var(--radius-sm);
+		background: var(--surface-2);
+		cursor: pointer;
+		user-select: none;
+	}
+	.tile:hover {
+		background: var(--surface-3);
+	}
+	.tile.on {
+		border-color: var(--accent);
+		background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
+		color: var(--accent-strong);
+	}
+	.tile:has(input:focus-visible) {
+		box-shadow: var(--ring);
+	}
+	.tile-sum {
+		color: var(--text);
+		/* Shrinks long amounts to fit instead of clipping them; a tabular character is about 0.62em wide */
+		font-size: min(1.05rem, calc(100cqi / (var(--chars) * 0.62)));
+		font-weight: 650;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		line-height: 1.5rem;
+	}
+	.filter-panel {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		padding: 1rem 1.25rem;
+		outline: none;
+	}
+	.filter-panel > :global(*) {
+		flex: none;
 	}
 	.field :global(.select-trigger) {
 		width: 100%;
 	}
-	.pill {
-		background: var(--surface-2);
-		color: var(--muted);
-		box-shadow: none;
-		font-weight: 550;
-		padding: 0.6rem 1rem;
+	.filter-foot {
+		display: flex;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding-top: 1rem;
+		border-top: 1px solid var(--border);
 	}
-	.pill:hover {
-		background: var(--surface-3);
-		filter: none;
-		box-shadow: none;
+	.filter-foot button {
+		min-height: 2.75rem;
 	}
-	.pill.on {
-		background: var(--accent-soft);
-		color: var(--accent-strong);
+	.all-months {
+		margin-top: 0.75rem;
+	}
+	/* Same breakpoint as the bottom sheet of the Popover */
+	@media (max-width: 640px) {
+		.filters {
+			padding: 0.75rem;
+		}
+		.bar {
+			flex-wrap: wrap;
+			gap: 0.25rem;
+		}
+		.month {
+			flex: 1;
+			gap: 0.15rem;
+		}
+		.step {
+			width: 2.5rem;
+		}
+		.month :global(.month-trigger) {
+			flex: 1;
+			width: auto;
+			padding-inline: 0;
+		}
+		.month :global(.month-trigger .chev) {
+			display: none;
+		}
+		/* Lets the longest month name fit on 360 px */
+		.month :global(.month-trigger .value) {
+			font-size: clamp(0.8rem, 3.8vw, 0.9rem);
+			letter-spacing: -0.01em;
+		}
+		.search {
+			display: none;
+		}
+		.search.show {
+			display: flex;
+			order: 1;
+			flex-basis: 100%;
+			margin-top: 0.25rem;
+		}
+		.search-toggle {
+			display: inline-flex;
+			flex: none;
+			width: 2.75rem;
+			height: 2.75rem;
+		}
+		.filter-button {
+			padding: 0 0.6rem;
+			gap: 0.3rem;
+		}
+		.filter-text {
+			display: none;
+		}
+		.tiles {
+			gap: 0.35rem;
+		}
+		.tile {
+			padding: 0.5rem 0.35rem;
+			text-align: center;
+			align-items: stretch;
+		}
 	}
 	.day {
 		margin-bottom: 1.25rem;

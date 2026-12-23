@@ -156,9 +156,25 @@ export function aggregate(items: { category_id: number | null; cents: number }[]
 	return [...sums].filter(([, cents]) => cents !== 0).map(([category_id, cents]) => ({ category_id, cents }));
 }
 
-/** Cents (signed like the transaction) of the shares that fall into the given categories. */
-export const partIn = (shares: Share[], categoryIds: Set<number>): number =>
-	shares.reduce((sum, s) => sum + (s.category_id !== null && categoryIds.has(s.category_id) ? toCents(s.amount) : 0), 0);
+/**
+ * Signed cents of the shares the list filters ask for: those in the filtered categories and, with
+ * "uncategorized", those without a category.
+ */
+export const partIn = (shares: Share[], categoryIds: Set<number>, uncategorized = false): number =>
+	shares.reduce((sum, s) => sum + ((s.category_id === null ? uncategorized : categoryIds.has(s.category_id)) ? toCents(s.amount) : 0), 0);
+
+/**
+ * What a transaction contributes to a sum of the filtered list, in signed cents (the same rule as
+ * the sums of the backend): a split counts with the matching shares, everything else in full.
+ */
+export function countedCents(
+	tx: { amount: string; category_source: string | null; splits: Share[] },
+	categoryIds: Set<number>,
+	uncategorized: boolean
+): number {
+	const filtered = categoryIds.size > 0 || uncategorized;
+	return filtered && tx.category_source === 'split' ? partIn(tx.splits, categoryIds, uncategorized) : toCents(tx.amount);
+}
 
 /**
  * The category the edit dialog of a manual entry starts with. A split has no single category: empty

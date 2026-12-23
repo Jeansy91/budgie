@@ -3,7 +3,6 @@ import type { Messages } from './de';
 
 const en: Messages = {
 	common: {
-		month: 'Month',
 		account: 'Account',
 		category: 'Category',
 		close: 'Close',
@@ -69,7 +68,17 @@ const en: Messages = {
 		allCategories: 'All categories',
 		allOfMain: 'all',
 		count: { one: '{count} transaction', other: '{count} transactions' },
+		search: 'Search',
+		filters: 'Filters',
+		filtersActive: 'Filters, {count} active',
+		resetFilters: 'Reset',
+		filtersDone: 'Done',
+		searchAllMonths: 'Search all months',
 		searchPlaceholder: 'Search payee, merchant, reference, name or note',
+		direction: 'Direction',
+		directionAll: 'All',
+		directionIn: 'Money in',
+		directionOut: 'Money out',
 		onlyUncategorized: 'Uncategorized only',
 		hideTransfers: 'Hide transfers',
 		aiReviewTitle: 'AI assignments and suggestions nobody has confirmed yet',

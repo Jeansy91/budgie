@@ -378,6 +378,55 @@ def test_shares_go_with_the_transaction(setup):
         assert db.scalars(select(TransactionSplit)).all() == []
 
 
+# --- Sums above the list --------------------------------------------------
+
+
+def sums(client, **params) -> tuple[str, str]:
+    page = client.get("/api/transactions", params={"month": "2026-11", **params}).json()
+    return page["sum_in"], page["sum_out"]
+
+
+def test_sums_count_only_the_filtered_shares(setup):
+    c = cat(setup)
+    r = put_splits(
+        setup,
+        "Markt",
+        share(c["market"], "-25.00"),
+        share(c["drinks"], "-4.00"),
+        share(c["clothes"], "-4.00"),
+        share(c["food"], "3.00"),  # a discount or returned deposit
+    )
+    assert r.status_code == 200, r.text
+    kiosk = tx(setup, "Kiosk")["id"]
+    setup.patch(f"/api/transactions/{kiosk}", json={"category_id": c["market"]})
+
+    assert sums(setup) == ("100.00", "-35.00")
+    # Subcategory: the share of the split plus the whole unsplit booking
+    assert sums(setup, category_id=c["market"]) == ("0", "-30.00")
+    # Main category with its subcategories: the positive share reduces the money out
+    assert sums(setup, category_id=c["food"]) == ("0", "-31.00")
+    assert sums(setup, category_id=c["food"], direction="out") == ("0", "-31.00")
+    assert sums(setup, category_id=c["food"], direction="in") == ("0", "-31.00")
+    assert sums(setup, category_id=c["shopping"]) == ("0", "-4.00")
+
+    for category in (c["food"], c["shopping"]):
+        group = next(g for g in overview(setup)["expense_categories"] if g["category_id"] == category)
+        money_in, money_out = sums(setup, category_id=category)
+        assert Decimal(money_in) + Decimal(money_out) == -Decimal(group["amount"])
+
+
+def test_sums_count_uncategorized_shares(setup):
+    c = cat(setup)
+    split_market(setup)  # -10 market, -20 clothes
+    setup.delete(f"/api/categories/{c['clothes']}")
+    # The uncategorized share plus the whole uncategorized booking
+    assert sums(setup, uncategorized=True) == ("0", "-25.00")
+    assert sums(setup, category_id=c["market"]) == ("0", "-10.00")
+    # Both filters: the split matches both, and shares matching either count
+    assert sums(setup, category_id=c["market"], uncategorized=True) == ("0", "-30.00")
+    assert sums(setup) == ("100.00", "-35.00")
+
+
 # --- Manual entries -------------------------------------------------------
 
 

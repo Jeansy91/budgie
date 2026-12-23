@@ -19,6 +19,7 @@ import {
 	toggleSign,
 	toShares,
 	type Row,
+	countedCents,
 	editableCategory
 } from './splits';
 
@@ -191,5 +192,25 @@ describe('editableCategory', () => {
 		expect(editableCategory({ category_id: 3, category_source: 'split' })).toBeNull();
 		expect(editableCategory({ category_id: 3, category_source: 'manual' })).toBe(3);
 		expect(editableCategory({ category_id: null, category_source: null })).toBeNull();
+	});
+});
+
+describe('countedCents', () => {
+	const share = (category_id: number | null, amount: string) => ({ category_id, amount, description: '' });
+	const split = { amount: '-30.00', category_source: 'split', splits: [share(1, '-25.00'), share(null, '-8.00'), share(2, '3.00')] };
+
+	it('counts the whole amount without a category filter', () => {
+		expect(countedCents(split, new Set(), false)).toBe(-3000);
+	});
+
+	it('counts the matching shares of a split', () => {
+		expect(countedCents(split, new Set([1]), false)).toBe(-2500);
+		expect(countedCents(split, new Set([1, 2]), false)).toBe(-2200);
+		expect(countedCents(split, new Set(), true)).toBe(-800);
+		expect(countedCents(split, new Set([2]), true)).toBe(-500);
+	});
+
+	it('counts unsplit transactions in full', () => {
+		expect(countedCents({ amount: '-4.50', category_source: 'manual', splits: [] }, new Set([1]), false)).toBe(-450);
 	});
 });

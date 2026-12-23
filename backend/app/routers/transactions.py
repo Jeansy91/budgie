@@ -1,8 +1,10 @@
 from datetime import date
+from decimal import Decimal
+from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Query, status
-from sqlalchemy import exists, func, or_, select
+from sqlalchemy import SQLColumnExpression, case, exists, func, or_, select
 from sqlalchemy.orm import Session, aliased, selectinload
 
 from .. import splits
@@ -116,25 +118,28 @@ def list_transactions(
         "and the merchant of a linked PayPal payment",
     ),
     hide_transfers: bool = Query(False, description="Hide transactions in transfer categories"),
+    direction: Literal["in", "out"] | None = Query(
+        None, description="Filter by the sign of the amount: money in (positive) or money out (negative)"
+    ),
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
 ):
     query = select(Transaction).where(Transaction.account_id.in_(visible_account_ids(user)))
     if account_id is not None:
         query = query.where(Transaction.account_id == account_id)
+    # Which shares of a split transaction the category filters ask for
+    share_filters = []
     if month:
         start, end = month_bounds(month)
         # Filter by budget month so the list matches the overview
         query = query.where(Transaction.budget_date >= start, Transaction.budget_date < end)
     if category_id is not None:
         wanted = select(Category.id).where(or_(Category.id == category_id, Category.parent_id == category_id))
-        query = query.where(
-            or_(Transaction.category_id.in_(wanted), splits.has_share(TransactionSplit.category_id.in_(wanted)))
-        )
+        share_filters.append(TransactionSplit.category_id.in_(wanted))
+        query = query.where(or_(Transaction.category_id.in_(wanted), splits.has_share(share_filters[-1])))
     if uncategorized:
-        query = query.where(
-            or_(Transaction.category_id.is_(None), splits.has_share(TransactionSplit.category_id.is_(None)))
-        )
+        share_filters.append(TransactionSplit.category_id.is_(None))
+        query = query.where(or_(Transaction.category_id.is_(None), splits.has_share(share_filters[-1])))
     if ai_review:
         query = query.where(
             or_(
@@ -179,6 +184,29 @@ def list_transactions(
                 ),
             )
         )
+    # Summed before the direction filter, so both sums stay available while one direction is selected.
+    # With a category filter, a split transaction counts only with the shares it asks for, like in the
+    # overview. The sign of the whole transaction decides between in and out, like the direction filter.
+    counted: SQLColumnExpression[Decimal] = Transaction.amount
+    if share_filters:
+        part = (
+            select(func.coalesce(func.sum(TransactionSplit.amount), 0))
+            .where(TransactionSplit.transaction_id == Transaction.id, or_(*share_filters))
+            .correlate(Transaction)
+            .scalar_subquery()
+        )
+        counted = case((Transaction.category_source == CategorySource.split, part), else_=Transaction.amount)
+    matches = query.with_only_columns(Transaction.amount, counted.label("counted")).subquery()
+    sum_in, sum_out = db.execute(
+        select(
+            func.coalesce(func.sum(matches.c.counted).filter(matches.c.amount > 0), 0),
+            func.coalesce(func.sum(matches.c.counted).filter(matches.c.amount < 0), 0),
+        )
+    ).one()
+    if direction == "in":
+        query = query.where(Transaction.amount > 0)
+    elif direction == "out":
+        query = query.where(Transaction.amount < 0)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     items = db.scalars(
         query.options(selectinload(Transaction.splits))
@@ -188,7 +216,7 @@ def list_transactions(
     ).all()
     out = [TransactionOut.model_validate(t) for t in items]
     attach_links(db, out)
-    return TransactionPage(items=out, total=total)
+    return TransactionPage(items=out, total=total, sum_in=sum_in, sum_out=sum_out)
 
 
 @router.post("", response_model=TransactionOut, status_code=201)
