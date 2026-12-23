@@ -9,11 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Transaction list: a clearer filter card. A month stepper starts at the current month (all months stays available), three tiles show the total, money in and money out and filter by direction, and the remaining filters (category, account, transfers, uncategorized, AI review) are behind one "Filter" button. Month and direction are part of the page URL.
+- Manual transactions: record cash payments and other bookings by hand with **New transaction** on the transactions page. They go to a cash account, which is created with the first entry, or to any other account, and are categorized by rules and AI unless a category is chosen. Manual transactions can be edited and deleted in their details; imported ones cannot. A bank import never treats a manual transaction as a duplicate.
 - Categories can be reorganized: the "⋯" menu on the categories page moves a subcategory to another main category ("Move…") or merges a category into another one ("Merge…"). Transactions, rules, AI suggestions and the salary setting of the budget month are kept. Merging main categories moves their subcategories along and combines those with the same name. Transfer detection and the built-in AI examples keep working with moved or merged default categories.
 
 ### Fixed
 
 - Changing the kind (expense, income, transfer) of a main category now recomputes the budget month of the transactions.
+- Large merchant exports such as Amazon's original "Your Orders.zip" no longer fail with "The file is too large". Amazon and PayPal imports accept files up to 2 GB without loading the archive into memory; bank CSV uploads keep the 10 MB limit. The message now names the limit.
 
 ## [0.4.0] - 2026-12-16
 

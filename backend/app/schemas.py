@@ -1,10 +1,10 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from .i18n import category_name
+from .i18n import category_name, t
 from .models import BudgetShift, Category, CategoryKind, CategorySource, RuleField, RuleMatch
 
 
@@ -84,6 +84,7 @@ class AccountOut(ORM):
     bank: str
     currency: str
     shared: bool
+    is_cash: bool
     member_ids: list[int] = []
     balance: Decimal | None = None
     transaction_count: int = 0
@@ -190,6 +191,7 @@ class TransactionOut(ORM):
     purpose: str
     note: str
     custom_name: str | None = None
+    is_manual: bool
     category_id: int | None
     category_source: CategorySource | None
     rule_id: int | None
@@ -244,6 +246,28 @@ class TransactionPage(BaseModel):
     sum_out: Decimal
 
 
+def _not_zero(value: Decimal) -> Decimal:
+    if value == 0:
+        raise ValueError(t("transactions.zero_amount"))
+    return value
+
+
+# Signed amount and payee of a manual transaction; the limits match the database columns
+ManualAmount = Annotated[Decimal, Field(max_digits=12, decimal_places=2), AfterValidator(_not_zero)]
+ManualPayee = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
+
+
+class TransactionIn(BaseModel):
+    """A transaction entered by hand."""
+
+    account_id: int | None = None  # None: the cash account
+    booking_date: date
+    amount: ManualAmount
+    payee: ManualPayee
+    note: str = ""
+    category_id: int | None = None
+
+
 class TransactionPatch(BaseModel):
     category_id: int | None = None
     note: str | None = None
@@ -255,6 +279,11 @@ class TransactionPatch(BaseModel):
     apply_rule: bool = True
     # Budget month: auto = automatic detection, next = following month, same = booking month
     budget_shift: Literal["auto", "next", "same"] | None = None
+    # Only for manual transactions; None = unchanged
+    booking_date: date | None = None
+    amount: ManualAmount | None = None
+    payee: ManualPayee | None = None
+    account_id: int | None = None
 
 
 class TransactionPatchOut(BaseModel):

@@ -88,7 +88,7 @@
 		title={account.name}
 		backHref="/settings/accounts"
 		backLabel={t('settings.sections.accounts')}
-		subtitle={[account.bank, account.iban ? iban(account.iban) : t('import.noIban')].join(' · ')}
+		subtitle={[account.bank, account.iban ? iban(account.iban) : account.is_cash ? '' : t('import.noIban')].filter(Boolean).join(' · ')}
 	/>
 	{#if error}<div class="error">{error}</div>{/if}
 	{#if notice}<div class="ok">{notice}</div>{/if}

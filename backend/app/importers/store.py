@@ -12,6 +12,10 @@ Budgie detects duplicates in two stages:
    same amount on the same day already exists from the other source, the new
    one is treated as already present. Matching is counted per transaction: two
    equal amounts on one day in the CSV cover two in the FinTS sync, no more.
+
+Manually entered transactions (`is_manual`) take no part in the second stage:
+they did not come from the bank, so they must never cause a bank transaction
+with the same day and amount to be skipped.
 """
 
 from __future__ import annotations
@@ -57,6 +61,8 @@ def store_transactions(
             .outerjoin(ImportBatch, ImportBatch.id == Transaction.import_id)
             .where(
                 Transaction.account_id == account.id,
+                # A hand-entered payment is not the bank's copy of one (see module docstring)
+                Transaction.is_manual.is_(False),
                 Transaction.booking_date >= min(p.booking_date for p in parsed),
                 Transaction.booking_date <= max(p.booking_date for p in parsed),
             )

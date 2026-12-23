@@ -4,20 +4,40 @@ from __future__ import annotations
 
 import csv
 import io
+import lzma
 import re
+import tempfile
+import zipfile
+import zlib
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from typing import BinaryIO
 
-MAX_MEMBER_BYTES = 50 * 1024 * 1024  # zip-bomb guard: larger members are skipped
+# Zip-bomb guards
+MAX_MEMBER_BYTES = 50 * 1024 * 1024  # per CSV file; larger ones are skipped
 MAX_ZIP_DEPTH = 2  # ZIP inside ZIP inside ZIP
-MAX_TOTAL_BYTES = 200 * 1024 * 1024  # everything read from one upload
+MAX_TOTAL_BYTES = 200 * 1024 * 1024  # all CSV data read from one upload
+MAX_NESTED_TOTAL_BYTES = 2 * 1024**3  # all nested archives of one upload, unpacked to temporary files
+CHUNK_BYTES = 1024 * 1024
+
+# Raised by zipfile and the decompressors for damaged, encrypted or unsupported archives and members
+_CORRUPT = (zipfile.BadZipFile, zlib.error, lzma.LZMAError, EOFError, NotImplementedError, RuntimeError, OSError)
 
 NO_VALUE = {"", "not available", "not applicable", "n/a", "na", "none", "null"}
 
 
 class UnknownFormatError(ValueError):
     """The upload is not a recognizable order export."""
+
+
+class FileTooLargeError(ValueError):
+    """An uploaded CSV file exceeds `limit` bytes."""
+
+    def __init__(self, limit: int) -> None:
+        super().__init__(f"file is larger than {limit} bytes")
+        self.limit = limit
 
 
 @dataclass
@@ -137,6 +157,89 @@ _UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 def compact(header: str) -> str:
     """Header in comparable form: lowercase, umlauts spelled out, only letters and digits."""
     return re.sub(r"[^a-z0-9]", "", header.strip().lower().translate(_UMLAUTS))
+
+
+# --- ZIP ------------------------------------------------------------------
+
+
+@dataclass
+class _Budget:
+    """Bytes that may still be unpacked from one upload."""
+
+    csv: int
+    nested: int
+
+
+def _unpack(zf: zipfile.ZipFile, info: zipfile.ZipInfo, target: BinaryIO, limit: int) -> tuple[bool, int]:
+    """Copies a member to `target` in chunks, up to `limit` bytes (the header size may lie).
+
+    Returns whether the member was copied completely, and the number of bytes unpacked either way.
+    """
+    size = 0
+    if info.file_size > limit:
+        return False, size
+    try:
+        source = zf.open(info)
+    except _CORRUPT:
+        return False, size
+    with source:
+        while True:
+            try:
+                chunk = source.read(CHUNK_BYTES)
+            except _CORRUPT:
+                return False, size
+            if not chunk:
+                return True, size
+            size += len(chunk)
+            if size > limit:
+                return False, size
+            target.write(chunk)  # errors writing the temporary file are not the archive's fault
+
+
+def _walk_zip(file: BinaryIO, wanted: Callable[[str], bool], depth: int, budget: _Budget) -> list[tuple[str, bytes]]:
+    found: list[tuple[str, bytes]] = []
+    try:
+        zf = zipfile.ZipFile(file)
+    except (*_CORRUPT, ValueError):
+        return found
+    with zf:
+        for info in zf.infolist():
+            if info.is_dir():
+                continue
+            name = info.filename
+            if name.lower().endswith(".zip") and depth < MAX_ZIP_DEPTH:
+                with tempfile.TemporaryFile() as nested:
+                    complete, size = _unpack(zf, info, nested, budget.nested)
+                    budget.nested -= size
+                    if complete:
+                        nested.seek(0)
+                        found += _walk_zip(nested, wanted, depth + 1, budget)
+            elif wanted(name):
+                data = io.BytesIO()
+                complete, size = _unpack(zf, info, data, min(MAX_MEMBER_BYTES, budget.csv))
+                budget.csv -= size
+                if complete:
+                    found.append((name, data.getvalue()))
+    return found
+
+
+def read_upload(upload: bytes | BinaryIO, wanted: Callable[[str], bool]) -> tuple[bool, list[tuple[str, bytes]]]:
+    """Whether the upload is a ZIP, and the files to parse as (name, content).
+
+    From a ZIP (including nested ZIPs) only the members whose name satisfies `wanted` are
+    decompressed. Anything else is taken as a single CSV file (with an empty name).
+    Raises FileTooLargeError if such a plain file is larger than MAX_MEMBER_BYTES.
+    """
+    file = io.BytesIO(upload) if isinstance(upload, bytes) else upload
+    file.seek(0)
+    is_zip = file.read(2) == b"PK"
+    file.seek(0)
+    if is_zip:
+        return True, _walk_zip(file, wanted, 0, _Budget(csv=MAX_TOTAL_BYTES, nested=MAX_NESTED_TOTAL_BYTES))
+    raw = file.read(MAX_MEMBER_BYTES + 1)
+    if len(raw) > MAX_MEMBER_BYTES:
+        raise FileTooLargeError(MAX_MEMBER_BYTES)
+    return False, [("", raw)]
 
 
 # --- CSV ------------------------------------------------------------------

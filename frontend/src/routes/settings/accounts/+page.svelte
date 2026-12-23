@@ -60,7 +60,7 @@
 			{#each g.accounts as a (a.id)}
 				<a class="acc-row" href="/settings/accounts/{a.id}" aria-label={t('settings.accountsPage.open', { name: a.name })}>
 					<strong class="name truncate" title={a.name}>{a.name}</strong>
-					<span class="muted small iban">{a.iban ? iban(a.iban) : t('import.noIban')}</span>
+					<span class="muted small iban">{a.iban ? iban(a.iban) : a.is_cash ? '' : t('import.noIban')}</span>
 					<span class="meta">
 						<span class="muted small count">{t('transactions.count', { count: a.transaction_count })}</span>
 						<span class="badge vis" class:accent={a.shared} title={visibility(a)}><span class="truncate">{visibility(a)}</span></span>

@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import os
 import zipfile
 from datetime import date
 from decimal import Decimal
@@ -12,6 +13,7 @@ from sqlalchemy import select
 from app.db import SessionLocal
 from app.importers.common import ParsedTransaction
 from app.importers.store import store_transactions
+from app.merchants import common
 from app.merchants.amazon import UnknownFormatError, parse_date, parse_export, parse_number
 from app.models import Account, Household, MerchantAccount, MerchantOrder, MerchantOrderItem, User
 
@@ -151,9 +153,7 @@ def test_parse_zip_uppercase_names_and_plain_order_history():
 
 
 def test_zip_member_too_large_is_skipped(monkeypatch):
-    from app.merchants import amazon
-
-    monkeypatch.setattr(amazon, "MAX_MEMBER_BYTES", 10)
+    monkeypatch.setattr(common, "MAX_MEMBER_BYTES", 10)
     with pytest.raises(UnknownFormatError):
         parse_export(make_zip({"Retail.OrderHistory.1.csv": OLD_CSV}))
 
@@ -165,6 +165,63 @@ def test_zip_member_too_large_is_skipped(monkeypatch):
 def test_parse_unknown_format(raw):
     with pytest.raises(UnknownFormatError):
         parse_export(raw)
+
+
+def test_nested_zip_larger_than_the_member_limit_is_read(monkeypatch):
+    inner = make_zip({"Retail.OrderHistory.1.csv": NEW_CSV, "padding.bin": os.urandom(20_000)})
+    monkeypatch.setattr(common, "MAX_MEMBER_BYTES", 10_000)
+    assert len(inner) > common.MAX_MEMBER_BYTES
+    assert len(parse_export(make_zip({}, nested={"Your Orders.zip": inner})).orders) == 1
+
+
+@pytest.mark.parametrize("budget", ["one archive", "both archives"])
+def test_nested_zips_over_the_budget_are_skipped(monkeypatch, budget):
+    first = make_zip({"Retail.OrderHistory.1.csv": NEW_CSV})
+    second = make_zip({"Retail.OrderHistory.2.csv": OLD_CSV})
+    outer = make_zip({}, nested={"first.zip": first, "second.zip": second})
+    limit = len(first) if budget == "one archive" else len(first) + len(second)
+    monkeypatch.setattr(common, "MAX_NESTED_TOTAL_BYTES", limit)
+    assert len(parse_export(outer).orders) == (1 if budget == "one archive" else 3)
+
+
+def test_total_csv_budget(monkeypatch):
+    raw = make_zip({"Retail.OrderHistory.1.csv": NEW_CSV, "Retail.OrderHistory.2.csv": OLD_CSV})
+    monkeypatch.setattr(common, "MAX_TOTAL_BYTES", len(NEW_CSV.encode()))
+    assert len(parse_export(raw).orders) == 1
+
+
+def test_irrelevant_members_are_not_decompressed(monkeypatch):
+    opened = []
+    original = zipfile.ZipFile.open
+
+    def spy(self, member, mode="r", *args, **kwargs):
+        if mode == "r":
+            opened.append(member.filename)
+        return original(self, member, mode, *args, **kwargs)
+
+    raw = make_zip({"Photos/video.mp4": bytes(1_000_000), "other.csv": "a,b\n", "Order History.csv": NEW_CSV})
+    monkeypatch.setattr(zipfile.ZipFile, "open", spy)
+    assert len(parse_export(io.BytesIO(raw)).orders) == 1
+    assert opened == ["Order History.csv"]
+
+
+@pytest.mark.parametrize("name", ["Retail.OrderHistory.1.csv", "Your Orders.zip"])
+def test_corrupt_member_is_skipped(name):
+    content = make_zip({"Retail.OrderHistory.2.csv": OLD_CSV}) if name.endswith(".zip") else OLD_CSV.encode()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(name, content)
+        zf.writestr("Order History.csv", NEW_CSV)
+    raw = bytearray(buf.getvalue())
+    start = 30 + len(name)  # compressed data of the first member, after its local file header
+    raw[start : start + 8] = b"\xff" * 8
+    assert [o.order_number for o in parse_export(bytes(raw)).orders] == ["333-3333333-3333333"]
+
+
+def test_oversized_plain_csv(monkeypatch):
+    monkeypatch.setattr(common, "MAX_MEMBER_BYTES", 10)
+    with pytest.raises(common.FileTooLargeError):
+        parse_export(OLD_CSV.encode())
 
 
 # --- Helpers for DB and API tests -----------------------------------------
@@ -451,8 +508,36 @@ def test_import_unknown_format(admin, merchant):
 def test_import_too_large(admin, merchant, monkeypatch):
     from app.config import get_settings
 
-    monkeypatch.setattr(get_settings(), "max_upload_bytes", 10)
-    assert upload(admin, merchant, OLD_CSV.encode()).status_code == 413
+    monkeypatch.setattr(get_settings(), "max_merchant_upload_bytes", 10)
+    r = upload(admin, merchant, OLD_CSV.encode())
+    assert r.status_code == 413
+    assert r.json()["detail"] == "Datei ist zu groß (maximal 10 B)"
+
+
+def test_import_oversized_plain_csv(admin, merchant, monkeypatch):
+    monkeypatch.setattr(common, "MAX_MEMBER_BYTES", 1024)
+    r = admin.post(
+        f"/api/merchants/{merchant}/import",
+        files={"file": ("orders.csv", OLD_CSV.encode())},
+        headers={"Accept-Language": "en"},
+    )
+    assert r.status_code == 413
+    assert r.json()["detail"] == "The file is too large (maximum 1 KB)"
+
+
+def test_import_archive_larger_than_the_csv_upload_limit(admin, merchant, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "max_upload_bytes", 1024)
+    # Incompressible padding, large enough to be spooled to disk by the multipart parser
+    raw = make_zip({"Photos/video.mp4": os.urandom(2 * 1024 * 1024), "Retail.OrderHistory.1.csv": OLD_CSV})
+    r = upload(admin, merchant, raw, "Your Orders.zip")
+    assert r.status_code == 200, r.text
+    assert r.json()["orders_new"] == 2
+    # Bank CSV uploads keep the smaller limit
+    r = admin.post("/api/imports/csv/preview", files={"file": ("bank.csv", bytes(1025))})
+    assert r.status_code == 413
+    assert r.json()["detail"] == "Datei ist zu groß (maximal 1 KB)"
 
 
 def test_order_search(admin, merchant):

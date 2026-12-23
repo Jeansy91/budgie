@@ -17,18 +17,14 @@ notes are never looked at, let alone stored.
 
 from __future__ import annotations
 
-import io
 import re
-import zipfile
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from typing import BinaryIO
 
 from .common import (
-    MAX_MEMBER_BYTES,
-    MAX_TOTAL_BYTES,
-    MAX_ZIP_DEPTH,
     ParsedExport,
     ParsedItem,
     ParsedOrder,
@@ -38,6 +34,7 @@ from .common import (
     parse_date,
     parse_number,
     read_rows,
+    read_upload,
     slash_order,
 )
 
@@ -162,48 +159,19 @@ def _rows_of(raw: bytes) -> list[_Row] | None:
     return out
 
 
-# --- ZIP ------------------------------------------------------------------
-
-
-def _csv_files(raw: bytes, depth: int, budget: list[int]) -> list[bytes]:
-    """All CSV files in a ZIP, including nested ZIPs. Nothing is written to disk."""
-    found: list[bytes] = []
-    try:
-        zf = zipfile.ZipFile(io.BytesIO(raw))
-    except zipfile.BadZipFile:
-        return found
-    with zf:
-        for info in zf.infolist():
-            name = info.filename.lower()
-            is_zip = name.endswith(".zip") and depth < MAX_ZIP_DEPTH
-            if info.is_dir() or info.file_size > MAX_MEMBER_BYTES or budget[0] <= 0:
-                continue
-            if not (is_zip or name.endswith(".csv")):
-                continue
-            try:
-                with zf.open(info) as f:
-                    data = f.read(MAX_MEMBER_BYTES + 1)  # the header size may lie
-            except (zipfile.BadZipFile, NotImplementedError, RuntimeError, OSError):
-                continue
-            if len(data) > MAX_MEMBER_BYTES:
-                continue
-            budget[0] -= len(data)
-            found += _csv_files(data, depth + 1, budget) if is_zip else [data]
-    return found
-
-
 # --- Entry point ----------------------------------------------------------
 
 
-def parse_export(raw: bytes) -> ParsedExport:
+def parse_export(upload: bytes | BinaryIO) -> ParsedExport:
     """Payments (and refunds) from a PayPal activity CSV or a ZIP containing it.
 
-    Raises UnknownFormatError if no activity report can be recognized.
+    Raises UnknownFormatError if no activity report can be recognized, and
+    FileTooLargeError for an oversized CSV file.
     """
-    files = _csv_files(raw, 0, [MAX_TOTAL_BYTES]) if raw[:2] == b"PK" else [raw]
+    _, files = read_upload(upload, lambda name: name.lower().endswith(".csv"))
     rows: list[_Row] = []
     recognized = False
-    for data in files:
+    for _, data in files:
         parsed = _rows_of(data)
         if parsed is not None:
             recognized = True
