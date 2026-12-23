@@ -20,7 +20,7 @@
 <a class="row-link" href="/accounts/{account.id}" aria-label={t('accountsPage.open', { name: account.name })}>
 	<span class="who">
 		<strong class="clamp-2" title={account.name}>{account.name}</strong>
-		<span class="muted small iban">{account.iban ? iban(account.iban) : t('accountsPage.noIban')}</span>
+		<span class="muted small iban">{account.iban ? iban(account.iban) : account.is_cash ? '' : t('accountsPage.noIban')}</span>
 		<span class="muted small under truncate">{visibility}</span>
 	</span>
 	<span class="badge vis" class:accent={account.shared} title={visibility}><span class="truncate">{visibility}</span></span>

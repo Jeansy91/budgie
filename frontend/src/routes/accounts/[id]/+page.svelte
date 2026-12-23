@@ -88,7 +88,9 @@
 		title={account.name}
 		backHref="/accounts"
 		backLabel={t('accountsPage.title')}
-		subtitle={[account.bank, account.iban ? iban(account.iban) : t('accountsPage.noIban')].join(' · ')}
+		subtitle={[account.bank, account.iban ? iban(account.iban) : account.is_cash ? '' : t('accountsPage.noIban')]
+			.filter(Boolean)
+			.join(' · ')}
 	/>
 	{#if error}<div class="error">{error}</div>{/if}
 	{#if notice}<div class="ok">{notice}</div>{/if}

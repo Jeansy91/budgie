@@ -12,7 +12,8 @@ const acc = (id: number, name: string, bank: string): Account => ({
 	member_ids: [],
 	balance: null,
 	transaction_count: 0,
-	bank_connection_id: null
+	bank_connection_id: null,
+	is_cash: false
 });
 
 describe('groupAccountsByBank', () => {

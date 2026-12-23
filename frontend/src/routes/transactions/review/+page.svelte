@@ -324,7 +324,7 @@
 {/if}
 
 {#if detailId !== null}
-	<TransactionDetail id={detailId} {categories} onclose={() => history.back()} onchange={refresh} onreload={refresh} />
+	<TransactionDetail id={detailId} {categories} {accounts} onclose={() => history.back()} onchange={refresh} onreload={refresh} />
 {/if}
 
 <style>

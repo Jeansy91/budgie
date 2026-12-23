@@ -3,18 +3,20 @@
 	Desktop: side panel on the right. Mobile (narrower than 760 px): bottom sheet.
 	Shows every stored field and offers the actions that belong to one
 	transaction: change the category, override the budget month, edit the custom
-	name and the note, and create a rule from it.
+	name and the note, and create a rule from it. Entries recorded by hand can
+	also be edited and deleted.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, confirmOrderLink, linkOrder, listMerchants, removeOrderLink, searchMerchantOrders, transactionOrders } from './api';
 	import CategorySelect from './CategorySelect.svelte';
+	import ManualTransactionModal from './ManualTransactionModal.svelte';
 	import { Popover, RadioGroup, Select, Switch, type SelectOption } from './ui';
 	import { hasAlias, linkedMerchant, orderSearchAmount, orderSectionTitleKey, showOrderSection, sortLinks, txName } from './merchants';
 	import { avatarColor, initials } from './colors';
 	import { categoryLabels, dateFormat, dateTime, day, money, monthLabel, percent, shiftMonth } from './format';
 	import { t } from './i18n/index.svelte';
-	import type { Category, MerchantOrderSummary, Rule, Transaction, TransactionDetail, TransactionOrderLink } from './types';
+	import type { Account, Category, MerchantOrderSummary, Rule, Transaction, TransactionDetail, TransactionOrderLink } from './types';
 	import X from '@lucide/svelte/icons/x';
 	import Check from '@lucide/svelte/icons/check';
 	import Hand from '@lucide/svelte/icons/hand';
@@ -28,20 +30,26 @@
 	import FileSpreadsheet from '@lucide/svelte/icons/file-spreadsheet';
 	import Package from '@lucide/svelte/icons/package';
 	import Search from '@lucide/svelte/icons/search';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import PencilLine from '@lucide/svelte/icons/pencil-line';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 
 	let {
 		id,
 		categories,
+		accounts,
 		onclose,
 		onchange,
 		onreload
 	}: {
 		id: number;
 		categories: Category[];
+		accounts: Account[];
 		onclose: () => void;
 		/** The transaction changed (category, budget month, custom name, note) */
 		onchange?: (tx: Transaction) => void;
-		/** Other transactions may have changed too (a rule was applied) */
+		/** The list may have changed (a rule was applied, a manual entry was edited or deleted) */
 		onreload?: () => void;
 	} = $props();
 
@@ -71,6 +79,8 @@
 		ruleOpen = false;
 		links = [];
 		searchOpen = false;
+		editing = false;
+		confirmingDelete = false;
 		loadLinks();
 		load();
 	});
@@ -93,6 +103,8 @@
 		if (e.key !== 'Escape') return;
 		// A dropdown of the panel is open: let it close first
 		if (document.querySelector('body > .layer')) return;
+		// The dialog on top handles Escape itself (it may already be gone when this runs)
+		if (e.defaultPrevented || document.querySelector('body > .modal-overlay')) return;
 		onclose();
 	}
 
@@ -107,6 +119,35 @@
 		} catch (e) {
 			error = (e as Error).message;
 		}
+	}
+
+	// --- Entries recorded by hand ----------------------------------------------
+	let editing = $state(false);
+	let confirmingDelete = $state(false);
+	let deleting = $state(false);
+	// The panel may be closed while a request runs; closing it twice would leave the page
+	let mounted = true;
+	onMount(() => () => (mounted = false));
+
+	async function edited(updated: Transaction) {
+		editing = false;
+		await load();
+		onchange?.(updated);
+		onreload?.();
+	}
+
+	async function remove() {
+		if (!tx) return;
+		deleting = true;
+		try {
+			await api(`/transactions/${tx.id}`, { method: 'DELETE' });
+			onreload?.();
+			if (mounted) onclose();
+		} catch (e) {
+			error = (e as Error).message;
+			confirmingDelete = false;
+		}
+		deleting = false;
 	}
 
 	// --- Category -----------------------------------------------------------
@@ -349,9 +390,11 @@
 	let longDay = $derived(dateFormat({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
 	let counterpartLabel = $derived(tx && Number(tx.amount) > 0 ? t('detail.payer') : t('detail.payee'));
 	let hasSepa = $derived(!!tx && !!(tx.counterparty_iban || tx.counterparty_bic || tx.mandate_id || tx.creditor_id || tx.end_to_end_ref));
-	let sourceName = $derived(
-		!tx?.import_batch ? t('detail.sourceUnknown') : tx.import_batch.source === 'fints' ? t('detail.sourceFints') : t('detail.sourceCsv')
-	);
+	let sourceName = $derived.by(() => {
+		if (tx?.is_manual) return t('detail.sourceManual');
+		if (!tx?.import_batch) return t('detail.sourceUnknown');
+		return tx.import_batch.source === 'fints' ? t('detail.sourceFints') : t('detail.sourceCsv');
+	});
 </script>
 
 <svelte:window {onkeydown} />
@@ -391,6 +434,27 @@
 					<span class="big amount" class:pos={Number(tx.amount) > 0}>{money(tx.amount)}</span>
 					{#if tx.booking_text}<span class="chip">{tx.booking_text}</span>{/if}
 				</div>
+
+				{#if tx.is_manual}
+					<div class="entry-actions">
+						{#if confirmingDelete}
+							<p class="delete-question"><CircleAlert size={16} /> {t('manual.deleteConfirm')}</p>
+							<button class="danger" type="button" onclick={remove} disabled={deleting}>{t('manual.deleteYes')}</button>
+							<button class="secondary" type="button" onclick={() => (confirmingDelete = false)} disabled={deleting}>
+								{t('common.cancel')}
+							</button>
+						{:else}
+							<button class="secondary" type="button" onclick={() => (editing = true)}>
+								<Pencil size={15} />
+								{t('manual.edit')}
+							</button>
+							<button class="danger" type="button" onclick={() => (confirmingDelete = true)}>
+								<Trash2 size={15} />
+								{t('common.delete')}
+							</button>
+						{/if}
+					</div>
+				{/if}
 
 				<!-- Category -->
 				<section>
@@ -663,13 +727,19 @@
 						</dd>
 						<dt>{t('detail.source')}</dt>
 						<dd class="source">
-							{#if tx.import_batch?.source === 'fints'}<CloudDownload size={15} />{:else}<FileSpreadsheet size={15} />{/if}
+							{#if tx.is_manual}
+								<PencilLine size={15} />
+							{:else if tx.import_batch?.source === 'fints'}
+								<CloudDownload size={15} />
+							{:else}
+								<FileSpreadsheet size={15} />
+							{/if}
 							<span>
 								{sourceName}
 								{#if tx.import_batch?.filename}<span class="faint">{tx.import_batch.filename}</span>{/if}
 							</span>
 						</dd>
-						<dt>{t('detail.importedAt')}</dt>
+						<dt>{tx.is_manual ? t('detail.enteredAt') : t('detail.importedAt')}</dt>
 						<dd>{dateTime(tx.import_batch?.created_at ?? tx.created_at)}</dd>
 					</dl>
 					{#if !hasSepa && tx.import_batch?.source === 'ing_csv'}
@@ -680,31 +750,33 @@
 				</section>
 
 				<!-- Custom name -->
-				<section>
-					<h3><label for="tx-custom-name">{t('detail.customName')}</label></h3>
-					<div class="name-field">
-						<input
-							id="tx-custom-name"
-							type="text"
-							maxlength="255"
-							placeholder={t('detail.customNamePlaceholder')}
-							bind:value={customName}
-							onblur={saveCustomName}
-							onkeydown={nameKeydown}
-						/>
-						{#if customName}
-							<button
-								class="ghost icon clear"
-								type="button"
-								onclick={clearCustomName}
-								aria-label={t('detail.clearCustomName')}
-								title={t('detail.clearCustomName')}
-							>
-								<X size={16} />
-							</button>
-						{/if}
-					</div>
-				</section>
+				{#if !tx.is_manual || tx.custom_name}
+					<section>
+						<h3><label for="tx-custom-name">{t('detail.customName')}</label></h3>
+						<div class="name-field">
+							<input
+								id="tx-custom-name"
+								type="text"
+								maxlength="255"
+								placeholder={t('detail.customNamePlaceholder')}
+								bind:value={customName}
+								onblur={saveCustomName}
+								onkeydown={nameKeydown}
+							/>
+							{#if customName}
+								<button
+									class="ghost icon clear"
+									type="button"
+									onclick={clearCustomName}
+									aria-label={t('detail.clearCustomName')}
+									title={t('detail.clearCustomName')}
+								>
+									<X size={16} />
+								</button>
+							{/if}
+						</div>
+					</section>
+				{/if}
 
 				<!-- Note -->
 				<section>
@@ -759,6 +831,15 @@
 		</div>
 	</div>
 </div>
+
+<ManualTransactionModal
+	open={editing}
+	transaction={editing && tx ? { ...tx, note } : null}
+	{accounts}
+	{categories}
+	onclose={() => (editing = false)}
+	onsaved={edited}
+/>
 
 <style>
 	.tx-layer {
@@ -882,6 +963,23 @@
 		font: inherit;
 		color: inherit;
 		margin: 0;
+	}
+	.entry-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.25rem;
+	}
+	.delete-question {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		width: 100%;
+		margin: 0;
+		color: var(--expense);
+		font-weight: 600;
+		font-size: 0.9rem;
 	}
 	.cat-select :global(.select-trigger) {
 		width: 100%;

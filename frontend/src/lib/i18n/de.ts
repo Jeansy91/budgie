@@ -96,7 +96,25 @@ const de = {
 		confirm: 'Zuordnung bestätigen',
 		loadMore: 'Weitere laden'
 	},
+	manual: {
+		new: 'Neue Buchung',
+		editTitle: 'Buchung bearbeiten',
+		direction: 'Art der Buchung',
+		amount: 'Betrag',
+		amountInvalid: 'Gib einen Betrag über 0 ein, z. B. 12,50.',
+		description: 'Beschreibung',
+		date: 'Datum',
+		newCashAccount: 'Bargeld (wird angelegt)',
+		categoryAuto: 'Wird automatisch zugeordnet',
+		cashHint:
+			'Markiere Bargeldabhebungen am Automaten in ihren Details als Umbuchung. Sonst zählt das Geld doppelt: einmal als Abhebung, einmal als Barausgabe.',
+		edit: 'Bearbeiten',
+		deleteConfirm: 'Wirklich endgültig löschen?',
+		deleteYes: 'Ja, löschen'
+	},
 	detail: {
+		sourceManual: 'Manuell erfasst',
+		enteredAt: 'Erfasst am',
 		bookingMonthNote: 'Buchungsmonat',
 		nextMonthNote: 'Folgemonat',
 		ruleCreatedLater: 'Regel angelegt. Sie gilt ab dem nächsten Import.',
@@ -673,6 +691,7 @@ const de = {
 		lastFetched: 'zuletzt abgerufen {when}',
 		neverFetched: 'noch nicht abgerufen',
 		perCsv: 'Per CSV-Datei',
+		byHand: 'Von Hand erfasst',
 		notYourConnection: 'Nicht mit einem Bankzugang von dir verbunden',
 		noAccountsYet: 'Noch keine Konten. Sie erscheinen nach dem ersten Abruf.',
 		start: {

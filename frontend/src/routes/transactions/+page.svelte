@@ -6,6 +6,8 @@
 	import BudgetMonthMenu from '#lib/BudgetMonthMenu.svelte';
 	import TransactionDetail from '#lib/TransactionDetail.svelte';
 	import TransactionTabs from '#lib/TransactionTabs.svelte';
+	import ManualTransactionModal from '#lib/ManualTransactionModal.svelte';
+	import { loadNavCounts } from '#lib/navCounts.svelte.ts';
 	import { MonthPicker, Select, Switch, type SelectOption } from '#lib/ui/index.ts';
 	import { categoryLabels, dateFormat, money, percent } from '#lib/format.ts';
 	import { avatarName, hasAlias, showsViaMerchant, txName } from '#lib/merchants.ts';
@@ -16,6 +18,7 @@
 	import Check from '@lucide/svelte/icons/check';
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import Wand from '@lucide/svelte/icons/wand-sparkles';
+	import Plus from '@lucide/svelte/icons/plus';
 	import type { Account, Category, Transaction } from '#lib/types.ts';
 
 	const PAGE = 100;
@@ -75,7 +78,8 @@
 	});
 
 	api<Category[]>('/categories').then((c) => (categories = c));
-	api<Account[]>('/accounts').then((a) => (accounts = a));
+	const loadAccounts = () => api<Account[]>('/accounts').then((a) => (accounts = a));
+	loadAccounts();
 
 	let accountOptions = $derived<SelectOption<string>[]>([
 		{ value: '', label: t('transactions.allAccounts') },
@@ -169,6 +173,19 @@
 		const item = items.find((x) => x.id === n.id);
 		if (item) Object.assign(item, n);
 	}
+
+	// Recording by hand
+	let adding = $state(false);
+	/** Entries were added, changed or removed; the cash account may be new */
+	function entriesChanged() {
+		load();
+		loadAccounts().catch((e) => (error = (e as Error).message));
+		loadNavCounts();
+	}
+	function added() {
+		adding = false;
+		entriesChanged();
+	}
 </script>
 
 <div class="page-head">
@@ -176,7 +193,10 @@
 		<span class="eyebrow">{t('transactions.allAccounts')}</span>
 		<h1>{t('nav.transactions')}</h1>
 	</div>
-	<span class="badge">{t('transactions.count', { count: total })}</span>
+	<div class="head-actions">
+		<span class="badge">{t('transactions.count', { count: total })}</span>
+		<button type="button" onclick={() => (adding = true)}><Plus size={17} /> {t('manual.new')}</button>
+	</div>
 </div>
 
 <TransactionTabs />
@@ -263,7 +283,7 @@
 							<!-- eslint-disable-next-line svelte/no-useless-mustaches -- explicit separator string keeps its surrounding spaces -->
 							{tx.booking_text}{#if tx.purpose}{' · '}{tx.purpose}{/if}
 							<!-- eslint-disable-next-line svelte/no-useless-mustaches -- explicit separator string keeps its surrounding spaces -->
-							{#if accounts.length > 1}{' · '}{accountNames.get(tx.account_id)}{/if}
+							{#if accounts.length > 1}{tx.booking_text || tx.purpose ? ' · ' : ''}{accountNames.get(tx.account_id)}{/if}
 						</div>
 					</div>
 					{#if tx.category_id === null && tx.suggested_category_id !== null}
@@ -317,10 +337,18 @@
 {/if}
 
 {#if detailId !== null}
-	<TransactionDetail id={detailId} {categories} onclose={closeDetail} onchange={detailChanged} onreload={() => load()} />
+	<TransactionDetail id={detailId} {categories} {accounts} onclose={closeDetail} onchange={detailChanged} onreload={entriesChanged} />
 {/if}
 
+<ManualTransactionModal open={adding} {accounts} {categories} onclose={() => (adding = false)} onsaved={added} />
+
 <style>
+	.head-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+	}
 	.filters {
 		display: grid;
 		gap: 1rem;

@@ -115,8 +115,12 @@
 		)
 	);
 	const otherBanks = $derived(groupAccountsByBank(split.others));
-	const otherStatus = (list: Account[]) =>
-		t(list.some((a) => a.bank_connection_id !== null) ? 'accountsPage.notYourConnection' : 'accountsPage.perCsv');
+	/** Accounts a CSV file can be imported into: cash accounts are filled by hand only */
+	const importable = (list: Account[]) => list.filter((a) => !a.is_cash);
+	const otherStatus = (list: Account[]) => {
+		if (!importable(list).length) return t('accountsPage.byHand');
+		return t(list.some((a) => a.bank_connection_id !== null) ? 'accountsPage.notYourConnection' : 'accountsPage.perCsv');
+	};
 
 	export function openAdd() {
 		modalError = '';
@@ -428,19 +432,22 @@
 
 {#if loaded && ready}
 	{#each otherBanks as g (g.bank)}
+		{@const targets = importable(g.accounts)}
 		<BankCard title={g.bank} accounts={g.accounts} {users}>
 			{#snippet status()}
 				<span class="muted small">{otherStatus(g.accounts)}</span>
 			{/snippet}
 			{#snippet actions()}
-				<button
-					type="button"
-					class="secondary main"
-					aria-label={`${t('accountsPage.upload')}: ${g.bank}`}
-					onclick={() => onupload(g.accounts.length === 1 ? g.accounts[0].id : undefined)}
-				>
-					<Upload size={18} /> <span>{t('accountsPage.upload')}</span>
-				</button>
+				{#if targets.length}
+					<button
+						type="button"
+						class="secondary main"
+						aria-label={`${t('accountsPage.upload')}: ${g.bank}`}
+						onclick={() => onupload(targets.length === 1 ? targets[0].id : undefined)}
+					>
+						<Upload size={18} /> <span>{t('accountsPage.upload')}</span>
+					</button>
+				{/if}
 			{/snippet}
 		</BankCard>
 	{/each}

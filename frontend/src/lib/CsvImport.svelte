@@ -31,7 +31,10 @@
 
 	const accountOptions = $derived<SelectOption<string>[]>([
 		{ value: '', label: t('import.autoAccount') },
-		...accounts.map((a) => ({ value: String(a.id), label: a.name, hint: a.iban ? '…' + a.iban.slice(-4) : undefined }))
+		// Cash accounts are filled by hand only
+		...accounts
+			.filter((a) => !a.is_cash)
+			.map((a) => ({ value: String(a.id), label: a.name, hint: a.iban ? '…' + a.iban.slice(-4) : undefined }))
 	]);
 	let accountId = $state(untrack(() => (preselect ? String(preselect) : '')));
 	let results = $state<{ name: string; result?: ImportResult; error?: string }[]>([]);
