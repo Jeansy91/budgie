@@ -229,6 +229,27 @@ const de = {
 		split: 'aufgeteilt',
 		transferTitle: 'Automatisch als Umbuchung zwischen eigenen Konten erkannt'
 	},
+	payeeLogo: {
+		edit: 'Logo ändern',
+		title: 'Eigenes Logo',
+		household: 'Gilt für den ganzen Haushalt.',
+		preview: 'Vorschau des neuen Logos',
+		unsaved: 'Noch nicht gespeichert',
+		website: 'Website',
+		websitePlaceholder: 'beispiel.de',
+		fetch: 'Logo holen',
+		fetching: 'Wird geholt …',
+		fetchHint: 'Der Budgie-Server ruft die Website dafür einmal auf.',
+		upload: 'Bild hochladen',
+		pattern: 'Gilt für Empfänger mit',
+		match: 'Passt zu dieser Buchung',
+		noMatch: 'Passt nicht zu dieser Buchung',
+		tooShort: 'Mindestens 2 Buchstaben oder Ziffern',
+		shadowed: 'Das genauere Logo für „{pattern}“ hat hier weiter Vorrang',
+		remove: 'Eigenes Logo entfernen',
+		tooLarge: 'Das Bild ist größer als 5 MB',
+		unreadable: 'Das Bild lässt sich nicht lesen. Möglich sind PNG, JPEG, WebP, GIF, ICO und SVG.'
+	},
 	budgetMenu: {
 		auto: 'Automatisch',
 		autoHint: 'Gehalt zum Monatsende zählt für den Folgemonat',

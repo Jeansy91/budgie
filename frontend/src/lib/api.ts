@@ -9,6 +9,7 @@ import type {
 	Receipt,
 	Share,
 	Transaction,
+	PayeeLogo,
 	TransactionBrief,
 	TransactionOrderLink
 } from './types';
@@ -166,3 +167,19 @@ export interface ReceiptItemInput {
 
 export const saveReceiptItems = (id: number, items: ReceiptItemInput[]) =>
 	api<{ receipt: Receipt; transaction: Transaction }>(`/receipts/${id}/items`, { method: 'PUT', body: { items } });
+
+// --- Own payee logos -----------------------------------------------------------------------------
+
+/** The server fetches the icon of the website; nothing is stored. `image` is the file as base64. */
+export const fetchPayeeLogo = (website: string) =>
+	api<{ image: string; media_type: string; source_host: string }>('/payee-logos/fetch', { method: 'POST', body: { website } });
+
+export function savePayeeLogo(pattern: string, file: Blob, sourceHost: string | null) {
+	const form = new FormData();
+	form.append('pattern', pattern);
+	form.append('file', file, 'logo');
+	if (sourceHost) form.append('source_host', sourceHost);
+	return api<PayeeLogo>('/payee-logos', { method: 'POST', form });
+}
+
+export const deletePayeeLogo = (id: number) => api<void>(`/payee-logos/${id}`, { method: 'DELETE' });

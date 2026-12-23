@@ -25,7 +25,7 @@
 	import ManualTransactionModal from './ManualTransactionModal.svelte';
 	import { Popover, RadioGroup, Select, Switch, type SelectOption } from './ui';
 	import { hasAlias, linkedMerchant, orderSearchAmount, orderSectionTitleKey, showOrderSection, sortLinks, txName } from './merchants';
-	import { avatarColor, initials } from './colors';
+	import LogoButton from './LogoButton.svelte';
 	import { categoryLabels, dateFormat, dateTime, day, money, monthLabel, percent, shiftMonth } from './format';
 	import { t } from './i18n/index.svelte';
 	import type { Account, Category, MerchantOrderSummary, Rule, Transaction, TransactionDetail, TransactionOrderLink } from './types';
@@ -448,9 +448,7 @@
 		<div class="grip" aria-hidden="true"></div>
 		<header>
 			{#if tx}
-				<span class="avatar" style:background={avatarColor(tx.linked_merchant || tx.payee || tx.booking_text)}>
-					{initials(tx.linked_merchant || tx.payee || tx.booking_text)}
-				</span>
+				<LogoButton {tx} />
 				<div class="title">
 					<h2 id="tx-detail-title">{txName(tx) || t('detail.transaction')}</h2>
 					{#if hasAlias(tx) && (tx.payee || tx.booking_text)}
@@ -954,17 +952,6 @@
 		gap: 0.85rem;
 		padding: 1.25rem 1.25rem 1rem;
 		border-bottom: 1px solid var(--border);
-	}
-	.avatar {
-		flex: none;
-		display: grid;
-		place-items: center;
-		width: 2.75rem;
-		height: 2.75rem;
-		border-radius: 14px;
-		color: #fff;
-		font-weight: 700;
-		font-size: 0.9rem;
 	}
 	.title {
 		flex: 1;

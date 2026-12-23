@@ -37,6 +37,7 @@ Budgie (budgerigar + budget) pulls your transactions straight from your bank via
 - **Merchant orders (Amazon)** – upload Amazon's official data export ("Your Orders") and Budgie links the orders to your bank transactions: by order number automatically, by amount and date as a suggestion you confirm. A review page, linked from the import page, lets you confirm all suggestions at once and link the remaining orders by hand. The transaction details then show what was bought. No scraping, no Amazon login; addresses and tracking numbers are not stored.
 - **PayPal payments** – bank statements only say "PayPal Europe S.a.r.l. et Cie S.C.A" for payments funded by direct debit. Upload PayPal's activity report ("Activity" → "Download" → CSV) and Budgie links the debits to the PayPal payments (by bank reference automatically, by amount and date as a suggestion you confirm), shows the real merchant in the transaction list and details, finds it in the search and uses it for the AI categorization. No PayPal login or API; e-mail addresses, shipping addresses and notes are not stored.
 - **Split transactions and receipts** – divide a transaction into several categories by hand, or attach the receipt: PDFs with a text layer (such as the REWE eBon) are read into items that you assign to categories, and Budgie remembers the category of each article. Photos can be attached too. Files stay in your database; no external service reads them.
+- **Payee logos** – well-known companies are recognized by name and shown with their logo; the logos are bundled, so no third party learns where you shop. For other payees you can set your own logo per household: upload an image (SVG included), or enter the company's website and your Budgie server fetches its icon once, only when you ask for it.
 - **Budget month** – salary paid at the end of a month automatically counts towards the following month, so your monthly overview matches how you actually spend.
 - **Multi-user households** – separate logins, shared or private accounts, and a default set of 14 main categories with subcategories (fully editable: subcategories can be moved and categories merged without losing transactions or rules).
 - **Modern, mobile-friendly UI** – light and dark mode, custom form controls, bottom sheets on phones.
@@ -264,6 +265,6 @@ Budgie is free and open source. If it saves you time, you can support its develo
 
 ## License
 
-Budgie is released under the [MIT License](LICENSE).
+Budgie is released under the [MIT License](LICENSE). The bundled company logos come from third parties under their own licences (some of them CC BY-SA 4.0), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Budgie is not affiliated with ING or any other bank. Use it at your own risk and always keep your online banking credentials safe.
