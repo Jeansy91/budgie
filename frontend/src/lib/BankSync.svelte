@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { DatePicker, Modal, PasswordInput, Popover, RadioGroup, Switch } from '#lib/ui/index.ts';
+	import { ActionMenu, DatePicker, Modal, PasswordInput, RadioGroup, Switch } from '#lib/ui/index.ts';
 	import BankPicker from '#lib/BankPicker.svelte';
 	import { onDestroy } from 'svelte';
 	import { api } from '#lib/api.ts';
@@ -67,8 +67,7 @@
 
 	// Row menu, remove and TAN dialogs
 	let menuFor = $state<number | null>(null);
-	let menuAnchor = $state<HTMLElement>();
-	let menuEl = $state<HTMLDivElement>();
+	let menuAnchor = $state<HTMLElement | null>(null);
 	let removeFor = $state<BankConnection | null>(null);
 	let tanFor = $state<BankConnection | null>(null);
 
@@ -293,36 +292,43 @@
 
 	// "More actions" menu of a connection row
 	function toggleMenu(e: MouseEvent, c: BankConnection) {
-		if (menuFor === c.id) {
-			menuFor = null;
-			return;
-		}
-		menuAnchor = e.currentTarget as HTMLElement;
-		menuFor = c.id;
-		// Move the focus into the menu
-		requestAnimationFrame(() => menuEl?.querySelector<HTMLElement>('button')?.focus());
+		menuAnchor = menuFor === c.id ? null : (e.currentTarget as HTMLElement);
+		menuFor = menuAnchor ? c.id : null;
 	}
 
-	function menuKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape') {
-			e.preventDefault();
-			menuFor = null;
-			menuAnchor?.focus();
-		} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-			e.preventDefault();
-			const items = [...(menuEl?.querySelectorAll<HTMLElement>('button') ?? [])];
-			const i = items.indexOf(document.activeElement as HTMLElement);
-			items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
-		}
-	}
-
-	function fromMenu(action: (c: BankConnection) => void) {
-		const c = connections.find((x) => x.id === menuFor);
+	function closeMenu() {
 		menuFor = null;
-		if (c) action(c);
+		menuAnchor = null;
 	}
 
 	const menuConn = $derived(connections.find((c) => c.id === menuFor) ?? null);
+
+	const menuItems = $derived.by(() => {
+		const c = menuConn;
+		if (!c) return [];
+		return [
+			...(status?.enabled ? [{ label: t('bank.auto.menu'), onselect: () => openAuto(c) }] : []),
+			...(c.tan_mechanism_name
+				? [
+						{
+							label: t('bank.changeTan'),
+							onselect: () => {
+								modalError = '';
+								tanFor = c;
+							}
+						}
+					]
+				: []),
+			{
+				label: t('bank.remove'),
+				danger: true,
+				onselect: () => {
+					modalError = '';
+					removeFor = c;
+				}
+			}
+		];
+	});
 	const lastText = (c: BankConnection) =>
 		c.last_sync_at ? t('bank.lastShort', { when: dateTime(c.last_sync_at) }) : t('bank.neverSynced');
 
@@ -396,45 +402,7 @@
 </section>
 
 <!-- Menu of a connection row -->
-<Popover
-	bind:open={() => menuFor !== null, (v) => !v && (menuFor = null)}
-	anchor={menuAnchor}
-	matchWidth={false}
-	minWidth={230}
-	label={menuConn?.name ?? ''}
->
-	<div class="menu" role="menu" tabindex="-1" bind:this={menuEl} onkeydown={menuKeydown}>
-		{#if status?.enabled}
-			<button type="button" role="menuitem" class="ghost" onclick={() => fromMenu(openAuto)}>{t('bank.auto.menu')}</button>
-		{/if}
-		{#if menuConn?.tan_mechanism_name}
-			<button
-				type="button"
-				role="menuitem"
-				class="ghost"
-				onclick={() =>
-					fromMenu((c) => {
-						modalError = '';
-						tanFor = c;
-					})}
-			>
-				{t('bank.changeTan')}
-			</button>
-		{/if}
-		<button
-			type="button"
-			role="menuitem"
-			class="ghost danger-item"
-			onclick={() =>
-				fromMenu((c) => {
-					modalError = '';
-					removeFor = c;
-				})}
-		>
-			{t('bank.remove')}
-		</button>
-	</div>
-</Popover>
+<ActionMenu anchor={menuFor === null ? null : menuAnchor} items={menuItems} label={menuConn?.name ?? ''} onclose={closeMenu} />
 
 {#snippet errorBox()}
 	{#if modalError}<div class="error"><CircleAlert size={18} /> <span>{modalError}</span></div>{/if}
@@ -846,31 +814,6 @@
 	}
 	.add-first {
 		margin-top: 0.25rem;
-	}
-	/* Row menu (rendered in the popover layer) */
-	.menu {
-		display: flex;
-		flex-direction: column;
-		padding: 0.3rem;
-	}
-	.menu:focus {
-		outline: none;
-	}
-	.menu button {
-		justify-content: flex-start;
-		width: 100%;
-		padding: 0.6rem 0.75rem;
-		border-radius: 10px;
-		color: var(--text);
-		font-weight: 500;
-		text-align: left;
-	}
-	.menu button.danger-item {
-		color: var(--expense);
-	}
-	.menu button.danger-item:hover {
-		background: var(--expense-soft);
-		color: var(--expense);
 	}
 	/* Dialogs */
 	.plain {

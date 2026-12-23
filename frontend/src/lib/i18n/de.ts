@@ -346,6 +346,28 @@ const de = {
 		intro: 'Buchungen werden immer einer Unterkategorie zugeordnet. Die Art legt fest, ob sie als Ausgabe, Einnahme oder Umbuchung zählt.',
 		kindLabel: 'Art',
 		rename: 'Umbenennen',
+		actions: 'Aktionen für „{name}“',
+		mainCategory: 'Hauptkategorie',
+		moveMenu: 'Verschieben…',
+		mergeMenu: 'Zusammenlegen…',
+		moveTitle: '„{name}“ verschieben',
+		mergeTitle: '„{name}“ zusammenlegen',
+		move: 'Verschieben',
+		merge: 'Zusammenlegen',
+		targetMain: 'Ziel-Hauptkategorie',
+		targetSub: 'Ziel-Unterkategorie',
+		chooseTarget: 'Kategorie wählen',
+		kindNote: 'Die Buchungen zählen danach als {to} statt als {from}.',
+		moveConflict:
+			'„{target}“ hat schon eine Unterkategorie „{name}“. Du kannst beide zusammenlegen: Alle Buchungen und Regeln gehen dorthin, diese hier wird entfernt. Das lässt sich nicht rückgängig machen.',
+		mergeSummary:
+			'Alle Buchungen und Regeln von „{name}“ gehen an „{target}“, „{name}“ wird entfernt. Das lässt sich nicht rückgängig machen.',
+		mergeCombined: {
+			one: 'Diese Unterkategorie gibt es in beiden, sie wird zusammengelegt: {names}.',
+			other: 'Diese Unterkategorien gibt es in beiden, sie werden zusammengelegt: {names}.'
+		},
+		mergeMoved: 'Die Unterkategorien wandern zu „{target}“.',
+		mergeMovedRest: 'Die übrigen Unterkategorien wandern zu „{target}“.',
 		newSub: 'Neue Unterkategorie',
 		newMain: 'Neue Hauptkategorie'
 	},

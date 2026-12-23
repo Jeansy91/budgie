@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Transaction list: filter by direction (all, money in, money out) based on the sign of the amount; the choice is part of the page URL.
+- Categories can be reorganized: the "⋯" menu on the categories page moves a subcategory to another main category ("Move…") or merges a category into another one ("Merge…"). Transactions, rules, AI suggestions and the salary setting of the budget month are kept. Merging main categories moves their subcategories along and combines those with the same name. Transfer detection and the built-in AI examples keep working with moved or merged default categories.
+
+### Fixed
+
+- Changing the kind (expense, income, transfer) of a main category now recomputes the budget month of the transactions.
 
 ## [0.4.0] - 2026-12-16
 

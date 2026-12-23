@@ -330,6 +330,27 @@ const en: Messages = {
 		intro: 'Transactions are always assigned to a subcategory. The kind decides whether it counts as an expense, income or transfer.',
 		kindLabel: 'Kind',
 		rename: 'Rename',
+		actions: 'Actions for “{name}”',
+		mainCategory: 'Main category',
+		moveMenu: 'Move…',
+		mergeMenu: 'Merge…',
+		moveTitle: 'Move “{name}”',
+		mergeTitle: 'Merge “{name}”',
+		move: 'Move',
+		merge: 'Merge',
+		targetMain: 'Target main category',
+		targetSub: 'Target subcategory',
+		chooseTarget: 'Choose a category',
+		kindNote: 'Its transactions will then count as “{to}” instead of “{from}”.',
+		moveConflict:
+			'“{target}” already has a subcategory “{name}”. You can merge the two: all transactions and rules go there and this one is removed. This cannot be undone.',
+		mergeSummary: 'All transactions and rules of “{name}” go to “{target}”, and “{name}” is removed. This cannot be undone.',
+		mergeCombined: {
+			one: 'Both have this subcategory, so it is merged: {names}.',
+			other: 'Both have these subcategories, so they are merged: {names}.'
+		},
+		mergeMoved: 'The subcategories move to “{target}”.',
+		mergeMovedRest: 'The remaining subcategories move to “{target}”.',
 		newSub: 'New subcategory',
 		newMain: 'New main category'
 	},
