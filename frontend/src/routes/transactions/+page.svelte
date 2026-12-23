@@ -8,6 +8,7 @@
 	import SplitChip from '#lib/SplitChip.svelte';
 	import { countedCents, partIn, signOf } from '#lib/splits.ts';
 	import TransactionDetail from '#lib/TransactionDetail.svelte';
+	import TransactionTabs from '#lib/TransactionTabs.svelte';
 	import { MonthPicker, Popover, Select, Switch, type SelectOption } from '#lib/ui/index.ts';
 	import { categoryLabels, dateFormat, money, percent, shiftMonth } from '#lib/format.ts';
 	import { ALL_MONTHS, netSum, parseDirection, parseMonth, type Direction } from '#lib/transactionFilters.ts';
@@ -15,7 +16,7 @@
 	import { loadNavCounts } from '#lib/navCounts.svelte.ts';
 	import { hasAlias, showsViaMerchant, txName } from '#lib/merchants.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import { colorFor } from '#lib/colors.ts';
+	import { colorFor, categoryColors } from '#lib/colors.ts';
 	import PayeeAvatar from '#lib/PayeeAvatar.svelte';
 	import Search from '@lucide/svelte/icons/search';
 	import Package from '@lucide/svelte/icons/package';
@@ -35,8 +36,6 @@
 	let month = $state(parseMonth(params));
 	let accountId = $state(params.get('account_id') ?? '');
 	let categoryId = $state<number | null>(params.get('category_id') ? Number(params.get('category_id')) : null);
-	let uncategorized = $state(params.get('uncategorized') === '1');
-	let aiReview = $state(params.get('ai_review') === '1');
 	let q = $state(params.get('q') ?? '');
 	let direction = $state<Direction>(parseDirection(params));
 	// Transfers between own accounts are hidden by default; the choice is remembered per browser
@@ -67,15 +66,7 @@
 	let labels = $derived(categoryLabels(categories));
 	let accountNames = $derived(new Map(accounts.map((a) => [a.id, a.name])));
 	// Color per category: the color of its main category
-	let catColor = $derived.by(() => {
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, non-reactive value
-		const map = new Map<number, string>();
-		categories.forEach((main, i) => {
-			map.set(main.id, colorFor(i));
-			for (const sub of main.children) map.set(sub.id, colorFor(i));
-		});
-		return map;
-	});
+	let catColor = $derived(categoryColors(categories));
 	// The categories matched by the filter (a main category includes its subcategories)
 	let filterIds = $derived.by(() => {
 		const main = categories.find((c) => c.id === categoryId);
@@ -89,7 +80,7 @@
 			let g = out.at(-1);
 			if (!g || g.date !== tx.booking_date) out.push((g = { date: tx.booking_date, items: [], sum: 0 }));
 			g.items.push(tx);
-			g.sum += countedCents(tx, filterIds, uncategorized);
+			g.sum += countedCents(tx, filterIds);
 		}
 		for (const g of out) g.sum /= 100;
 		return out;
@@ -124,7 +115,7 @@
 	let tileChars = $derived(Math.max(...directionTiles.map((tile) => tile.text.length)));
 
 	// Filters behind the "Filter" button that currently narrow (or widen) the list
-	let panelCount = $derived([categoryId !== null, accountId !== '', uncategorized, aiReview, !hideTransfers].filter(Boolean).length);
+	let panelCount = $derived([categoryId !== null, accountId !== '', !hideTransfers].filter(Boolean).length);
 	let filtersOpen = $state(false);
 	let filterButton = $state<HTMLButtonElement>();
 	let filterPanel = $state<HTMLDivElement>();
@@ -148,8 +139,6 @@
 	function resetFilters() {
 		categoryId = null;
 		accountId = '';
-		uncategorized = false;
-		aiReview = false;
 		hideTransfers = true;
 		setHideTransfers(true);
 	}
@@ -171,8 +160,6 @@
 		month,
 		account_id: accountId,
 		category_id: categoryId,
-		uncategorized,
-		ai_review: aiReview,
 		q,
 		direction,
 		hide_transfers: hideTransfers
@@ -282,6 +269,8 @@
 
 <svelte:window onkeydown={filtersKey} />
 
+<TransactionTabs />
+
 <div class="card filters">
 	<div class="bar">
 		<div class="month">
@@ -368,8 +357,6 @@
 			<div class="field">{t('common.account')} <Select options={accountOptions} bind:value={accountId} label={t('common.account')} /></div>
 		{/if}
 		<Switch bind:checked={hideTransfers} onchange={setHideTransfers}>{t('transactions.hideTransfers')}</Switch>
-		<Switch bind:checked={uncategorized}>{t('transactions.onlyUncategorized')}</Switch>
-		<Switch bind:checked={aiReview} title={t('transactions.aiReviewTitle')}>{t('transactions.aiReview')}</Switch>
 		<div class="filter-foot">
 			<button type="button" class="secondary" onclick={resetFilters}>{t('transactions.resetFilters')}</button>
 			<button type="button" onclick={closeFilters}>{t('transactions.filtersDone')}</button>
@@ -434,8 +421,7 @@
 								<!-- eslint-disable-next-line svelte/no-useless-mustaches -- explicit separator string keeps its surrounding spaces -->
 								{tx.payee}{' · '}
 							{/if}
-							<!-- eslint-disable-next-line svelte/no-useless-mustaches -- explicit separator string keeps its surrounding spaces -->
-							{tx.booking_text}{#if tx.purpose}{' · '}{tx.purpose}{/if}
+							{[tx.booking_text, tx.purpose].filter(Boolean).join(' · ')}
 							<!-- eslint-disable-next-line svelte/no-useless-mustaches -- explicit separator string keeps its surrounding spaces -->
 							{#if accounts.length > 1}{tx.booking_text || tx.purpose ? ' · ' : ''}{accountNames.get(tx.account_id)}{/if}
 						</div>
@@ -488,10 +474,10 @@
 					{/if}
 					<div class="amount sum" class:pos={Number(tx.amount) > 0}>
 						{money(tx.amount)}
-						{#if tx.category_source === 'split' && partIn(tx.splits, filterIds, uncategorized) !== 0}
+						{#if tx.category_source === 'split' && partIn(tx.splits, filterIds) !== 0}
 							<small class="part">
 								{t('split.ofWhich', {
-									amount: money((partIn(tx.splits, filterIds, uncategorized) * signOf(tx.amount)) / 100, tx.currency)
+									amount: money((partIn(tx.splits, filterIds) * signOf(tx.amount)) / 100, tx.currency)
 								})}
 							</small>
 						{/if}

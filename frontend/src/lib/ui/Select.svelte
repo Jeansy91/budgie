@@ -16,6 +16,7 @@
 		options,
 		value = $bindable(),
 		placeholder,
+		triggerText,
 		searchable = 'auto',
 		searchPlaceholder,
 		label = '',
@@ -29,6 +30,8 @@
 		options: SelectOption<T>[];
 		value: T;
 		placeholder?: string;
+		/** Fixed text of the trigger button instead of the selected option ("Change") */
+		triggerText?: string;
 		searchable?: boolean | 'auto';
 		searchPlaceholder?: string;
 		/** For screen readers and as the bottom sheet heading */
@@ -197,12 +200,12 @@
 	aria-haspopup="listbox"
 	aria-expanded={open}
 	aria-controls={open ? `${uid}-list` : undefined}
-	aria-label={label ? `${label}: ${selected?.label ?? placeholderText}` : undefined}
+	aria-label={label && !triggerText ? `${label}: ${selected?.label ?? placeholderText}` : undefined}
 	onclick={() => (open ? hide() : show())}
 	onkeydown={onTriggerKey}
 >
-	{#if selected?.color}<span class="dot" style:background={selected.color}></span>{/if}
-	<span class="value">{selected?.label ?? placeholderText}</span>
+	{#if selected?.color && !triggerText}<span class="dot" style:background={selected.color}></span>{/if}
+	<span class="value">{triggerText ?? selected?.label ?? placeholderText}</span>
 	<span class="chev"><ChevronDown size={16} /></span>
 </button>
 

@@ -2,21 +2,22 @@
 	import { api } from './api';
 	import type { BudgetSettings, Category } from './types';
 	import { t } from './i18n/index.svelte';
-	import CalendarArrowDown from '@lucide/svelte/icons/calendar-arrow-down';
-	import Minus from '@lucide/svelte/icons/minus';
+	import { Modal } from './ui';
+	import DayStepper from './DayStepper.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Check from '@lucide/svelte/icons/check';
 	import X from '@lucide/svelte/icons/x';
 
-	/** Household settings for "assign salary to the following month". */
-	/** Without own heading and icon: the page header above already names the topic */
-	let { bare = false }: { bare?: boolean } = $props();
+	/**
+	 * Dialog with the details of "assign salary to the following month". The main
+	 * switch is on the settings page and is saved there.
+	 */
+	let { onclose, onsaved }: { onclose: () => void; onsaved: (s: BudgetSettings) => void } = $props();
 
 	let s = $state<BudgetSettings | null>(null);
 	let categories = $state<Category[]>([]);
 	let payee = $state('');
 	let error = $state('');
-	let notice = $state('');
 	let saving = $state(false);
 
 	// Income categories (main and subcategories) to choose from
@@ -42,20 +43,16 @@
 		if (!s.salary_payees.some((x) => x.toLowerCase() === p.toLowerCase())) s.salary_payees = [...s.salary_payees, p];
 		payee = '';
 	};
-	const setDays = (d: number) => s && (s.salary_shift_days = Math.min(15, Math.max(1, d)));
 
 	async function save() {
 		if (!s) return;
 		saving = true;
 		try {
 			const { shifted_count, ...body } = s;
-			s = await api<BudgetSettings>('/budget-month/settings', { method: 'PUT', body });
-			error = '';
-			notice = t('budget.saved', { count: s.shifted_count });
+			onsaved(await api<BudgetSettings>('/budget-month/settings', { method: 'PUT', body }));
+			onclose();
 		} catch (e) {
 			error = (e as Error).message;
-			notice = '';
-		} finally {
 			saving = false;
 		}
 	}
@@ -67,55 +64,18 @@
 	</button>
 {/snippet}
 
-<section class="card bm-settings">
-	{#if !bare}
-		<div class="title">
-			<span class="ic"><CalendarArrowDown size={18} /></span>
-			<div>
-				<h2>{t('detail.budgetMonth')}</h2>
-				<p class="muted small">{t('budget.intro')}</p>
-			</div>
-		</div>
-	{:else}
-		<p class="muted small intro">{t('budget.intro')}</p>
-	{/if}
-
-	{#if error}<div class="error">{error}</div>{/if}
+<Modal open title={t('budget.shift')} width="40rem" backdropClose={false} closable={!saving} {onclose}>
+	<p class="muted small intro">{t('budget.intro')}</p>
 
 	{#if s}
-		<div class="opt">
-			<div>
-				<strong>{t('budget.shift')}</strong>
-				<span class="muted small">{t('budget.shiftedCount', { count: s.shifted_count })}</span>
-			</div>
-			{@render toggle(s.salary_shift_enabled, t('budget.shift'), () => s && (s.salary_shift_enabled = !s.salary_shift_enabled))}
-		</div>
-
-		<div class="body" class:off={!s.salary_shift_enabled}>
+		<p class="muted small intro">{t('budget.shiftedCount', { count: s.shifted_count })}</p>
+		<div class="body">
 			<div class="opt">
 				<div>
 					<strong>{t('budget.window')}</strong>
 					<span class="muted small">{t('budget.windowHint', { count: s.salary_shift_days })}</span>
 				</div>
-				<div class="stepper">
-					<button
-						type="button"
-						aria-label={t('budget.fewerDays')}
-						onclick={() => setDays(s!.salary_shift_days - 1)}
-						disabled={s.salary_shift_days <= 1}
-					>
-						<Minus size={15} />
-					</button>
-					<span class="val"><strong>{s.salary_shift_days}</strong> {t('budget.days', { count: s.salary_shift_days })}</span>
-					<button
-						type="button"
-						aria-label={t('budget.moreDays')}
-						onclick={() => setDays(s!.salary_shift_days + 1)}
-						disabled={s.salary_shift_days >= 15}
-					>
-						<Plus size={15} />
-					</button>
-				</div>
+				<DayStepper value={s.salary_shift_days} onchange={(d) => (s!.salary_shift_days = d)} />
 			</div>
 
 			<div class="opt col">
@@ -169,40 +129,21 @@
 		</div>
 
 		<p class="muted small">{t('budget.perTransaction')}</p>
-		<div class="row foot">
-			<button onclick={save} disabled={saving}>{saving ? t('common.saving') : t('common.save')}</button>
-			{#if notice}<span class="saved small"><Check size={15} /> {notice}</span>{/if}
-		</div>
 	{/if}
-</section>
+	{#snippet footer()}
+		{#if error}<div class="error">{error}</div>{/if}
+		<button type="button" class="secondary" onclick={onclose} disabled={saving}>{t('common.cancel')}</button>
+		<button type="button" onclick={save} disabled={!s || saving}>{saving ? t('common.saving') : t('common.save')}</button>
+	{/snippet}
+</Modal>
 
 <style>
 	.intro {
 		margin: 0 0 0.75rem;
-		max-width: 46rem;
 	}
-	.title {
-		display: flex;
-		gap: 0.85rem;
-		align-items: flex-start;
-		margin-bottom: 0.5rem;
-	}
-	.title h2 {
-		margin: 0 0 0.2rem;
-	}
-	.title p {
+	.error {
+		flex-basis: 100%;
 		margin: 0;
-		max-width: 46rem;
-	}
-	.ic {
-		display: grid;
-		place-items: center;
-		width: 2.4rem;
-		height: 2.4rem;
-		flex: none;
-		border-radius: 12px;
-		background: var(--accent-soft);
-		color: var(--accent-strong);
 	}
 	.opt {
 		display: flex;
@@ -220,13 +161,6 @@
 	.opt.col {
 		flex-direction: column;
 		align-items: stretch;
-	}
-	.body {
-		transition: opacity 0.2s;
-	}
-	.body.off {
-		opacity: 0.45;
-		pointer-events: none;
 	}
 	.switch {
 		position: relative;
@@ -258,36 +192,6 @@
 	}
 	.switch.on .knob {
 		transform: translateX(1.25rem);
-	}
-	.stepper {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		padding: 0.2rem;
-		border-radius: 999px;
-		background: var(--surface-2);
-		flex: none;
-	}
-	.stepper button {
-		display: grid;
-		place-items: center;
-		width: 2rem;
-		height: 2rem;
-		padding: 0;
-		border-radius: 999px;
-		background: var(--surface);
-		color: var(--text);
-		box-shadow: var(--shadow);
-	}
-	.val {
-		min-width: 4.6rem;
-		text-align: center;
-		font-size: 0.9rem;
-		color: var(--muted);
-	}
-	.val strong {
-		color: var(--text);
-		font-variant-numeric: tabular-nums;
 	}
 	.chips {
 		display: flex;
@@ -360,16 +264,6 @@
 		padding: 0.45rem 0.9rem;
 		white-space: nowrap;
 		flex: none;
-	}
-	.foot {
-		align-items: center;
-		margin-top: 0.25rem;
-	}
-	.saved {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		color: var(--accent-strong);
 	}
 	@media (max-width: 640px) {
 		.opt {

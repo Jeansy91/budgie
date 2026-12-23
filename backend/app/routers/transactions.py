@@ -112,6 +112,8 @@ def list_transactions(
     category_id: int | None = Query(None, description="Main category or subcategory"),
     uncategorized: bool = False,
     ai_review: bool = Query(False, description="Only AI assignments and suggestions nobody has reviewed yet"),
+    no_suggestion: bool = Query(False, description="Only transactions without a category suggestion"),
+    no_order_suggestion: bool = Query(False, description="Hide transactions with a suggested merchant order"),
     q: str | None = Query(
         None,
         description="Search in payee, purpose, custom name, note, share descriptions, receipt items "
@@ -145,6 +147,15 @@ def list_transactions(
             or_(
                 Transaction.category_source.in_([CategorySource.model, CategorySource.llm]),
                 Transaction.suggested_category_id.is_not(None),
+            )
+        )
+    if no_suggestion:
+        query = query.where(Transaction.suggested_category_id.is_(None))
+    if no_order_suggestion:
+        query = query.where(
+            ~exists().where(
+                TransactionOrderLink.transaction_id == Transaction.id,
+                TransactionOrderLink.status == OrderLinkStatus.suggested,
             )
         )
     if hide_transfers:

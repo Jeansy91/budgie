@@ -65,6 +65,8 @@ export async function api<T = unknown>(
 		body?: unknown;
 		form?: FormData;
 		params?: Record<string, unknown>;
+		/** Lets the request finish when the page is closed */
+		keepalive?: boolean;
 	} = {}
 ): Promise<T> {
 	let url = `/api${path}`;
@@ -77,7 +79,7 @@ export async function api<T = unknown>(
 	}
 	// The API answers in the UI language (error messages, default category names)
 	const headers: Record<string, string> = { 'Accept-Language': getLocale() };
-	const init: RequestInit = { method: options.method ?? 'GET', credentials: 'same-origin', headers };
+	const init: RequestInit = { method: options.method ?? 'GET', credentials: 'same-origin', headers, keepalive: options.keepalive };
 	if (options.form) {
 		init.body = options.form;
 	} else if (options.body !== undefined) {

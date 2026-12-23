@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NONE_COLOR, PALETTE, avatarColor, colorFor, initials, onColor } from './colors';
+import { NONE_COLOR, PALETTE, avatarColor, colorFor, initials, onColor, categoryColors } from './colors';
 
 describe('colorFor', () => {
 	it('returns the neutral color for missing or negative indexes', () => {
@@ -47,5 +47,17 @@ describe('onColor', () => {
 
 	it('accepts lower and upper case', () => {
 		expect(onColor('#ffe500')).toBe(onColor('#FFE500'));
+	});
+});
+
+describe('categoryColors', () => {
+	it('gives subcategories the color of their main category', () => {
+		const colors = categoryColors([
+			{ id: 1, children: [{ id: 2 }] },
+			{ id: 3, children: [] }
+		]);
+		expect(colors.get(1)).toBe(colorFor(0));
+		expect(colors.get(2)).toBe(colorFor(0));
+		expect(colors.get(3)).toBe(colorFor(1));
 	});
 });

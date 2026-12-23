@@ -9,11 +9,14 @@
 		categories,
 		value = $bindable(),
 		empty,
+		triggerText,
 		onchange
 	}: {
 		categories: Category[];
 		value: number | null;
 		empty?: string;
+		/** Fixed text of the trigger button */
+		triggerText?: string;
 		onchange?: (value: number | null) => void;
 	} = $props();
 
@@ -33,6 +36,7 @@
 	bind:value
 	label={t('common.category')}
 	placeholder={emptyLabel}
+	{triggerText}
 	searchable
 	searchPlaceholder={t('categorySelect.search')}
 	onchange={(v) => onchange?.(v)}

@@ -10,7 +10,7 @@ describe('parseMonth', () => {
 
 	it('takes a valid month from the URL', () => {
 		expect(month('month=2026-01')).toBe('2026-01');
-		expect(month('month=2025-12&uncategorized=1')).toBe('2025-12');
+		expect(month('month=2025-12&category_id=3')).toBe('2025-12');
 	});
 
 	it('shows all months for month=all', () => {
@@ -19,7 +19,7 @@ describe('parseMonth', () => {
 
 	it('shows all months for links with other parameters but no month', () => {
 		expect(month('account_id=1')).toBe('');
-		expect(month('uncategorized=1')).toBe('');
+		expect(month('q=rewe')).toBe('');
 	});
 
 	it('treats invalid values as all months', () => {

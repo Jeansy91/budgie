@@ -522,7 +522,7 @@
 										{t('common.quoted', { text: tx.rule.pattern })}
 									</span>
 								{/if}
-								<a href="/rules">{t('detail.manageRules')}</a>
+								<a href="/categories/rules">{t('detail.manageRules')}</a>
 							</span>
 						{:else if tx.category_source === 'model'}
 							<Sparkles size={16} />

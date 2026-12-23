@@ -170,7 +170,7 @@ export const partIn = (shares: Share[], categoryIds: Set<number>, uncategorized 
 export function countedCents(
 	tx: { amount: string; category_source: string | null; splits: Share[] },
 	categoryIds: Set<number>,
-	uncategorized: boolean
+	uncategorized = false
 ): number {
 	const filtered = categoryIds.size > 0 || uncategorized;
 	return filtered && tx.category_source === 'split' ? partIn(tx.splits, categoryIds, uncategorized) : toCents(tx.amount);
