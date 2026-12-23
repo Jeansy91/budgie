@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NONE_COLOR, PALETTE, avatarColor, colorFor, initials } from './colors';
+import { NONE_COLOR, PALETTE, avatarColor, colorFor, initials, onColor } from './colors';
 
 describe('colorFor', () => {
 	it('returns the neutral color for missing or negative indexes', () => {
@@ -36,5 +36,16 @@ describe('initials', () => {
 	it('falls back to a question mark', () => {
 		expect(initials('')).toBe('?');
 		expect(initials('***')).toBe('?');
+	});
+});
+
+describe('onColor', () => {
+	it('puts a white glyph on dark colours and a near-black one on light colours', () => {
+		for (const dark of ['#000000', '#00005F', '#0050AA', '#CC071E', '#FF0000']) expect(onColor(dark)).toBe('#ffffff');
+		for (const light of ['#ffffff', '#FFE500', '#F8F8F5', '#FFB3C7']) expect(onColor(light)).toBe('#111111');
+	});
+
+	it('accepts lower and upper case', () => {
+		expect(onColor('#ffe500')).toBe(onColor('#FFE500'));
 	});
 });

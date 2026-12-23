@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '../app.css';
+	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { api } from '#lib/api.ts';
@@ -16,6 +17,7 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { loadNavCounts, navCounts } from '#lib/navCounts.svelte.ts';
+	import { clearPayeeLogos, loadPayeeLogos } from '#lib/payeeLogos.svelte.ts';
 	import { SETTINGS_SECTIONS } from '#lib/settingsSections.ts';
 	import { isUnder } from '#lib/settingsStatus.ts';
 
@@ -40,6 +42,12 @@
 	// Counters are refreshed after every navigation (also on the first load)
 	afterNavigate(() => {
 		if (data.me) loadNavCounts();
+	});
+
+	// Own payee logos: loaded once per signed-in user
+	$effect(() => {
+		const userId = data.me?.id;
+		untrack(() => (userId === undefined ? clearPayeeLogos() : loadPayeeLogos(userId)));
 	});
 
 	async function logout() {

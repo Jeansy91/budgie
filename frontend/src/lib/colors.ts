@@ -35,3 +35,22 @@ export function initials(name: string): string {
 		.filter(Boolean);
 	return ((words[0]?.[0] ?? '?') + (words[1]?.[0] ?? '')).toUpperCase();
 }
+
+/** WCAG relative luminance of a #RRGGBB colour, from 0 (black) to 1 (white). */
+function luminance(hex: string): number {
+	const [r, g, b] = [1, 3, 5].map((i) => {
+		const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+		return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	});
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+const DARK_GLYPH = '#111111';
+
+/** Minimum contrast of graphics in WCAG 2.1 (1.4.11) */
+const MIN_GRAPHIC_CONTRAST = 3;
+
+/** White as long as it is legible on the #RRGGBB background (most brands use it), otherwise near-black. */
+export function onColor(hex: string): '#ffffff' | typeof DARK_GLYPH {
+	return 1.05 / (luminance(hex) + 0.05) >= MIN_GRAPHIC_CONTRAST ? '#ffffff' : DARK_GLYPH;
+}
