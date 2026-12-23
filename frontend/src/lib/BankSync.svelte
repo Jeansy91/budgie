@@ -660,7 +660,7 @@
 		{:else}
 			{@const sum = summarizeSync(job.results)}
 			{#if sum.imported > 0}
-				<a class="btn-link" href={sum.categorized < sum.imported ? '/transactions/review' : '/transactions'}>
+				<a class="btn-link" href={sum.categorized < sum.imported ? '/transactions/review' : '/transactions?month=all'}>
 					{t('bank.toBookings')} →
 				</a>
 			{/if}

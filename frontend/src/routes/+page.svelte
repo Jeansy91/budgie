@@ -132,7 +132,7 @@
 	</section>
 
 	{#if data.uncategorized_count > 0}
-		<a class="warn nudge" href={`/transactions?month=${month}&uncategorized=1`}>
+		<a class="warn nudge" href="/transactions/review">
 			<Sparkles size={18} />
 			<span>
 				<strong>{t('transactions.count', { count: data.uncategorized_count })}</strong>

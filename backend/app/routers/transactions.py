@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Query, status
@@ -103,6 +104,9 @@ def list_transactions(
         None, description="Search in payee, purpose, custom name, note and the merchant of a linked PayPal payment"
     ),
     hide_transfers: bool = Query(False, description="Hide transactions in transfer categories"),
+    direction: Literal["in", "out"] | None = Query(
+        None, description="Filter by the sign of the amount: money in (positive) or money out (negative)"
+    ),
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
 ):
@@ -159,13 +163,25 @@ def list_transactions(
                 ),
             )
         )
+    # Summed before the direction filter, so both sums stay available while one direction is selected
+    matches = query.subquery()
+    sum_in, sum_out = db.execute(
+        select(
+            func.coalesce(func.sum(matches.c.amount).filter(matches.c.amount > 0), 0),
+            func.coalesce(func.sum(matches.c.amount).filter(matches.c.amount < 0), 0),
+        )
+    ).one()
+    if direction == "in":
+        query = query.where(Transaction.amount > 0)
+    elif direction == "out":
+        query = query.where(Transaction.amount < 0)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     items = db.scalars(
         query.order_by(Transaction.booking_date.desc(), Transaction.id.desc()).limit(limit).offset(offset)
     ).all()
     out = [TransactionOut.model_validate(t) for t in items]
     attach_links(db, out)
-    return TransactionPage(items=out, total=total)
+    return TransactionPage(items=out, total=total, sum_in=sum_in, sum_out=sum_out)
 
 
 @router.post("", response_model=TransactionOut, status_code=201)
@@ -221,8 +237,10 @@ def update_transaction(transaction_id: int, data: TransactionPatch, db: DB, user
     manual_only = (data.booking_date, data.amount, data.payee, data.account_id)
     if not t.is_manual and any(value is not None for value in manual_only):
         raise http_error(status.HTTP_400_BAD_REQUEST, "transactions.not_manual")
-    if data.account_id is not None:
-        account = get_visible_account(db, user, data.account_id)
+    if t.is_manual and "account_id" in fields:
+        # As when creating: null is the cash account, created if there is none
+        account_id = data.account_id
+        account = get_cash_account(db, user) if account_id is None else get_visible_account(db, user, account_id)
         t.account_id, t.currency = account.id, account.currency
     if data.booking_date is not None:
         t.booking_date = data.booking_date

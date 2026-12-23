@@ -80,6 +80,10 @@
 		const onDown = (e: PointerEvent) => {
 			const t = e.target as Node;
 			if (panel?.contains(t) || anchor?.contains(t)) return;
+			// A popover opened from inside this one (e.g. a Select) lives in its own, later layer
+			const layer = t instanceof Element ? t.closest('body > .layer') : null;
+			const own = panel?.parentElement;
+			if (layer && own && own.compareDocumentPosition(layer) & Node.DOCUMENT_POSITION_FOLLOWING) return;
 			close();
 		};
 		window.addEventListener('scroll', onScroll, true);

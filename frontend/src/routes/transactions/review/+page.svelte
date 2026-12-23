@@ -318,7 +318,7 @@
 			<CircleCheck size={40} />
 			<h2>{t('reviewPage.doneTitle')}</h2>
 			<p class="muted">{t('reviewPage.doneText')}</p>
-			<a href="/transactions">{t('reviewPage.toAll')}</a>
+			<a href="/transactions?month=all">{t('reviewPage.toAll')}</a>
 		</div>
 	{/if}
 {/if}
