@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -183,6 +185,68 @@ def test_category_crud(admin):
     assert admin.post("/api/categories", json={"name": "Müllabfuhr", "parent_id": wohnen}).status_code == 409
     response = admin.delete(f"/api/categories/{sub['id']}")
     assert response.status_code == 204
+
+
+def test_transaction_direction_filter(admin, sample_csv, no_ai):
+    upload(admin, sample_csv)
+
+    def fetch(**params):
+        r = admin.get("/api/transactions", params=params)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    everything = fetch()
+    assert all(float(t["amount"]) != 0 for t in everything["items"])
+
+    money_in = fetch(direction="in")
+    money_out = fetch(direction="out")
+    assert money_in["items"] and all(float(t["amount"]) > 0 for t in money_in["items"])
+    assert money_out["items"] and all(float(t["amount"]) < 0 for t in money_out["items"])
+    assert money_in["total"] + money_out["total"] == everything["total"]
+
+    # Combines with the other filters
+    assert fetch(q="Bäckerei", direction="out")["total"] == 2
+    assert fetch(q="Bäckerei", direction="in")["total"] == 0
+
+    # The total counts all matches, not only the returned page
+    page = fetch(direction="out", limit=1)
+    assert len(page["items"]) == 1 and page["total"] == money_out["total"] > 1
+
+    assert admin.get("/api/transactions", params={"direction": "both"}).status_code == 422
+
+
+def test_transaction_sums(admin, sample_csv, no_ai):
+    upload(admin, sample_csv)
+
+    def fetch(**params):
+        r = admin.get("/api/transactions", params=params)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    def sums(page):
+        return Decimal(page["sum_in"]), Decimal(page["sum_out"])
+
+    def expected(items):
+        amounts = [Decimal(t["amount"]) for t in items]
+        return sum((a for a in amounts if a > 0), Decimal(0)), sum((a for a in amounts if a < 0), Decimal(0))
+
+    everything = fetch(limit=1000)
+    assert sums(everything) == expected(everything["items"])
+    assert sums(everything)[0] > 0 > sums(everything)[1]
+
+    # The sums cover all matches, whatever page or direction is requested
+    for params in ({"direction": "in"}, {"direction": "out"}, {"limit": 1}, {"offset": 1000}):
+        assert sums(fetch(**params)) == sums(everything), params
+
+    # Every other filter applies
+    for params in ({"q": "Bäckerei"}, {"month": everything["items"][0]["booking_date"][:7]}, {"uncategorized": True}):
+        filtered = fetch(limit=1000, **params)
+        assert sums(filtered) == expected(filtered["items"]), params
+        assert sums(fetch(direction="in", **params)) == sums(filtered), params
+    assert sums(fetch(q="Bäckerei")) != sums(everything)
+
+    nothing = fetch(q="no such payee")
+    assert (nothing["sum_in"], nothing["sum_out"]) == ("0", "0")
 
 
 def test_transaction_custom_name(admin, sample_csv, no_ai):
