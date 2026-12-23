@@ -3,7 +3,7 @@
 	import type { BudgetSettings, Category } from './types';
 	import { t } from './i18n/index.svelte';
 	import { Modal } from './ui';
-	import Minus from '@lucide/svelte/icons/minus';
+	import DayStepper from './DayStepper.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Check from '@lucide/svelte/icons/check';
 	import X from '@lucide/svelte/icons/x';
@@ -43,7 +43,6 @@
 		if (!s.salary_payees.some((x) => x.toLowerCase() === p.toLowerCase())) s.salary_payees = [...s.salary_payees, p];
 		payee = '';
 	};
-	const setDays = (d: number) => s && (s.salary_shift_days = Math.min(15, Math.max(1, d)));
 
 	async function save() {
 		if (!s) return;
@@ -76,25 +75,7 @@
 					<strong>{t('budget.window')}</strong>
 					<span class="muted small">{t('budget.windowHint', { count: s.salary_shift_days })}</span>
 				</div>
-				<div class="stepper">
-					<button
-						type="button"
-						aria-label={t('budget.fewerDays')}
-						onclick={() => setDays(s!.salary_shift_days - 1)}
-						disabled={s.salary_shift_days <= 1}
-					>
-						<Minus size={15} />
-					</button>
-					<span class="val"><strong>{s.salary_shift_days}</strong> {t('budget.days', { count: s.salary_shift_days })}</span>
-					<button
-						type="button"
-						aria-label={t('budget.moreDays')}
-						onclick={() => setDays(s!.salary_shift_days + 1)}
-						disabled={s.salary_shift_days >= 15}
-					>
-						<Plus size={15} />
-					</button>
-				</div>
+				<DayStepper value={s.salary_shift_days} onchange={(d) => (s!.salary_shift_days = d)} />
 			</div>
 
 			<div class="opt col">
@@ -211,36 +192,6 @@
 	}
 	.switch.on .knob {
 		transform: translateX(1.25rem);
-	}
-	.stepper {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		padding: 0.2rem;
-		border-radius: 999px;
-		background: var(--surface-2);
-		flex: none;
-	}
-	.stepper button {
-		display: grid;
-		place-items: center;
-		width: 2rem;
-		height: 2rem;
-		padding: 0;
-		border-radius: 999px;
-		background: var(--surface);
-		color: var(--text);
-		box-shadow: var(--shadow);
-	}
-	.val {
-		min-width: 4.6rem;
-		text-align: center;
-		font-size: 0.9rem;
-		color: var(--muted);
-	}
-	.val strong {
-		color: var(--text);
-		font-variant-numeric: tabular-nums;
 	}
 	.chips {
 		display: flex;

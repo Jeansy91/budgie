@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - **Accounts** (new page) brings together bank connections, accounts, CSV upload and CSV templates, and Amazon and PayPal; it replaces the import page and three settings pages.
   - **Transactions** has a "to review" tab that collects uncertain AI results, order suggestions and transactions without a category. The badge on the entry counts what is waiting there.
   - **Categories** has the tabs "Categories", "Rules" and "Automation". The last one explains in which order a category is found (your rules, the learned AI, the language model) and offers retraining and sorting open transactions again.
-  - **Settings** is one short page: how Budgie calculates (salary to the following month and transfer detection, switched directly, details in a dialog), who uses Budgie, and your language, password and sign-out.
+  - **Settings** is one short page: how Budgie calculates (salary to the following month and transfer detection, switched directly; below each switch its sub-settings with their current values, the number of days at the end of the month set right there, the rest in a dialog), who uses Budgie, and your language, password and sign-out.
   - Old addresses such as `/import`, `/rules` or `/settings/...` redirect to the new place.
   - API: `GET /transactions` has the new filters `no_suggestion` and `no_order_suggestion`, and `suggested_count` of `GET /merchants` only counts suggestions on accounts visible to the user.
 

@@ -1,13 +1,22 @@
+<script module lang="ts">
+	// A save started while leaving the page; the next visit loads after it
+	let leaving: Promise<unknown> = Promise.resolve();
+</script>
+
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { api } from '#lib/api.ts';
 	import { goto, invalidateAll } from '$app/navigation';
-	import { ActionMenu, Checkbox, Modal, PasswordInput, RadioGroup, Switch, type MenuItem } from '#lib/ui/index.ts';
+	import { ActionMenu, Checkbox, Modal, PasswordInput, RadioGroup, Switch, SettingSubRow, type MenuItem } from '#lib/ui/index.ts';
 	import BudgetMonthSettings from '#lib/BudgetMonthSettings.svelte';
 	import TransferSettingsForm from '#lib/TransferSettings.svelte';
+	import DayStepper from '#lib/DayStepper.svelte';
+	import { settingsSaver } from '#lib/settingsSaver.ts';
+	import { salarySummary } from '#lib/settingsSummary.ts';
 	import { initials } from '#lib/colors.ts';
 	import { LOCALES, browserLocale, t, type Locale } from '#lib/i18n/index.svelte.ts';
 	import { loadNavCounts } from '#lib/navCounts.svelte.ts';
-	import type { BudgetSettings, TransferSettings, User } from '#lib/types.ts';
+	import type { BudgetSettings, Category, TransferSettings, User } from '#lib/types.ts';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import LogOut from '@lucide/svelte/icons/log-out';
@@ -24,20 +33,57 @@
 	// --- So rechnet Budgie ---
 	let budget = $state<BudgetSettings | null>(null);
 	let transfers = $state<TransferSettings | null>(null);
+	// For the names in the salary sub-row; without them it shows the count
+	let categories = $state<Category[]>([]);
 	let dialog = $state<'budget' | 'transfers' | 'user' | 'password' | null>(null);
 	// Result of the last save, shown in the row it belongs to
 	let budgetSaved = $state('');
 	let transfersSaved = $state('');
 	let saving = false;
 
-	api<BudgetSettings>('/budget-month/settings')
-		.then((s) => (budget = s))
+	function putBudget({ shifted_count, ...body }: BudgetSettings, keepalive = false) {
+		return api<BudgetSettings>('/budget-month/settings', { method: 'PUT', body, keepalive });
+	}
+	// Switch and days save through one queue; every save reassigns transactions,
+	// so clicks on the days are collected first
+	const budgetSaver = settingsSaver<BudgetSettings>({
+		keys: ['salary_shift_enabled', 'salary_shift_days'],
+		delay: 600,
+		current: () => budget,
+		send: (s) => putBudget(s),
+		saved: showBudget,
+		failed: (e) => {
+			budgetSaved = '';
+			fail(e);
+		}
+	});
+	onDestroy(() => (leaving = budgetSaver.flush()));
+	/** Closing or reloading the tab: the request has to outlive the page */
+	function saveOnUnload() {
+		const s = budgetSaver.unsaved();
+		if (s) putBudget(s, true).catch(fail);
+	}
+
+	leaving
+		.then(() => api<BudgetSettings>('/budget-month/settings'))
+		.then((s) => {
+			budgetSaver.confirm(s);
+			budget = s;
+		})
 		.catch(fail);
+	api<Category[]>('/categories')
+		.then((c) => (categories = c))
+		.catch(() => {});
 	api<TransferSettings>('/transfers/settings')
 		.then((s) => (transfers = s))
 		.catch(fail);
 
+	/** Saved in the dialog */
 	function budgetChanged(s: BudgetSettings) {
+		budgetSaver.confirm(s);
+		showBudget(s);
+	}
+	function showBudget(s: BudgetSettings) {
 		budget = s;
 		error = '';
 		budgetSaved = t('budget.saved', { count: s.shifted_count });
@@ -50,24 +96,21 @@
 		loadNavCounts();
 	}
 
-	/** The switches save at once: the current settings with only that flag changed */
-	async function toggleShift(on: boolean) {
+	function setDays(days: number) {
 		if (!budget) return;
-		if (saving) {
-			budget.salary_shift_enabled = !on;
-			return;
-		}
-		saving = true;
-		try {
-			const { shifted_count, ...body } = budget;
-			budgetChanged(await api<BudgetSettings>('/budget-month/settings', { method: 'PUT', body }));
-		} catch (e) {
-			budget.salary_shift_enabled = !on;
-			budgetSaved = '';
-			fail(e);
-		}
-		saving = false;
+		budget.salary_shift_days = days;
+		budgetSaver.schedule();
 	}
+	/** The dialog loads the settings itself, so pending changes are saved first */
+	async function openBudget() {
+		let ok: boolean;
+		do ok = await budgetSaver.flush();
+		while (budgetSaver.pending());
+		// After an error the page shows it; do not cover it
+		if (ok && dialog === null) open('budget');
+	}
+
+	/** The switches save at once: the current settings with only that flag changed */
 	async function toggleDetection(on: boolean) {
 		if (!transfers) return;
 		if (saving) {
@@ -183,12 +226,14 @@
 	}
 
 	async function logout() {
+		await budgetSaver.flush();
 		await api('/auth/logout', { method: 'POST' });
 		await invalidateAll();
 		await goto('/login');
 	}
 </script>
 
+<svelte:window onpagehide={saveOnUnload} />
 <svelte:head><title>{t('nav.settings')} · Budgie</title></svelte:head>
 
 <div class="settings">
@@ -204,40 +249,57 @@
 	<section aria-labelledby="calc-title">
 		<h2 id="calc-title">{t('settingsPage.calcTitle')}</h2>
 		<div class="card list">
-			<div class="item toggle">
-				<div class="text">
-					<strong>{t('budget.shift')}</strong>
-					<span class="muted small">{budget ? t('settingsPage.salaryText', { count: budget.salary_shift_days }) : '–'}</span>
-					<span class="saved small" role="status">{budgetSaved}</span>
+			<div class="entry">
+				<div class="item">
+					<div class="text">
+						<strong>{t('budget.shift')}</strong>
+						<span class="muted small">{budget ? t('settingsPage.salaryText', { count: budget.salary_shift_days }) : '–'}</span>
+						<span class="saved small" role="status">{budgetSaved}</span>
+					</div>
+					{#if budget}
+						<Switch
+							bind:checked={budget.salary_shift_enabled}
+							onchange={() => budgetSaver.flush()}
+							label={t('budget.shift')}
+							class="main"
+						/>
+					{/if}
 				</div>
 				{#if budget}
-					<button
-						type="button"
-						class="link adjust"
-						aria-label={t('settingsPage.adjustLabel', { title: t('budget.shift') })}
-						onclick={() => open('budget')}
-					>
-						{t('settingsPage.adjust')}
-					</button>
-					<Switch bind:checked={budget.salary_shift_enabled} onchange={toggleShift} label={t('budget.shift')} class="main" />
+					{@const off = !budget.salary_shift_enabled}
+					<div class="subs">
+						<SettingSubRow label={t('budget.window')} muted={off}>
+							<DayStepper value={budget.salary_shift_days} onchange={setDays} disabled={off} class="large" />
+						</SettingSubRow>
+						<SettingSubRow
+							label={t('settingsPage.salaryDetails')}
+							value={salarySummary(budget, categories)}
+							muted={off}
+							onclick={openBudget}
+						/>
+					</div>
 				{/if}
 			</div>
-			<div class="item toggle">
-				<div class="text">
-					<strong>{t('settingsPage.transfersTitle')}</strong>
-					<span class="muted small">{transfers ? t('settingsPage.transfersText', { count: transfers.detected_count }) : '–'}</span>
-					<span class="saved small" role="status">{transfersSaved}</span>
+			<div class="entry">
+				<div class="item">
+					<div class="text">
+						<strong>{t('settingsPage.transfersTitle')}</strong>
+						<span class="muted small">{transfers ? t('settingsPage.transfersText', { count: transfers.detected_count }) : '–'}</span>
+						<span class="saved small" role="status">{transfersSaved}</span>
+					</div>
+					{#if transfers}
+						<Switch bind:checked={transfers.auto_detect} onchange={toggleDetection} label={t('settingsPage.transfersTitle')} class="main" />
+					{/if}
 				</div>
 				{#if transfers}
-					<button
-						type="button"
-						class="link adjust"
-						aria-label={t('settingsPage.adjustLabel', { title: t('settingsPage.transfersTitle') })}
-						onclick={() => open('transfers')}
-					>
-						{t('settingsPage.adjust')}
-					</button>
-					<Switch bind:checked={transfers.auto_detect} onchange={toggleDetection} label={t('settingsPage.transfersTitle')} class="main" />
+					<div class="subs">
+						<SettingSubRow
+							label={t('settingsPage.ownAccounts')}
+							value={t('settingsPage.accountCount', { count: transfers.account_ibans.length + transfers.extra_accounts.length })}
+							muted={!transfers.auto_detect}
+							onclick={() => open('transfers')}
+						/>
+					</div>
 				{/if}
 			</div>
 		</div>
@@ -389,6 +451,7 @@
 		min-height: 4.4rem;
 		padding: 0.85rem 1.25rem;
 	}
+	.entry + .entry,
 	.item + .item,
 	li + li,
 	ul:not(:empty) + .item {
@@ -407,12 +470,25 @@
 	.saved:empty {
 		display: none;
 	}
-	button.adjust,
 	button.add {
 		min-height: 2.75rem;
 		font-weight: 600;
 	}
-	.toggle :global(.main) {
+	/* Sub-settings hang below their switch, closer to it than to the next entry */
+	.subs {
+		margin: -0.35rem 1.25rem 0.9rem 2.25rem;
+		background: var(--surface-2);
+		border-radius: var(--radius-sm);
+		overflow: hidden;
+	}
+	.subs > :global(* + *) {
+		border-top: 1px solid var(--border);
+	}
+	.subs :global(.stepper) {
+		background: transparent;
+		padding-right: 0;
+	}
+	.entry :global(.main) {
 		min-height: 2.75rem;
 		min-width: 2.75rem;
 		justify-content: center;
@@ -462,22 +538,8 @@
 		.item {
 			padding: 0.85rem 1rem;
 		}
-		/* Text and switch in the first line, "adjust" below the explanation */
-		.toggle {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr) auto;
-			grid-template-areas: 'text switch' 'adjust adjust';
-			gap: 0 0.75rem;
-		}
-		.toggle .text {
-			grid-area: text;
-		}
-		.toggle :global(.main) {
-			grid-area: switch;
-		}
-		.adjust {
-			grid-area: adjust;
-			justify-self: start;
+		.subs {
+			margin-inline: 1rem;
 		}
 		.language .text {
 			flex-basis: 100%;
