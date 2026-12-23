@@ -58,10 +58,17 @@ class CategorySource(str, enum.Enum):
 class ReceiptStatus(str, enum.Enum):
     """What could be read from an uploaded receipt."""
 
-    parsed = "parsed"  # PDF with a text layer (possibly without recognized items)
-    no_text = "no_text"  # PDF without text, e.g. a scan
+    parsed = "parsed"  # text was read (possibly without recognized items)
+    no_text = "no_text"  # no text: a scan or a photo without readable text
     unreadable = "unreadable"  # broken or password protected PDF
-    image = "image"  # photo, only attached
+    image = "image"  # photo, only attached (not read)
+
+
+class ReceiptReadBy(str, enum.Enum):
+    """How the text of a receipt was read."""
+
+    text = "text"  # text layer of a PDF
+    ocr = "ocr"  # text recognition on a photo or scan (also if it found nothing)
 
 
 class BudgetShift(str, enum.Enum):
@@ -373,6 +380,8 @@ class Receipt(Base):
     content_type: Mapped[str] = mapped_column(String(50))
     size: Mapped[int] = mapped_column(Integer)
     status: Mapped[ReceiptStatus] = mapped_column(_enum(ReceiptStatus, "receipt_status"))
+    # NULL: nothing has read the file (yet)
+    read_by: Mapped[ReceiptReadBy | None] = mapped_column(_enum(ReceiptReadBy, "receipt_read_by"))
     merchant: Mapped[str | None] = mapped_column(String(100))
     receipt_date: Mapped[date | None] = mapped_column(Date)
     # Signed like the transaction

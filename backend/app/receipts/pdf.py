@@ -117,6 +117,43 @@ def _page_texts(pages: list[PageObject], **options: Any) -> list[str]:
     return parts
 
 
+def _image_pixels(resources: object, seen: set[object], depth: int = 0) -> int:
+    """Pixels of the images reachable from the resources, as announced; none is decompressed."""
+    if isinstance(resources, IndirectObject):
+        resources = resources.get_object()
+    if not isinstance(resources, DictionaryObject) or "/XObject" not in resources:
+        return 0
+    xobjects = resources["/XObject"].get_object()
+    if not isinstance(xobjects, DictionaryObject):
+        return 0
+    pixels = 0
+    for reference in xobjects.values():
+        key = (reference.idnum, reference.generation) if isinstance(reference, IndirectObject) else id(reference)
+        if key in seen:
+            continue
+        seen.add(key)
+        xobject = reference.get_object()
+        if xobject.get("/Subtype") == "/Image":
+            pixels += abs(int(xobject.get("/Width", 0)) * int(xobject.get("/Height", 0)))
+        elif xobject.get("/Subtype") == "/Form" and depth < MAX_FORM_DEPTH:
+            pixels += _image_pixels(xobject.get("/Resources"), seen, depth + 1)
+    return pixels
+
+
+def check_renderable(data: bytes, pages: int, max_pixels: int) -> None:
+    """Raises UnreadablePdf if rendering the first pages could take far too much time or memory.
+
+    Meant for files `extract_text` has accepted, which already limits their drawing instructions.
+    """
+    reader = PdfReader(BytesIO(data))
+    first = [page for _, page in zip(range(pages), reader.pages, strict=False)]
+    seen: set[object] = set()
+    if sum(_image_pixels(page.get("/Resources"), seen) for page in first) > max_pixels:
+        raise UnreadablePdf("images too large")
+    if not _few_form_calls(reader, first):
+        raise UnreadablePdf("too many form calls")
+
+
 def extract_text(data: bytes) -> str:
     """The text layer of the first pages, one line per printed line. Empty for scans."""
     try:

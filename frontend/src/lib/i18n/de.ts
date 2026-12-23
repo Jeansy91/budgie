@@ -198,6 +198,8 @@ const de = {
 		learned: 'Kategorie aus einem früheren Beleg',
 		quantity: 'Menge: {quantity}',
 		receiptTotal: 'Belegsumme: {amount}',
+		fromPhoto: 'Aus einem Foto gelesen. Prüfe Namen und Beträge kurz.',
+		openReceipt: 'Beleg ansehen',
 		totalDiffers: 'Die Belegsumme ({receipt}) weicht von der Buchung ({booked}) ab.',
 		noItems: 'Auf diesem Beleg wurden keine Positionen erkannt. Du kannst sie unten selbst eintragen.',
 		fillCategory: 'Kategorie für alle Zeilen ohne Kategorie',
@@ -211,8 +213,8 @@ const de = {
 	receipts: {
 		title: 'Belege',
 		add: 'Beleg hinzufügen',
-		uploading: 'Wird hochgeladen …',
-		dropHint: 'PDF oder Foto. Du kannst Dateien auch hierher ziehen.',
+		uploading: 'Beleg wird gelesen …',
+		dropHint: 'PDF oder Foto. Fotografiere gerade von oben und bei gutem Licht. Du kannst Dateien auch hierher ziehen.',
 		open: '{name} in neuem Tab öffnen',
 		remove: '{name} entfernen',
 		confirmRemove: 'Beleg wirklich entfernen? Eine Aufteilung bleibt erhalten.',
@@ -220,7 +222,9 @@ const de = {
 		review: 'Positionen prüfen',
 		view: 'Positionen ansehen',
 		noText: 'Der Beleg enthält keinen lesbaren Text. Du kannst die Buchung von Hand aufteilen.',
-		image: 'Fotos kann Budgie noch nicht lesen. Du kannst die Buchung von Hand aufteilen.'
+		image: 'Dieser Beleg wurde nicht gelesen. Du kannst die Buchung von Hand aufteilen.',
+		nothingRead: 'Kein Text erkannt. Fotografiere den Beleg gerade von oben bei gutem Licht oder teile die Buchung von Hand auf.',
+		read: 'Text auslesen'
 	},
 	source: {
 		ai: 'KI',

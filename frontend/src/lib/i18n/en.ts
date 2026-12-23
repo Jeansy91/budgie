@@ -185,6 +185,8 @@ const en: Messages = {
 		learned: 'Category from an earlier receipt',
 		quantity: 'Quantity: {quantity}',
 		receiptTotal: 'Receipt total: {amount}',
+		fromPhoto: 'Read from a photo. Please check names and amounts.',
+		openReceipt: 'View receipt',
 		totalDiffers: 'The receipt total ({receipt}) differs from the transaction ({booked}).',
 		noItems: 'No items were found on this receipt. You can enter them below.',
 		fillCategory: 'Category for all rows without one',
@@ -198,8 +200,8 @@ const en: Messages = {
 	receipts: {
 		title: 'Receipts',
 		add: 'Add receipt',
-		uploading: 'Uploading …',
-		dropHint: 'PDF or photo. You can also drag files here.',
+		uploading: 'Reading the receipt …',
+		dropHint: 'PDF or photo. Take photos straight from above in good light. You can also drop files here.',
 		open: 'Open {name} in a new tab',
 		remove: 'Remove {name}',
 		confirmRemove: 'Really remove this receipt? A split stays in place.',
@@ -207,7 +209,9 @@ const en: Messages = {
 		review: 'Check items',
 		view: 'View items',
 		noText: 'This receipt has no readable text. You can split the transaction by hand.',
-		image: 'Budgie cannot read photos yet. You can split the transaction by hand.'
+		image: 'This receipt has not been read. You can split the transaction by hand.',
+		nothingRead: 'No text recognized. Take the photo straight from above in good light, or split the transaction by hand.',
+		read: 'Read text'
 	},
 	source: {
 		ai: 'AI',

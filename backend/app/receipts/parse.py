@@ -66,6 +66,31 @@ _DATE_LABELS = (
 _NOT_A_MERCHANT = re.compile(r"^(?:rechnung|invoice|kundenbeleg|quittung|beleg|receipt|seite|page|datum|date)\b")
 
 
+# Mistakes of text recognition, repaired only where the result can be nothing but an amount
+_SPACED_AMOUNT = re.compile(
+    r"(?<![\d.,])(\d{1,6})(?: {1,2}([.,]) {0,2}|([.,]) {1,2})(\d{2})(?= ?(?:€|EUR|[A-D]\b|\*|-(?![\w]))| ?$)"
+)
+_MISREAD_AMOUNT = re.compile(r"(-?)([\dOolI]{1,10}[.,][\dOolI]{2})((?:-|€|EUR)?[A-D]?\*?)")
+_DIGITS = str.maketrans("OolI", "0011")
+_GLUED_STAR = re.compile(r" ([A-D])\*$")
+_GLUED_TIME = re.compile(r"(?<![\d.])(\d{1,2}\.\d{1,2}\.20\d{2})(?=\d{1,2}:\d{2})")
+
+
+def _repair(line: str) -> str:
+    """ "1, 99" and "12 ,99" become "1,99"; "O", "l" and "I" inside an amount become digits."""
+    line = _SPACED_AMOUNT.sub(lambda m: f"{m[1]}{m[2] or m[3]}{m[4]}", line)
+    line = _GLUED_STAR.sub(r" \1 *", line)  # tax letter and "*" read as one word
+    line = _GLUED_TIME.sub(r"\1 ", line)  # date and time read as one word
+    words = []
+    for word in line.split(" "):
+        m = _MISREAD_AMOUNT.fullmatch(word)
+        # At least one real digit, otherwise it is a word
+        if m and any(c.isdigit() for c in m[2]):
+            word = m[1] + m[2].translate(_DIGITS) + m[3]
+        words.append(word)
+    return " ".join(words)
+
+
 @dataclass
 class ParsedItem:
     name: str
@@ -201,9 +226,12 @@ def _find_merchant(lines: list[str]) -> str | None:
     return None
 
 
-def parse(text: str) -> ParsedReceipt:
+def parse(text: str, *, ocr: bool = False) -> ParsedReceipt:
+    """`ocr` repairs typical mistakes of text recognition; never set it for a PDF's text layer."""
     lines = [" ".join(raw.split()) for raw in text.splitlines()]
     lines = [line for line in lines if line and len(line) <= MAX_LINE_LENGTH]
+    if ocr:
+        lines = [_repair(line) for line in lines]
     result = ParsedReceipt(merchant=_find_merchant(lines), date=_find_date(lines))
 
     strong: Decimal | None = None

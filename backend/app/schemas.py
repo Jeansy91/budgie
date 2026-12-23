@@ -5,7 +5,16 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from .i18n import category_name, t
-from .models import BudgetShift, Category, CategoryKind, CategorySource, ReceiptStatus, RuleField, RuleMatch
+from .models import (
+    BudgetShift,
+    Category,
+    CategoryKind,
+    CategorySource,
+    ReceiptReadBy,
+    ReceiptStatus,
+    RuleField,
+    RuleMatch,
+)
 
 
 class ORM(BaseModel):
@@ -762,6 +771,9 @@ class ReceiptOut(BaseModel):
     size: int
     created_at: datetime
     status: ReceiptStatus
+    read_by: ReceiptReadBy | None
+    # Text recognition can be run on it now (POST /receipts/{id}/read)
+    can_read: bool
     merchant: str | None
     receipt_date: date | None
     total: Decimal | None

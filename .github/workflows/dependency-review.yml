@@ -16,6 +16,9 @@ jobs:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: moderate
+          # Pillow ImageMath crash (integer division): no fixed release yet, and
+          # neither Budgie nor RapidOCR uses ImageMath. Remove once Pillow is fixed.
+          allow-ghsas: GHSA-rr9w-vmjp-9cg9
           # The result is visible in the job summary and as a failed check. A PR
           # comment would need pull-requests: write, which is not worth granting.
           comment-summary-in-pr: never

@@ -16,6 +16,16 @@ Further logos are line icons of [Arcticons](https://arcticons.com) by Donnnno an
 
 **`frontend/src/lib/brands/arcticons.ts` is licensed under CC BY-SA 4.0, not under the MIT License.** If you share it, changed or not, keep the attribution and use the same licence.
 
+## Text recognition in the api image
+
+The `api` image contains these components for reading receipt photos, installed unchanged from PyPI with their licence files:
+
+- [RapidOCR](https://github.com/RapidAI/RapidOCR) (Apache-2.0) with the PP-OCRv6 and PP-OCR classification models of [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache-2.0, weights © Baidu and the PaddleOCR rights holders)
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT)
+- [OpenCV](https://github.com/opencv/opencv-python) headless (Apache-2.0; its wheel includes FFmpeg libraries under the LGPL-2.1 and other libraries, listed in its `LICENSE-3RD-PARTY.txt`)
+- [Pillow](https://python-pillow.github.io) (MIT-CMU)
+- [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) (Apache-2.0 or BSD-3-Clause) with PDFium (BSD-style licence)
+
 ## Trademarks
 
 All brand names and logos are trademarks of their respective owners. Budgie uses them only to identify the payee of a transaction. This implies no affiliation with or endorsement by these companies, and the licences above grant no trademark rights.

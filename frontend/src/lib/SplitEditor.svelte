@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { saveReceiptItems, saveSplits } from './api';
+	import { receiptFileUrl, saveReceiptItems, saveSplits } from './api';
 	import CategorySelect from './CategorySelect.svelte';
 	import { Modal } from './ui';
 	import { day, money } from './format';
@@ -154,7 +154,9 @@
 				{#if receipt.receipt_date && receipt.total !== null}·{/if}
 				{#if receipt.total !== null}{t('split.receiptTotal', { amount: shown(toCents(receipt.total) * sign) })}{/if}
 			</span>
+			<a class="small" href={receiptFileUrl(receipt.id)} target="_blank" rel="external noopener">{t('split.openReceipt')}</a>
 		</div>
+		{#if receipt.read_by === 'ocr'}<p class="muted small intro">{t('split.fromPhoto')}</p>{/if}
 		{#if differs}
 			<div class="warn">
 				<TriangleAlert size={18} />
@@ -257,6 +259,9 @@
 		gap: 0.1rem;
 		margin-bottom: 0.6rem;
 		overflow-wrap: anywhere;
+	}
+	.receipt-head a {
+		justify-self: start;
 	}
 	.intro {
 		margin: 0 0 0.6rem;
