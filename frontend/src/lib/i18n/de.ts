@@ -193,7 +193,9 @@ const de = {
 		noMatch: 'Passt nicht zu dieser Buchung',
 		tooShort: 'Mindestens 2 Buchstaben oder Ziffern',
 		shadowed: 'Das genauere Logo für „{pattern}“ hat hier weiter Vorrang',
-		remove: 'Eigenes Logo entfernen'
+		remove: 'Eigenes Logo entfernen',
+		tooLarge: 'Das Bild ist größer als 5 MB',
+		unreadable: 'Das Bild lässt sich nicht lesen. Möglich sind PNG, JPEG, WebP, GIF, ICO und SVG.'
 	},
 	budgetMenu: {
 		auto: 'Automatisch',

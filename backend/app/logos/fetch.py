@@ -26,13 +26,16 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 import idna
 
-from .images import MAX_IMAGE_BYTES, LogoImageError, process
+from .images import LogoImageError, sniff
 
 USER_AGENT = "Budgie"
 TOTAL_TIMEOUT = 10.0
 PAGE_TIMEOUT = 6.0
 ICON_TIMEOUT = 4.0
 MAX_HTML_BYTES = 512 * 1024
+MAX_ICON_BYTES = 1024 * 1024
+# Raster icons from this size on are preferred over SVG icons, smaller ones are not
+LARGE_ICON = 96
 MAX_REDIRECTS = 5
 MAX_CANDIDATES = 5
 MAX_ADDRESSES = 3
@@ -72,7 +75,8 @@ class Target:
 
 @dataclass(frozen=True)
 class Icon:
-    png: bytes
+    data: bytes  # as the website sent it, never decoded here
+    media_type: str
     source_host: str
 
 
@@ -138,8 +142,8 @@ class _IconLinks(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.base: str | None = None
-        # (is apple touch icon, size in pixels, href)
-        self.links: list[tuple[bool, int, str]] = []
+        # (rank, size in pixels, href): apple touch icons, large raster icons, SVG, other icons
+        self.links: list[tuple[int, int, str]] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = {name: (value or "").strip() for name, value in attrs}
@@ -154,19 +158,20 @@ class _IconLinks(HTMLParser):
         apple = "apple-touch-icon" in rel or "apple-touch-icon-precomposed" in rel
         if not apple and "icon" not in rel:
             return
-        if "svg" in values.get("type", "").lower() or href.split("?")[0].lower().endswith(".svg"):
-            return
         sizes = [int(n) for n in re.findall(r"\b(\d{1,5})x\d{1,5}\b", values.get("sizes", "").lower())]
         # An apple touch icon without sizes is usually 180 pixels
-        self.links.append((apple, max(sizes, default=180 if apple else 0), href))
+        size = max(sizes, default=180 if apple else 0)
+        svg = "svg" in values.get("type", "").lower() or href.split("?")[0].lower().endswith(".svg")
+        rank = 0 if apple else 2 if svg else 1 if size >= LARGE_ICON else 3
+        self.links.append((rank, size, href))
 
 
 def icon_urls(html: bytes, page: Target) -> list[str]:
-    """The icons a page names, best first: apple touch icons, then by size."""
+    """The icons a page names, best first: apple touch icons, large ones, SVG, the rest by size."""
     parser = _IconLinks()
     parser.feed(html.decode("utf-8", errors="replace"))
     base = urljoin(page.url, parser.base) if parser.base else page.url
-    ranked = sorted(parser.links, key=lambda link: (not link[0], -link[1]))
+    ranked = sorted(parser.links, key=lambda link: (link[0], -link[1]))
     urls = (urljoin(base, href) for _, _, href in ranked)
     # Drops "data:" icons and the like, so they do not use up candidate slots
     return list(dict.fromkeys(url for url in urls if url.startswith("https://")))
@@ -266,29 +271,39 @@ class _Fetcher:
         for url in candidates:
             try:
                 async with asyncio.timeout(ICON_TIMEOUT):
-                    _, data = await self.get(parse_url(url), MAX_IMAGE_BYTES)
-                return Icon(await asyncio.to_thread(process, data), host)
+                    _, data = await self.get(parse_url(url), MAX_ICON_BYTES)
+                return Icon(data, sniff(data), host)  # skips error pages sent with status 200
             except (*_FAILURES, LogoImageError):
                 continue
         raise NoIcon
 
 
-_running = 0
+class _Limiter:
+    """Admits at most MAX_PARALLEL fetches at a time; a further one is refused, not queued."""
+
+    def __init__(self) -> None:
+        self.running = 0
+
+    def __enter__(self) -> None:
+        if self.running >= MAX_PARALLEL:
+            raise Busy
+        self.running += 1
+
+    def __exit__(self, *_: object) -> None:
+        self.running -= 1
+
+
+_limiter = _Limiter()
 
 
 async def fetch_icon(
     website: str, *, resolver: Resolver = resolve, transport: httpx.AsyncBaseTransport | None = None
 ) -> Icon:
-    """The icon of a website as a clean PNG; raises InvalidAddress, NoIcon or Busy."""
-    global _running
+    """The icon file of a website; raises InvalidAddress, NoIcon or Busy."""
     start = parse_website(website)
-    if _running >= MAX_PARALLEL:
-        raise Busy
-    _running += 1
-    try:
-        async with asyncio.timeout(TOTAL_TIMEOUT):
-            return await _Fetcher(resolver, transport).icon(start)
-    except TimeoutError:
-        raise NoIcon from None
-    finally:
-        _running -= 1
+    with _limiter:
+        try:
+            async with asyncio.timeout(TOTAL_TIMEOUT):
+                return await _Fetcher(resolver, transport).icon(start)
+        except TimeoutError:
+            raise NoIcon from None

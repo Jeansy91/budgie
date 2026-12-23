@@ -1,4 +1,4 @@
-"""Own payee logos: normalization, image processing, the guarded icon fetch and the API.
+"""Own payee logos: normalization, image checks, the guarded icon fetch and the API.
 
 Nothing here touches the network: the fetch gets a fake resolver and a mock transport.
 """
@@ -9,11 +9,9 @@ import gzip
 import json
 import struct
 import zlib
-from io import BytesIO
 
 import httpx
 import pytest
-from PIL import Image
 
 from app.db import SessionLocal
 from app.logos import fetch, images
@@ -38,86 +36,127 @@ def test_normalize_like_the_frontend(name, expected):
 # --- Images ---------------------------------------------------------------
 
 
-def picture(fmt: str, size=(40, 40), color=(200, 30, 30), **options) -> bytes:
-    out = BytesIO()
-    Image.new("RGB", size, color).save(out, format=fmt, **options)
-    return out.getvalue()
-
-
-def opened(data: bytes) -> Image.Image:
-    return Image.open(BytesIO(data))
+SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
 def png_chunk(kind: bytes, data: bytes) -> bytes:
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
 
-def huge_png(width: int, height: int) -> bytes:
-    """A tiny file that claims to be a huge image."""
-    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    return b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", header) + png_chunk(b"IDAT", zlib.compress(b"\x00"))
+def header(width=4, height=4, depth=8, colour=2, compression=0, filtering=0, interlace=0) -> bytes:
+    fields = (width, height, depth, colour, compression, filtering, interlace)
+    return png_chunk(b"IHDR", struct.pack(">IIBBBBB", *fields))
 
 
-@pytest.mark.parametrize("fmt", ["PNG", "JPEG", "WEBP", "GIF", "ICO"])
-def test_accepted_formats_become_png(fmt):
-    result = opened(images.process(picture(fmt)))
-    assert (result.format, result.mode) == ("PNG", "RGBA")
-    assert max(result.size) <= 40
+def pixels(width=4, height=4, color=(200, 30, 30)) -> bytes:
+    return (b"\x00" + bytes(color) * width) * height
 
 
-def test_fits_into_128_pixels_without_upscaling():
-    assert opened(images.process(picture("PNG", size=(600, 300)))).size == (128, 64)
-    assert opened(images.process(picture("PNG", size=(20, 10)))).size == (20, 10)
+def idat(raw: bytes) -> bytes:
+    return png_chunk(b"IDAT", zlib.compress(raw))
 
 
-def test_largest_ico_frame_is_used():
-    data = picture("ICO", size=(64, 64), sizes=[(16, 16), (64, 64), (32, 32)])
-    assert opened(images.process(data)).size == (64, 64)
+END = png_chunk(b"IEND", b"")
 
 
-def test_first_gif_frame_is_used():
-    out = BytesIO()
-    first, second = Image.new("RGB", (8, 8), (255, 0, 0)), Image.new("RGB", (8, 8), (0, 0, 255))
-    first.save(out, format="GIF", save_all=True, append_images=[second])
-    assert opened(images.process(out.getvalue())).getpixel((0, 0)) == (255, 0, 0, 255)
+def picture(width=4, height=4, color=(200, 30, 30), extra: bytes = b"") -> bytes:
+    return SIGNATURE + header(width, height) + extra + idat(pixels(width, height, color)) + END
 
 
-def test_exif_orientation_is_applied_and_metadata_removed():
-    exif = Image.Exif()
-    exif[0x0112] = 6  # rotated by 90 degrees
-    exif[0x010E] = "secret description"
-    result = images.process(picture("JPEG", size=(40, 20), exif=exif, comment=b"secret comment"))
-    assert opened(result).size == (20, 40)
-    assert b"secret" not in result
-    assert not opened(result).info
+# --- Images ---------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
-    ("data", "key"),
+    ("data", "media_type"),
     [
-        (b"<svg xmlns='http://www.w3.org/2000/svg'/>", "logos.svg_not_supported"),
-        (b'<?xml version="1.0"?>\n<svg></svg>', "logos.svg_not_supported"),
-        (b"definitely not an image", "logos.unsupported_image"),
-        (b"", "logos.unsupported_image"),
-        (picture("BMP"), "logos.unsupported_image"),
-        (picture("PNG")[:50], "logos.unsupported_image"),
-        (b"\x00" * (images.MAX_IMAGE_BYTES + 1), "logos.too_large"),
-        (huge_png(5000, 10), "logos.dimensions"),
-        (huge_png(50_000, 50_000), "logos.dimensions"),
+        (picture(), "image/png"),
+        (b"\xff\xd8\xff\xe0rest", "image/jpeg"),
+        (b"RIFF\x00\x00\x00\x00WEBPVP8 ", "image/webp"),
+        (b"GIF89a...", "image/gif"),
+        (b"\x00\x00\x01\x00\x01\x00", "image/x-icon"),
+        (b"<svg xmlns='http://www.w3.org/2000/svg'/>", "image/svg+xml"),
+        (b'\xef\xbb\xbf<?xml version="1.0"?>\n<!-- a --> <!DOCTYPE svg [<!ENTITY a "b">]>\n<SVG\n>', "image/svg+xml"),
     ],
 )
-def test_rejected_images(data, key):
-    with pytest.raises(images.LogoImageError) as exc:
-        images.process(data)
-    assert exc.value.key == key
+def test_sniff(data, media_type):
+    assert images.sniff(data) == media_type
 
 
-def test_bomb_inside_an_ico_is_rejected():
-    frame = huge_png(50_000, 50_000)
-    entry = struct.pack("<BBBBHHII", 16, 16, 0, 0, 1, 32, len(frame), 22)
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"",
+        b"<!DOCTYPE html><html><svg></svg></html>",
+        b"<!-- page --><html><body><svg/></body></html>",
+        b"<?xml version='1.0'?><rss/>",
+        b"<!-- never closed <svg>",
+        b"<svgfoo>",
+        b"Not found",
+        b"BM\x00\x00",
+    ],
+)
+def test_sniff_rejects_everything_else(data):
+    with pytest.raises(images.LogoImageError):
+        images.sniff(data)
+
+
+def test_clean_png_keeps_the_image_and_drops_metadata():
+    extra = png_chunk(b"tEXt", b"Comment\x00secret") + png_chunk(b"eXIf", b"secret")
+    assert images.clean_png(picture(extra=extra)) == picture()
+    assert images.clean_png(picture(128, 128)) == picture(128, 128)
+
+
+def test_clean_png_accepts_a_palette_image():
+    data = SIGNATURE + header(colour=3) + png_chunk(b"PLTE", b"\x01\x02\x03") + png_chunk(b"tRNS", b"\x80")
+    data += idat(pixels(color=(0,))) + END
+    assert images.clean_png(data) == data
+
+
+RAW = pixels()
+BODY = header() + idat(RAW)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"definitely not an image",
+        b"<svg/>",
+        SIGNATURE,
+        picture()[:-1],
+        picture() + b"<script>",
+        picture() + picture(),
+        SIGNATURE + BODY,  # no IEND
+        SIGNATURE + header() + END,  # no IDAT
+        SIGNATURE + idat(RAW) + header() + END,  # IHDR not first
+        SIGNATURE + header() + BODY + END,  # two headers
+        SIGNATURE + BODY + png_chunk(b"IEND", b"x"),
+        SIGNATURE + header() + idat(RAW)[:-1] + b"\x00" + END,  # wrong CRC
+        SIGNATURE + header() + struct.pack(">I", 2**31) + b"IDAT" + END,  # wrong length
+        picture(129, 4),
+        picture(4, 129),
+        SIGNATURE + header(width=0) + idat(b"\x00" * 4) + END,
+        SIGNATURE + header(depth=4) + idat(RAW) + END,
+        SIGNATURE + header(colour=5) + idat(RAW) + END,
+        SIGNATURE + header(interlace=1) + idat(RAW) + END,
+        SIGNATURE + header(colour=3) + idat(pixels(color=(0,))) + END,  # no palette
+        SIGNATURE + header() + png_chunk(b"ABCD", b"") + idat(RAW) + END,  # unknown critical chunk
+        SIGNATURE + header() + idat(RAW) + png_chunk(b"teXt", b"") + idat(b"") + END,
+        SIGNATURE + header() + png_chunk(b"IDAT", b"garbage") + END,
+        SIGNATURE + header() + idat(RAW[:-1]) + END,
+        SIGNATURE + header() + idat(RAW + b"\x00" * 10_000_000) + END,  # bomb
+        SIGNATURE + header() + idat(b"\x05" + RAW[1:]) + END,  # unknown filter
+    ],
+)
+def test_clean_png_is_strict(data):
     with pytest.raises(images.LogoImageError) as exc:
-        images.process(struct.pack("<HHH", 0, 1, 1) + entry + frame)
-    assert exc.value.key == "logos.dimensions"
+        images.clean_png(data)
+    assert exc.value.key == "logos.not_png"
+
+
+def test_clean_png_size_limit():
+    with pytest.raises(images.LogoImageError) as exc:
+        images.clean_png(picture(extra=png_chunk(b"tEXt", b"x" * images.MAX_PNG_BYTES)))
+    assert exc.value.key == "logos.too_large"
 
 
 # --- Fetching ---------------------------------------------------------------
@@ -248,7 +287,9 @@ class Web:
         return asyncio.run(fetch.fetch_icon(website, resolver=self.resolve, transport=httpx.MockTransport(self.handle)))
 
 
-ICON = picture("PNG", size=(180, 180))
+ICON = picture(128, 128)
+SVG = b"<svg xmlns='http://www.w3.org/2000/svg'/>"
+ICO = b"\x00\x00\x01\x00\x01\x00rest"
 
 
 def html(head: str):
@@ -265,6 +306,7 @@ def test_fetches_the_best_icon_from_the_checked_address():
             "https://shop.example/": html(
                 '<link rel="shortcut icon" href="/small.ico" sizes="16x16">'
                 '<link rel="icon" type="image/svg+xml" href="/logo.svg">'
+                '<link rel="icon" href="/big.png" sizes="192x192">'
                 '<link rel="apple-touch-icon" href="/touch.png?v=2">'
                 '<link rel="apple-touch-icon" sizes="512x512" href="data:image/png;base64,AAAA">'
             ),
@@ -273,7 +315,7 @@ def test_fetches_the_best_icon_from_the_checked_address():
     )
     result = web.fetch()
     assert result.source_host == "shop.example"
-    assert opened(result.png).size == (128, 128)
+    assert (result.data, result.media_type) == (ICON, "image/png")
     assert web.urls() == ["shop.example/", "shop.example/touch.png?v=2"]
     for request in web.requests:
         assert request.url.host == PUBLIC_IP
@@ -298,6 +340,28 @@ def test_resolves_again_for_every_request_and_uses_that_address():
     assert [r.url.host for r in web.requests] == [PUBLIC_IP]
 
 
+def test_ranks_svg_after_large_icons_and_before_small_ones():
+    page = fetch.Target("shop.example")
+    links = (
+        b'<link rel="icon" href="/small.png" sizes="32x32"><link rel="icon" href="/logo.svg">'
+        b'<link rel="icon" href="/big.png" sizes="96x96"><link rel="apple-touch-icon" href="/touch.png">'
+    )
+    names = [url.rsplit("/", 1)[1] for url in fetch.icon_urls(links, page)]
+    assert names == ["touch.png", "big.png", "logo.svg", "small.png"]
+
+
+def test_skips_error_pages_and_returns_svg():
+    web = Web(
+        {
+            "https://shop.example/": html('<link rel="apple-touch-icon" href="/a.png"><link rel="icon" href="/i.svg">'),
+            "https://shop.example/a.png": lambda: reply(b"<html>not found</html>"),
+            "https://shop.example/i.svg": lambda: reply(SVG),
+        }
+    )
+    result = web.fetch()
+    assert (result.data, result.media_type) == (SVG, "image/svg+xml")
+
+
 def test_base_href_and_cdn_host():
     web = Web(
         {
@@ -306,7 +370,8 @@ def test_base_href_and_cdn_host():
         },
         dns={"cdn.example": [OTHER_IP]},
     )
-    assert web.fetch().source_host == "shop.example"
+    result = web.fetch()
+    assert result.source_host == "shop.example"
     assert web.requests[-1].url.host == OTHER_IP
     assert web.requests[-1].headers["host"] == "cdn.example"
 
@@ -319,7 +384,8 @@ def test_follows_redirects_and_reports_the_final_host():
             "https://www.shop.example/de/i.png": icon,
         }
     )
-    assert web.fetch().source_host == "www.shop.example"
+    result = web.fetch()
+    assert result.source_host == "www.shop.example"
 
 
 @pytest.mark.parametrize(
@@ -362,10 +428,11 @@ def test_falls_back_to_well_known_paths_when_the_page_fails():
     web = Web(
         {
             "https://shop.example/": lambda: reply(status=403),
-            "https://shop.example/favicon.ico": lambda: reply(picture("ICO", size=(32, 32))),
+            "https://shop.example/favicon.ico": lambda: reply(ICO),
         }
     )
-    assert opened(web.fetch().png).size == (32, 32)
+    result = web.fetch()
+    assert result.media_type == "image/x-icon"
     assert web.urls() == ["shop.example/", "shop.example/apple-touch-icon.png", "shop.example/favicon.ico"]
 
 
@@ -390,12 +457,12 @@ def test_stops_after_too_many_redirects():
 
 
 def test_size_limits():
-    bomb = gzip.compress(b"\x00" * (images.MAX_IMAGE_BYTES * 4))
+    bomb = gzip.compress(b"\x00" * (fetch.MAX_ICON_BYTES * 4))
     web = Web(
         {
             # Only the start of a huge page is read: the link behind the limit is not seen
             "https://shop.example/": lambda: reply(b" " * fetch.MAX_HTML_BYTES + b'<link rel="icon" href="/late.png">'),
-            "https://shop.example/apple-touch-icon.png": lambda: reply(ICON + b"\x00" * images.MAX_IMAGE_BYTES),
+            "https://shop.example/apple-touch-icon.png": lambda: reply(ICON + b"\x00" * fetch.MAX_ICON_BYTES),
             "https://shop.example/favicon.ico": lambda: reply(bomb, content_encoding="gzip"),
         }
     )
@@ -408,7 +475,8 @@ def test_compressed_answers_are_still_read():
     web = Web(
         {"https://shop.example/apple-touch-icon.png": lambda: reply(gzip.compress(ICON), content_encoding="gzip")}
     )
-    assert web.fetch().source_host == "shop.example"
+    result = web.fetch()
+    assert result.source_host == "shop.example"
 
 
 def test_total_deadline(monkeypatch):
@@ -439,7 +507,8 @@ def test_only_two_fetches_at_a_time():
         release.set()
         return await asyncio.gather(*tasks, return_exceptions=True)
 
-    assert [type(r) for r in asyncio.run(run())] == [fetch.NoIcon, fetch.NoIcon]
+    results = asyncio.run(run())
+    assert [type(r) for r in results] == [fetch.NoIcon, fetch.NoIcon]
 
 
 # --- API ------------------------------------------------------------------
@@ -449,7 +518,7 @@ def save(client, pattern: str, data: bytes | None = None, headers=None, **fields
     return client.post(
         "/api/payee-logos",
         data={"pattern": pattern, **fields},
-        files={"file": ("logo.png", data or picture("PNG"), "image/png")},
+        files={"file": ("logo.png", picture() if data is None else data, "image/png")},
         headers=headers,
     )
 
@@ -461,11 +530,12 @@ def test_create_replace_list_and_delete(admin):
     assert first["pattern"] == "baeckerei beispiel and co"
     assert first["source_host"] == "shop.example"
 
-    second = save(admin, "baeckerei beispiel and co", picture("PNG", color=(0, 0, 255)), source_host="<x>").json()
+    second = save(admin, "baeckerei beispiel and co", picture(color=(0, 0, 255)), source_host="<x>").json()
     assert second["id"] == first["id"]
     assert second["version"] != first["version"]
     assert second["source_host"] is None
-    assert admin.get("/api/payee-logos").json() == [second]
+    response = admin.get("/api/payee-logos")
+    assert response.json() == [second]
 
     r = admin.get(f"/api/payee-logos/{first['id']}/image?v={second['version']}")
     assert r.status_code == 200
@@ -473,11 +543,14 @@ def test_create_replace_list_and_delete(admin):
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["content-security-policy"] == "default-src 'none'; sandbox"
     assert r.headers["cache-control"].startswith("private")
-    assert opened(r.content).getpixel((0, 0)) == (0, 0, 255, 255)
+    assert r.content == picture(color=(0, 0, 255))
 
-    assert admin.delete(f"/api/payee-logos/{first['id']}").status_code == 204
-    assert admin.get("/api/payee-logos").json() == []
-    assert admin.get(f"/api/payee-logos/{first['id']}/image").status_code == 404
+    response = admin.delete(f"/api/payee-logos/{first['id']}")
+    assert response.status_code == 204
+    response = admin.get("/api/payee-logos")
+    assert response.json() == []
+    response = admin.get(f"/api/payee-logos/{first['id']}/image")
+    assert response.status_code == 404
 
 
 @pytest.mark.parametrize(
@@ -486,14 +559,16 @@ def test_create_replace_list_and_delete(admin):
         ("!!", None, 400, "The name needs 2 to 200 letters or digits"),
         ("a", None, 400, "The name needs 2 to 200 letters or digits"),
         ("&" * 60, None, 400, "The name needs 2 to 200 letters or digits"),
-        ("shop", b"<svg/>", 400, "SVG is not supported. Please upload PNG, JPEG, WebP, GIF or ICO."),
-        ("shop", b"\x00" * (images.MAX_IMAGE_BYTES + 1), 413, "The image is larger than 2 MB"),
+        ("shop", b"<svg/>", 400, "A PNG of at most 128 × 128 pixels is expected"),
+        ("shop", picture(200, 200), 400, "A PNG of at most 128 × 128 pixels is expected"),
+        ("shop", b"\x00" * (images.MAX_PNG_BYTES + 1), 413, "The image is larger than 200 KB"),
     ],
 )
 def test_rejected_uploads(admin, pattern, data, status, message):
     r = save(admin, pattern, data, headers=EN)
     assert (r.status_code, r.json()["detail"]) == (status, message)
-    assert admin.get("/api/payee-logos").json() == []
+    response = admin.get("/api/payee-logos")
+    assert response.json() == []
 
 
 def test_other_households_see_nothing(admin):
@@ -509,38 +584,49 @@ def test_other_households_see_nothing(admin):
                 password_hash=hash_password("geheim123"),
             )
         )
-        logo = PayeeLogo(household_id=household.id, pattern="shop", image=picture("PNG"))
+        logo = PayeeLogo(household_id=household.id, pattern="shop", image=picture())
         db.add(logo)
         db.commit()
         foreign = logo.id
 
-    assert admin.get("/api/payee-logos").json() == []
-    assert admin.get(f"/api/payee-logos/{foreign}/image").status_code == 404
-    assert admin.delete(f"/api/payee-logos/{foreign}").status_code == 404
+    response = admin.get("/api/payee-logos")
+    assert response.json() == []
+    response = admin.get(f"/api/payee-logos/{foreign}/image")
+    assert response.status_code == 404
+    response = admin.delete(f"/api/payee-logos/{foreign}")
+    assert response.status_code == 404
     own = save(admin, "shop").json()  # same pattern, own entry
     assert own["id"] != foreign
     with SessionLocal() as db:
-        assert db.get(PayeeLogo, foreign).image == picture("PNG")
+        stored = db.get(PayeeLogo, foreign)
+        assert stored.image == picture()
 
 
 def test_needs_sign_in(client):
-    assert client.get("/api/payee-logos").status_code == 401
-    assert client.get("/api/payee-logos/1/image").status_code == 401
-    assert client.post("/api/payee-logos/fetch", json={"website": "shop.example"}).status_code == 401
-    assert save(client, "shop").status_code == 401
-    assert client.delete("/api/payee-logos/1").status_code == 401
+    response = client.get("/api/payee-logos")
+    assert response.status_code == 401
+    response = client.get("/api/payee-logos/1/image")
+    assert response.status_code == 401
+    response = client.post("/api/payee-logos/fetch", json={"website": "shop.example"})
+    assert response.status_code == 401
+    response = save(client, "shop")
+    assert response.status_code == 401
+    response = client.delete("/api/payee-logos/1")
+    assert response.status_code == 401
 
 
 def test_fetch_returns_a_preview_and_stores_nothing(admin, monkeypatch):
     async def fake(website):
-        return fetch.Icon(ICON, "shop.example")
+        return fetch.Icon(SVG, "image/svg+xml", "shop.example")
 
     monkeypatch.setattr(fetch, "fetch_icon", fake)
     r = admin.post("/api/payee-logos/fetch", json={"website": "shop.example"})
     assert r.status_code == 200, r.text
-    assert base64.b64decode(r.json()["image"]) == ICON
+    assert base64.b64decode(r.json()["image"]) == SVG
+    assert r.json()["media_type"] == "image/svg+xml"
     assert r.json()["source_host"] == "shop.example"
-    assert admin.get("/api/payee-logos").json() == []
+    response = admin.get("/api/payee-logos")
+    assert response.json() == []
 
 
 @pytest.mark.parametrize(("error", "status"), [(fetch.NoIcon, 404), (fetch.Busy, 429)])
@@ -549,7 +635,8 @@ def test_fetch_errors(admin, monkeypatch, error, status):
         raise error
 
     monkeypatch.setattr(fetch, "fetch_icon", fail)
-    assert admin.post("/api/payee-logos/fetch", json={"website": "shop.example"}).status_code == status
+    response = admin.post("/api/payee-logos/fetch", json={"website": "shop.example"})
+    assert response.status_code == status
 
 
 def test_fetch_invalid_address(admin):

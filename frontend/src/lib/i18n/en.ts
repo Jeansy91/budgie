@@ -180,7 +180,9 @@ const en: Messages = {
 		noMatch: 'Does not match this transaction',
 		tooShort: 'At least 2 letters or digits',
 		shadowed: 'The more specific logo for “{pattern}” still wins here',
-		remove: 'Remove own logo'
+		remove: 'Remove own logo',
+		tooLarge: 'The image is larger than 5 MB',
+		unreadable: 'The image cannot be read. PNG, JPEG, WebP, GIF, ICO and SVG are possible.'
 	},
 	budgetMenu: {
 		auto: 'Automatic',

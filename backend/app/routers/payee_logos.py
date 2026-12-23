@@ -59,7 +59,7 @@ def logo_image(logo_id: int, db: DB, user: CurrentUser):
 
 @router.post("/fetch", response_model=PayeeLogoFetchOut)
 async def fetch_logo(data: PayeeLogoFetchIn, user: CurrentUser):
-    """Fetches the icon of a website for a preview. Nothing is stored."""
+    """Fetches the icon of a website; the browser converts it. Nothing is stored."""
     try:
         icon = await fetch.fetch_icon(data.website)
     except fetch.InvalidAddress:
@@ -68,7 +68,9 @@ async def fetch_logo(data: PayeeLogoFetchIn, user: CurrentUser):
         raise http_error(status.HTTP_404_NOT_FOUND, "logos.no_icon") from None
     except fetch.Busy:
         raise http_error(status.HTTP_429_TOO_MANY_REQUESTS, "logos.busy") from None
-    return PayeeLogoFetchOut(image=base64.b64encode(icon.png).decode("ascii"), source_host=icon.source_host)
+    return PayeeLogoFetchOut(
+        image=base64.b64encode(icon.data).decode("ascii"), media_type=icon.media_type, source_host=icon.source_host
+    )
 
 
 def _source_host(value: str | None) -> str | None:
@@ -87,13 +89,13 @@ def save_logo(
     file: Annotated[UploadFile, File()],
     source_host: Annotated[str | None, Form(max_length=300)] = None,
 ):
-    """Creates the logo for a pattern or replaces the one that has it."""
+    """Creates the logo for a pattern or replaces the one that has it. Takes a PNG of at most 128×128."""
     pattern = normalize(pattern)
     column_length = PayeeLogo.__table__.c.pattern.type.length  # type: ignore[attr-defined]
     if not 2 <= len(pattern) <= column_length:
         raise http_error(status.HTTP_400_BAD_REQUEST, "logos.invalid_pattern")
     try:
-        png = images.process(file.file.read(images.MAX_IMAGE_BYTES + 1))
+        png = images.clean_png(file.file.read(images.MAX_PNG_BYTES + 1))
     except images.LogoImageError as exc:
         code = status.HTTP_413_CONTENT_TOO_LARGE if exc.key == "logos.too_large" else status.HTTP_400_BAD_REQUEST
         raise http_error(code, exc.key) from None

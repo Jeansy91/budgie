@@ -138,9 +138,9 @@ export const searchOrderTransactions = (merchantId: number, orderId: number, par
 
 // --- Own payee logos -----------------------------------------------------------------------------
 
-/** The server fetches the icon of the website; nothing is stored. `image` is a base64 PNG. */
+/** The server fetches the icon of the website; nothing is stored. `image` is the file as base64. */
 export const fetchPayeeLogo = (website: string) =>
-	api<{ image: string; source_host: string }>('/payee-logos/fetch', { method: 'POST', body: { website } });
+	api<{ image: string; media_type: string; source_host: string }>('/payee-logos/fetch', { method: 'POST', body: { website } });
 
 export function savePayeeLogo(pattern: string, file: Blob, sourceHost: string | null) {
 	const form = new FormData();

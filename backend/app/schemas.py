@@ -732,5 +732,6 @@ class PayeeLogoFetchIn(BaseModel):
 
 
 class PayeeLogoFetchOut(BaseModel):
-    image: str  # base64 encoded PNG
+    image: str  # base64 encoded file, as the website sent it
+    media_type: str
     source_host: str

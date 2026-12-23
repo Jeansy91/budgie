@@ -9,6 +9,7 @@
 	import Upload from '@lucide/svelte/icons/upload';
 	import { deletePayeeLogo, fetchPayeeLogo, savePayeeLogo } from './api';
 	import { t } from './i18n/index.svelte';
+	import { LogoImageError, toLogoPng } from './logoImage';
 	import PayeeAvatar from './PayeeAvatar.svelte';
 	import { checkPattern, initialPattern, matchLogo } from './payeeLogos';
 	import { payeeLogos, reloadPayeeLogos } from './payeeLogos.svelte';
@@ -31,14 +32,16 @@
 
 	/** The new image, not saved yet */
 	let picked = $state<{ file: Blob; url: string; host: string | null } | null>(null);
-	let busy = $state<'fetch' | 'save' | null>(null);
+	let busy = $state<'fetch' | 'read' | 'save' | null>(null);
 	let error = $state('');
 	let alive = true;
 
-	function pick(file: Blob, host: string | null) {
+	/** Converts the image in the browser; what is previewed is what gets saved */
+	async function pick(source: Blob, host: string | null) {
+		const file = await toLogoPng(source);
+		if (!alive) return;
 		if (picked) URL.revokeObjectURL(picked.url);
 		picked = { file, url: URL.createObjectURL(file), host };
-		error = '';
 	}
 
 	onDestroy(() => {
@@ -46,13 +49,13 @@
 		if (picked) URL.revokeObjectURL(picked.url);
 	});
 
-	async function run(kind: 'fetch' | 'save', action: () => Promise<void>) {
+	async function run(kind: 'fetch' | 'read' | 'save', action: () => Promise<void>) {
 		busy = kind;
 		error = '';
 		try {
 			await action();
 		} catch (e) {
-			error = (e as Error).message;
+			error = e instanceof LogoImageError ? t(`payeeLogo.${e.reason}`) : (e as Error).message;
 		} finally {
 			busy = null;
 		}
@@ -63,16 +66,15 @@
 		if (busy || !website.trim()) return;
 		void run('fetch', async () => {
 			const found = await fetchPayeeLogo(website.trim());
-			if (!alive) return;
 			const bytes = Uint8Array.from(atob(found.image), (c) => c.charCodeAt(0));
-			pick(new Blob([bytes], { type: 'image/png' }), found.source_host);
+			await pick(new Blob([bytes], { type: found.media_type }), found.source_host);
 		});
 	}
 
 	function upload(input: HTMLInputElement) {
 		const file = input.files?.[0];
 		input.value = ''; // the same file can be chosen again
-		if (file) pick(file, null);
+		if (file) void run('read', () => pick(file, null));
 	}
 
 	function save() {
@@ -135,7 +137,7 @@
 			<span>{t('payeeLogo.upload')}</span>
 			<input
 				type="file"
-				accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon,.ico"
+				accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon,image/svg+xml,.ico,.svg"
 				disabled={busy !== null}
 				onchange={(e) => upload(e.currentTarget)}
 			/>
