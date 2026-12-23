@@ -73,6 +73,10 @@ Overview: monthly totals per category, history, budget month
 1. **Same fingerprint:** date, amount, payee and purpose match. Covers re-importing the same period from the same source.
 2. **Different source, same day and amount:** CSV export and FinTS format payee and purpose differently. A transaction from the other source on the same day with the same amount counts as already present, counted per transaction.
 
+### Manual transactions
+
+`POST /transactions` creates a transaction with `is_manual = true`, no import and a random fingerprint, so equal entries on one day are all kept. Without an account it goes to the household's cash account (`Account.is_cash`), which is created on demand. Rules and the classifier run as for an import unless the user chose a category. Only manual transactions can be deleted or have their date, amount, payee and account changed; an imported one would come back with the next sync. Duplicate detection ignores them, so an entry made by hand can never hide a transaction delivered by the bank.
+
 ## Learning categorization
 
 1. **Rules:** fixed assignments, often created from corrections, e.g. "payee contains REWE → Lebensmittel › Supermarkt". A rule matches the payee (any direction), only the recipient of outgoing transactions, only the sender of incoming ones, the purpose, or payee and purpose together.
