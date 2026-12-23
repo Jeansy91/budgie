@@ -164,11 +164,14 @@ def test_private_account_is_hidden(setup):
     assert r.status_code == 200, r.text
     transaction = tx(setup, "Markt")["id"]
     other = TestClient(app)
-    assert other.post("/api/auth/login", json={"username": "kim", "password": "geheim123"}).status_code == 200
+    response = other.post("/api/auth/login", json={"username": "kim", "password": "geheim123"})
+    assert response.status_code == 200
     c = cat(setup)
     body = {"splits": [share(c["market"], "-10.00"), share(c["drinks"], "-20.00")]}
-    assert other.put(f"/api/transactions/{transaction}/splits", json=body).status_code == 404
-    assert other.delete(f"/api/transactions/{transaction}/splits").status_code == 404
+    response = other.put(f"/api/transactions/{transaction}/splits", json=body)
+    assert response.status_code == 404
+    response = other.delete(f"/api/transactions/{transaction}/splits")
+    assert response.status_code == 404
 
 
 def test_patch_category_removes_shares(setup):
@@ -263,7 +266,8 @@ def test_list_filters_and_search(setup):
 def test_delete_category_repairs_shares(setup):
     c = cat(setup)
     split_market(setup)
-    assert setup.delete(f"/api/categories/{c['clothes']}").status_code == 204
+    response = setup.delete(f"/api/categories/{c['clothes']}")
+    assert response.status_code == 204
     t = tx(setup, "Markt")
     assert t["category_source"] == "split"
     assert t["category_id"] == c["market"]  # recomputed
@@ -274,7 +278,8 @@ def test_delete_category_repairs_shares(setup):
     assert next(g for g in o["expense_categories"] if g["category_id"] is None)["amount"] == "25.00"
 
     # Deleting the main category takes the last share's subcategory with it
-    assert setup.delete(f"/api/categories/{c['food']}").status_code == 204
+    response = setup.delete(f"/api/categories/{c['food']}")
+    assert response.status_code == 204
     t = tx(setup, "Markt")
     assert (t["splits"], t["category_id"], t["category_source"]) == ([], None, None)
 
@@ -285,11 +290,13 @@ def test_merge_moves_shares(setup):
     r = setup.post(f"/api/categories/{c['clothes']}/merge", json={"target_id": c["shopping"]})
     assert r.status_code == 400  # different levels
     shoes = setup.post("/api/categories", json={"name": "Schuhe", "parent_id": c["shopping"]}).json()["id"]
-    assert setup.post(f"/api/categories/{c['clothes']}/merge", json={"target_id": shoes}).status_code == 200
+    response = setup.post(f"/api/categories/{c['clothes']}/merge", json={"target_id": shoes})
+    assert response.status_code == 200
     t = tx(setup, "Markt")
     assert (t["category_id"], [s["category_id"] for s in t["splits"]]) == (shoes, [c["market"], shoes])
     # Two shares in the same category are fine
-    assert setup.post(f"/api/categories/{c['market']}/merge", json={"target_id": shoes}).status_code == 200
+    response = setup.post(f"/api/categories/{c['market']}/merge", json={"target_id": shoes})
+    assert response.status_code == 200
     assert [s["category_id"] for s in tx(setup, "Markt")["splits"]] == [shoes, shoes]
 
 
@@ -422,7 +429,8 @@ def test_deleting_a_manual_split_removes_shares_and_receipts(setup):
     pdf = text_pdf(["Bar", "Cola 30,00", "SUMME 30,00"])
     r = setup.post(f"/api/transactions/{t['id']}/receipts", files={"file": ("a.pdf", pdf, "application/pdf")})
     assert r.status_code == 201, r.text
-    assert setup.delete(f"/api/transactions/{t['id']}").status_code == 204
+    response = setup.delete(f"/api/transactions/{t['id']}")
+    assert response.status_code == 204
     with SessionLocal() as db:
         for model in (TransactionSplit, Receipt, ReceiptItem):
             assert db.scalars(select(model)).all() == []

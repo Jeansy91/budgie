@@ -452,7 +452,8 @@ def test_category_changes_reach_items(setup):
     market, drinks, clothes = cats(setup)
     r = uploaded(setup)
     apply(setup, r, item("A", "-5.00", market), item("B", "-0.85", drinks))
-    assert setup.post(f"/api/categories/{drinks}/merge", json={"target_id": clothes}).status_code == 200
+    response = setup.post(f"/api/categories/{drinks}/merge", json={"target_id": clothes})
+    assert response.status_code == 200
     assert [i["category_id"] for i in receipts(setup, "Markt")[0]["items"]] == [market, clothes]
     setup.delete(f"/api/categories/{clothes}")
     got = receipts(setup, "Markt")[0]["items"][1]
@@ -466,7 +467,8 @@ def test_delete_receipt_keeps_shares(setup):
     market, drinks, _ = cats(setup)
     r = uploaded(setup)
     apply(setup, r, item("A", "-5.00", market), item("B", "-0.85", drinks))
-    assert setup.delete(f"/api/receipts/{r['id']}").status_code == 204
+    response = setup.delete(f"/api/receipts/{r['id']}")
+    assert response.status_code == 204
     assert receipts(setup, "Markt") == []
     t = tx(setup, "Markt")
     assert (len(t["splits"]), t["receipt_count"]) == (2, 0)
@@ -505,10 +507,13 @@ def assert_no_access(client: TestClient, transaction_id: int, receipt_id: int, c
     files = {"file": ("a.pdf", b"%PDF-", "application/pdf")}
     body = {"items": [item("A", "-5.85", category_id)]}
     assert client.get(f"/api/transactions/{transaction_id}/receipts").status_code == 404
-    assert client.post(f"/api/transactions/{transaction_id}/receipts", files=files).status_code == 404
+    response = client.post(f"/api/transactions/{transaction_id}/receipts", files=files)
+    assert response.status_code == 404
     assert client.get(f"/api/receipts/{receipt_id}/file").status_code == 404
-    assert client.put(f"/api/receipts/{receipt_id}/items", json=body).status_code == 404
-    assert client.delete(f"/api/receipts/{receipt_id}").status_code == 404
+    response = client.put(f"/api/receipts/{receipt_id}/items", json=body)
+    assert response.status_code == 404
+    response = client.delete(f"/api/receipts/{receipt_id}")
+    assert response.status_code == 404
 
 
 def test_private_account_and_learning_visibility(setup):
