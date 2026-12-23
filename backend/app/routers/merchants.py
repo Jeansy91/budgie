@@ -8,11 +8,12 @@ from fastapi import APIRouter, File, Query, UploadFile, status
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from ..config import get_settings
 from ..deps import DB, CurrentUser, visible_account_ids
-from ..i18n import http_error
+from ..i18n import http_error, size_text
 from ..merchants import amazon, paypal
 from ..merchants.categorize import categorize_linked
-from ..merchants.common import UnknownFormatError
+from ..merchants.common import FileTooLargeError, UnknownFormatError
 from ..merchants.matching import match
 from ..merchants.review import conflicting_link_ids, open_orders, search_transactions, suggested_links
 from ..merchants.store import store_export
@@ -43,7 +44,6 @@ from ..schemas import (
     TransactionOrderIn,
     TransactionOrderLinkOut,
 )
-from .imports import _read
 from .transactions import get_transaction
 
 router = APIRouter(tags=["merchants"])
@@ -58,6 +58,10 @@ def _check_pattern(pattern: str) -> None:
         re.compile(pattern)
     except re.error as e:
         raise http_error(status.HTTP_400_BAD_REQUEST, "merchants.invalid_pattern", error=str(e)) from None
+
+
+def _too_large(limit: int):
+    return http_error(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "import.too_large", limit=size_text(limit))
 
 
 def _get_merchant(db: Session, user: User, merchant_id: int) -> MerchantAccount:
@@ -168,11 +172,17 @@ def delete_merchant(merchant_id: int, db: DB, user: CurrentUser):
 
 
 @router.post("/merchants/{merchant_id}/import", response_model=MerchantImportOut)
-async def import_orders(merchant_id: int, db: DB, user: CurrentUser, file: Annotated[UploadFile, File()]):
+def import_orders(merchant_id: int, db: DB, user: CurrentUser, file: Annotated[UploadFile, File()]):
+    # A plain function, so FastAPI runs it in the thread pool and parsing does not block the event loop
     merchant = _get_merchant(db, user, merchant_id)
-    raw = await _read(file)
+    limit = get_settings().max_merchant_upload_bytes
+    if (file.size or 0) > limit:
+        raise _too_large(limit)
     try:
-        parsed = PARSERS.get(merchant.kind, amazon.parse_export)(raw)
+        # The upload is already spooled to a seekable temporary file; it is not read into memory as a whole
+        parsed = PARSERS.get(merchant.kind, amazon.parse_export)(file.file)
+    except FileTooLargeError as e:
+        raise _too_large(e.limit) from None
     except UnknownFormatError:
         raise http_error(status.HTTP_400_BAD_REQUEST, f"merchants.unknown_format.{merchant.kind}") from None
     result = store_export(db, merchant, parsed)

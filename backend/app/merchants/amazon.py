@@ -13,15 +13,11 @@ and tracking numbers are never looked at, let alone stored.
 from __future__ import annotations
 
 import fnmatch
-import io
-import zipfile
 from datetime import date
 from decimal import Decimal
+from typing import BinaryIO
 
 from .common import (
-    MAX_MEMBER_BYTES,
-    MAX_TOTAL_BYTES,
-    MAX_ZIP_DEPTH,
     ParsedExport,
     ParsedItem,
     ParsedOrder,
@@ -31,6 +27,7 @@ from .common import (
     parse_date,
     parse_number,
     read_rows,
+    read_upload,
 )
 
 __all__ = [
@@ -131,57 +128,23 @@ def _matches(name: str, patterns: tuple[str, ...]) -> bool:
     return any(fnmatch.fnmatchcase(base, p) for p in patterns)
 
 
-def _walk_zip(raw: bytes, depth: int, budget: list[int]) -> tuple[list[bytes], list[bytes]]:
-    """History and refund CSV files in a ZIP, including nested ZIPs. Nothing is written to disk."""
-    history: list[bytes] = []
-    refunds: list[bytes] = []
-    try:
-        zf = zipfile.ZipFile(io.BytesIO(raw))
-    except zipfile.BadZipFile:
-        return history, refunds
-    with zf:
-        for info in zf.infolist():
-            if info.is_dir() or info.file_size > MAX_MEMBER_BYTES or budget[0] <= 0:
-                continue
-            name = info.filename
-            is_zip = name.lower().endswith(".zip") and depth < MAX_ZIP_DEPTH
-            is_history = _matches(name, HISTORY_PATTERNS)
-            is_refund = _matches(name, REFUND_PATTERNS)
-            if not (is_zip or is_history or is_refund):
-                continue
-            try:
-                with zf.open(info) as f:
-                    data = f.read(MAX_MEMBER_BYTES + 1)  # the header size may lie
-            except (zipfile.BadZipFile, NotImplementedError, RuntimeError, OSError):
-                continue
-            if len(data) > MAX_MEMBER_BYTES:
-                continue
-            budget[0] -= len(data)
-            if is_zip:
-                h, r = _walk_zip(data, depth + 1, budget)
-                history += h
-                refunds += r
-            elif is_history:
-                history.append(data)
-            else:
-                refunds.append(data)
-    return history, refunds
-
-
 # --- Entry point ----------------------------------------------------------
 
 
-def parse_export(raw: bytes) -> ParsedExport:
+def parse_export(upload: bytes | BinaryIO) -> ParsedExport:
     """Orders (and refunds, if the export has them) from a ZIP or CSV upload.
 
-    Raises UnknownFormatError if no order history can be recognized.
+    Raises UnknownFormatError if no order history can be recognized, and
+    FileTooLargeError for an oversized CSV file.
     """
-    if raw[:2] == b"PK":
-        history_files, refund_files = _walk_zip(raw, 0, [MAX_TOTAL_BYTES])
+    is_zip, files = read_upload(upload, lambda name: _matches(name, HISTORY_PATTERNS + REFUND_PATTERNS))
+    if is_zip:
+        history_files = [data for name, data in files if _matches(name, HISTORY_PATTERNS)]
+        refund_files = [data for name, data in files if not _matches(name, HISTORY_PATTERNS)]
         if not history_files:
             raise UnknownFormatError("no order history in the archive")
     else:
-        history_files, refund_files = [raw], []
+        history_files, refund_files = [data for _, data in files], []
 
     lines: list[tuple[str, date, dict[str, str | None]]] = []
     recognized = False
