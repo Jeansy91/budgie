@@ -176,7 +176,7 @@ Recognized layouts: ING ("Umsatzanzeige"), Sparkasse (CSV-CAMT and CSV-MT940), V
 
 - **AI:** during import (CSV and FinTS), a local classifier categorizes every transaction that no rule matches. At or above 60 % confidence it assigns the category itself (badge "KI 87 %"); below that it shows a **suggestion** you can accept with one click.
 - **Learning:** every category you change and every AI assignment you confirm is a training example. A few seconds later Budgie retrains in the background and re-evaluates open transactions. Out of the box the model already knows typical German payees such as REWE, Aral or Netflix.
-- **Review:** a filter under **Buchungen** shows all AI assignments and suggestions nobody has confirmed yet. **Einstellungen → KI-Kategorisierung** shows accuracy, training status and buttons to retrain immediately.
+- **Review:** the **KI prüfen** switch behind the **Filter** button under **Buchungen** shows all AI assignments and suggestions nobody has confirmed yet. **Einstellungen → KI-Kategorisierung** shows accuracy, training status and buttons to retrain immediately.
 - **Rules** always win: create them from the transaction list ("Regeln lernen") or under **Regeln** (payee, sender or recipient, or purpose; contains, equals, starts with, regex). Rules override AI assignments; manual assignments are never overwritten.
 - Transfers between your own accounts count as neither income nor expense.
 

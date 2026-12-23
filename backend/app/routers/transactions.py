@@ -115,10 +115,6 @@ def list_transactions(
     if category_id is not None:
         children = select(Category.id).where(Category.parent_id == category_id)
         query = query.where(or_(Transaction.category_id == category_id, Transaction.category_id.in_(children)))
-    if direction == "in":
-        query = query.where(Transaction.amount > 0)
-    elif direction == "out":
-        query = query.where(Transaction.amount < 0)
     if uncategorized:
         query = query.where(Transaction.category_id.is_(None))
     if ai_review:
@@ -153,13 +149,25 @@ def list_transactions(
                 ),
             )
         )
+    # Summed before the direction filter, so both sums stay available while one direction is selected
+    matches = query.subquery()
+    sum_in, sum_out = db.execute(
+        select(
+            func.coalesce(func.sum(matches.c.amount).filter(matches.c.amount > 0), 0),
+            func.coalesce(func.sum(matches.c.amount).filter(matches.c.amount < 0), 0),
+        )
+    ).one()
+    if direction == "in":
+        query = query.where(Transaction.amount > 0)
+    elif direction == "out":
+        query = query.where(Transaction.amount < 0)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     items = db.scalars(
         query.order_by(Transaction.booking_date.desc(), Transaction.id.desc()).limit(limit).offset(offset)
     ).all()
     out = [TransactionOut.model_validate(t) for t in items]
     attach_links(db, out)
-    return TransactionPage(items=out, total=total)
+    return TransactionPage(items=out, total=total, sum_in=sum_in, sum_out=sum_out)
 
 
 @router.get("/{transaction_id}", response_model=TransactionDetail)

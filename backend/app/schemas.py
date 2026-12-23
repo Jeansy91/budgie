@@ -239,6 +239,9 @@ class TransactionDetail(TransactionOut):
 class TransactionPage(BaseModel):
     items: list[TransactionOut]
     total: int
+    # Money in (positive) and money out (negative) of all matches, ignoring the direction filter
+    sum_in: Decimal
+    sum_out: Decimal
 
 
 class TransactionPatch(BaseModel):

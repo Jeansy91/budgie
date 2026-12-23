@@ -191,7 +191,7 @@
 					{/each}
 				</div>
 			</div>
-			<a class="go" href="/transactions">{t('merchantImport.toTransactions')} →</a>
+			<a class="go" href="/transactions?month=all">{t('merchantImport.toTransactions')} →</a>
 		</div>
 	{/if}
 </section>

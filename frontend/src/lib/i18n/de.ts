@@ -16,7 +16,6 @@ type Widen<T> = { [K in keyof T]: T[K] extends string ? string : T[K] extends Pl
 
 const de = {
 	common: {
-		month: 'Monat',
 		account: 'Konto',
 		category: 'Kategorie',
 		close: 'Schließen',
@@ -82,6 +81,12 @@ const de = {
 		allCategories: 'Alle Kategorien',
 		allOfMain: 'alle',
 		count: { one: '{count} Buchung', other: '{count} Buchungen' },
+		search: 'Suche',
+		filters: 'Filter',
+		filtersActive: 'Filter, {count} aktiv',
+		resetFilters: 'Zurücksetzen',
+		filtersDone: 'Fertig',
+		searchAllMonths: 'In allen Monaten suchen',
 		searchPlaceholder: 'Empfänger, Händler, Zweck, Name oder Notiz suchen',
 		direction: 'Geldrichtung',
 		directionAll: 'Alle',
