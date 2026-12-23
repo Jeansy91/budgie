@@ -715,3 +715,23 @@ class ReviewConfirmIn(BaseModel):
 class ReviewConfirmOut(BaseModel):
     confirmed: int
     skipped: int = 0  # conflicting suggestions left alone by "confirm all"
+
+
+# --- Own payee logos ------------------------------------------------------
+
+
+class PayeeLogoOut(BaseModel):
+    id: int
+    pattern: str
+    source_host: str | None
+    version: str  # changes with every replacement, for cacheable image URLs
+
+
+class PayeeLogoFetchIn(BaseModel):
+    website: str = Field(min_length=1, max_length=2000)
+
+
+class PayeeLogoFetchOut(BaseModel):
+    image: str  # base64 encoded file, as the website sent it
+    media_type: str
+    source_host: str
