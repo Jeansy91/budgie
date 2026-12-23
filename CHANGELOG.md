@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The image tag `latest` now points to the newest release instead of the current `main` branch, which is published as `edge`. To keep following `main`, set `BUDGIE_VERSION=edge` in `.env` before the next update.
 - The app is reorganized so that everything lives where it is used. The sidebar and the mobile tab bar show the same five entries: overview, transactions, accounts, categories and settings. The settings tiles and the sidebar tree are gone.
   - **Accounts** (new page) brings together bank connections, accounts, CSV upload and CSV templates, and Amazon and PayPal; it replaces the import page and three settings pages.
   - **Transactions** has a "to review" tab that collects uncertain AI results, order suggestions and transactions without a category. The badge on the entry counts what is waiting there. The tab replaces the "uncategorized" and "AI review" filters of the list; the hint on the overview and links with these filters lead to it.

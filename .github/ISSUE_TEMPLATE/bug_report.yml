@@ -33,7 +33,7 @@ body:
     id: version
     attributes:
       label: Budgie version
-      description: Image tag or commit, e.g. `latest`, `1.0.0` or `sha-89f1785`.
+      description: Image tag or commit, e.g. `1.0.0`, `edge` or `sha-89f1785`.
     validations:
       required: true
   - type: dropdown
