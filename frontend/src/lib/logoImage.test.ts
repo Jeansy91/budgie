@@ -16,6 +16,19 @@ describe('targetSize', () => {
 });
 
 describe('sizedSvg', () => {
+	it('handles hostile prologs in linear time', () => {
+		for (const hostile of [
+			'<!doctype[' + ']['.repeat(100_000),
+			'<!doctype a>'.repeat(100_000),
+			'<!---->'.repeat(100_000),
+			'<?'.repeat(100_000)
+		]) {
+			const start = performance.now();
+			expect(sizedSvg(hostile)).toBe(hostile);
+			expect(performance.now() - start).toBeLessThan(2000);
+		}
+	});
+
 	it('sizes the root from the viewBox', () => {
 		expect(sizedSvg('<svg viewBox="0 0 20 10"><rect width="5"/></svg>')).toBe(
 			'<svg width="128" height="64" viewBox="0 0 20 10"><rect width="5"/></svg>'

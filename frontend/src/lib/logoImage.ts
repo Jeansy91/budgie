@@ -37,15 +37,35 @@ function length(value: string | undefined): number {
 }
 
 /**
+ * Where the first element starts, after whitespace, declarations, comments and a doctype. Scans with
+ * indexOf like `_is_svg` in the backend: a regular expression could backtrack on hostile files.
+ */
+function rootStart(svg: string): number {
+	let at = 0;
+	for (;;) {
+		at += svg.slice(at).search(/[^\s\ufeff]|$/);
+		const head = svg.slice(at, at + 9).toLowerCase();
+		let end: string;
+		if (head.startsWith('<?')) end = '?>';
+		else if (head.startsWith('<!--')) end = '-->';
+		else if (head === '<!doctype') {
+			const close = svg.indexOf('>', at);
+			if (close < 0) return svg.length;
+			end = svg.slice(at, close).includes('[') ? ']>' : '>';
+		} else return at;
+		const found = svg.indexOf(end, at + 2);
+		if (found < 0) return svg.length;
+		at = found + end.length;
+	}
+}
+
+/**
  * Gives the root element of an SVG a size of LOGO_SIZE on its long side. Without width and height
  * browsers disagree on how large an <img> is, and some draw nothing into a canvas. The text is
  * edited as a string on purpose: it is never parsed into a document here.
  */
 export function sizedSvg(svg: string): string {
-	// The root is the first element that is not inside a comment, declaration or doctype
-	const prolog = /^(?:\s+|<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE(?:[^[>]|\[[\s\S]*?\])*>)/i;
-	let start = svg.charCodeAt(0) === 0xfeff ? 1 : 0;
-	for (let skipped = prolog.exec(svg.slice(start)); skipped; skipped = prolog.exec(svg.slice(start))) start += skipped[0].length;
+	const start = rootStart(svg);
 	const root = /^<svg(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>/i.exec(svg.slice(start))?.[0];
 	if (!root) return svg;
 
