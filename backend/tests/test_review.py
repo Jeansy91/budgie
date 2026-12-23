@@ -39,7 +39,8 @@ def test_no_suggestion_and_no_order_suggestion_filters(admin, account_id, mercha
 
     # A rejected order suggestion no longer hides the booking
     link = admin.get(f"/api/merchants/{merchant}/review").json()["suggestions"][0]["link_id"]
-    assert admin.delete(f"/api/order-links/{link}").status_code == 204
+    rejected = admin.delete(f"/api/order-links/{link}")
+    assert rejected.status_code == 204
     assert listed(admin, uncategorized=True, no_suggestion=True, no_order_suggestion=True) == {"order", "open"}
 
 
