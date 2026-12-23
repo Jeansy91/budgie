@@ -468,3 +468,21 @@ class TransactionOrderLink(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     order: Mapped[MerchantOrder] = relationship()
+
+
+class PayeeLogo(Base):
+    """A household's own logo for the payees whose name contains `pattern`."""
+
+    __tablename__ = "payee_logos"
+    __table_args__ = (UniqueConstraint("household_id", "pattern"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"), index=True)
+    # Normalized phrase (app/logos/normalize.py), matched as whole words
+    pattern: Mapped[str] = mapped_column(String(200))
+    image: Mapped[bytes] = mapped_column(LargeBinary)  # PNG checked by app/logos/images.py
+    source_host: Mapped[str | None] = mapped_column(String(253))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

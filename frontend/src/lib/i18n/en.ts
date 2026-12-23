@@ -162,6 +162,27 @@ const en: Messages = {
 		transfer: 'transfer',
 		transferTitle: 'Detected automatically as a transfer between own accounts'
 	},
+	payeeLogo: {
+		edit: 'Change logo',
+		title: 'Own logo',
+		household: 'Applies to the whole household.',
+		preview: 'Preview of the new logo',
+		unsaved: 'Not saved yet',
+		website: 'Website',
+		websitePlaceholder: 'example.com',
+		fetch: 'Fetch logo',
+		fetching: 'Fetching …',
+		fetchHint: 'The Budgie server contacts the website once for this.',
+		upload: 'Upload image',
+		pattern: 'Applies to payees containing',
+		match: 'Matches this transaction',
+		noMatch: 'Does not match this transaction',
+		tooShort: 'At least 2 letters or digits',
+		shadowed: 'The more specific logo for “{pattern}” still wins here',
+		remove: 'Remove own logo',
+		tooLarge: 'The image is larger than 5 MB',
+		unreadable: 'The image cannot be read. PNG, JPEG, WebP, GIF, ICO and SVG are possible.'
+	},
 	budgetMenu: {
 		auto: 'Automatic',
 		autoHint: 'End-of-month salary counts towards the next month',
