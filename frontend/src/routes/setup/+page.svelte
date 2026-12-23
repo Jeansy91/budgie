@@ -20,7 +20,7 @@
 		try {
 			await api('/auth/setup', { method: 'POST', body: { household_name, display_name, username, password } });
 			await invalidateAll();
-			await goto('/import');
+			await goto('/accounts');
 		} catch (err) {
 			error = (err as Error).message;
 		} finally {

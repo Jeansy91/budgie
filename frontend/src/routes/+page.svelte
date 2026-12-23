@@ -96,7 +96,7 @@
 			<Sparkles size={22} />
 			<div>
 				<strong>{t('overview.emptyTitle')}</strong>
-				<a href="/import">{t('overview.emptyLink')}</a>{t('overview.emptyRest')}
+				<a href="/accounts">{t('overview.emptyLink')}</a>{t('overview.emptyRest')}
 			</div>
 		</div>
 	{/if}

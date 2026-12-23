@@ -31,15 +31,14 @@ const de = {
 		saving: 'Speichert …'
 	},
 	nav: {
+		accounts: 'Konten',
+		reviewCount: '{count} zu prüfen',
 		transactions: 'Buchungen',
 		rules: 'Regeln',
 		categories: 'Kategorien',
 		overview: 'Übersicht',
-		import: 'Import',
 		settings: 'Einstellungen',
-		logout: 'Abmelden',
-		groupMenu: 'Menü',
-		groupManage: 'Verwaltung'
+		logout: 'Abmelden'
 	},
 	auth: {
 		username: 'Nutzername',
@@ -59,13 +58,13 @@ const de = {
 	overview: {
 		eyebrow: 'Monatsübersicht',
 		emptyTitle: 'Noch keine Buchungen.',
-		emptyLink: 'Importiere deine erste ING-CSV-Datei',
+		emptyLink: 'Verbinde deine Bank oder lade eine CSV-Datei hoch',
 		emptyRest: ', dann füllt sich die Übersicht.',
 		net: 'Saldo im Monat',
 		savingsRate: '{rate} der Einnahmen übrig',
 		noIncomeYet: 'Noch keine Einnahmen in diesem Monat',
 		income: 'Einnahmen',
-		carryTitle: 'Gehalt vom Monatsende zählt für den Folgemonat. Einstellbar unter Einstellungen › Budgetmonat.',
+		carryTitle: 'Gehalt vom Monatsende zählt für den Folgemonat. Einstellbar unter Einstellungen.',
 		carry: 'davon {amount} aus dem Vormonat',
 		expenses: 'Ausgaben',
 		uncategorized: { one: 'hat noch keine Kategorie.', other: 'haben noch keine Kategorie.' },
@@ -179,39 +178,22 @@ const de = {
 		duplicate: 'schon vorhanden',
 		byRule: 'per Regel zugeordnet',
 		autoAccount: 'Konto automatisch über die IBAN erkennen',
-		eyebrow: 'Bankkonten',
-		title: 'Umsätze importieren',
-		intro: 'Direkt per FinTS abrufen oder eine CSV-Datei hochladen. Doppelte Buchungen werden übersprungen.',
-		csvTitle: 'CSV-Datei hochladen',
 		csvHint: 'Budgie erkennt CSV-Exporte von {banks} automatisch. Dateien anderer Banken ordnest du einmal den Spalten zu.',
 		importing: 'Importiere …',
 		drop: 'CSV-Dateien hierher ziehen',
 		orClick: 'oder klicken, um Dateien auszuwählen',
 		into: 'Importieren in',
 		newAccount: 'Neues Konto',
-		categorize: 'Zuordnen',
-		accountCount: { one: '{count} Konto', other: '{count} Konten' },
-		bankCount: { one: '{count} Bank', other: '{count} Banken' },
-		footerCounts: '{accounts} bei {banks}',
-		manageAccounts: 'Konten verwalten',
-		csvProfiles: 'CSV-Vorlagen',
-		accounts: 'Konten',
-		noIban: 'ohne IBAN'
+		categorize: 'Zuordnen'
 	},
 	bank: {
 		confirmRemove: 'Zugang „{name}“ entfernen? Konten und Buchungen bleiben erhalten.',
 		never: 'noch nie',
-		title: 'Direkt von der Bank abrufen',
-		intro:
-			'Per FinTS, bei fast allen deutschen Banken und Sparkassen. Die PIN gibst du bei jedem Abruf ein. Gespeichert wird sie nur, wenn du den automatischen Abruf einschaltest.',
 		notConfigured: 'FinTS ist noch nicht eingerichtet. Es fehlt in der',
 		login: 'Zugang ••••{hint}',
 		syncRunning: 'Abruf läuft',
 		syncAccount: 'Konto {done} von {total}',
-		sync: 'Umsätze abrufen',
 		syncTitle: 'Umsätze abrufen · {name}',
-		lastShort: 'zuletzt {when}',
-		neverSynced: 'noch nicht abgerufen',
 		more: 'Weitere Aktionen',
 		add: 'Bankzugang hinzufügen',
 		addSubtitle: 'Die PIN gibst du erst beim Abruf ein.',
@@ -338,7 +320,6 @@ const de = {
 		confirmDeleteMain:
 			'„{name}“ mit allen Unterkategorien löschen? Zugeordnete Buchungen werden wieder unkategorisiert, passende Regeln gelöscht.',
 		confirmDelete: '„{name}“ löschen? Zugeordnete Buchungen werden wieder unkategorisiert, passende Regeln gelöscht.',
-		eyebrow: 'Haushalt',
 		intro: 'Buchungen werden immer einer Unterkategorie zugeordnet. Die Art legt fest, ob sie als Ausgabe, Einnahme oder Umbuchung zählt.',
 		kindLabel: 'Art',
 		rename: 'Umbenennen',
@@ -389,7 +370,6 @@ const de = {
 		create: 'Regel anlegen',
 		confirmDelete: 'Regel „{pattern}“ löschen? Bereits zugeordnete Buchungen behalten ihre Kategorie.',
 		reapplied: { one: '{count} Buchung neu zugeordnet.', other: '{count} Buchungen neu zugeordnet.' },
-		eyebrow: 'Automatisch zuordnen',
 		intro: 'Regeln ordnen Buchungen beim Import zu. Höhere Priorität gewinnt, manuelle Zuordnungen bleiben unangetastet.',
 		applyOpen: 'Auf offene Buchungen anwenden',
 		recomputeTitle: 'Auch Zuordnungen durch Regeln neu berechnen, manuelle bleiben',
@@ -407,104 +387,64 @@ const de = {
 	settings: {
 		languageAuto: 'Automatisch',
 		language: 'Sprache',
-		languageHint: '„Automatisch“ folgt der Sprache deines Browsers (derzeit {browser}). Die Auswahl gilt für dein Konto auf allen Geräten.',
-		accountSaved: 'Konto gespeichert.',
 		userCreated: 'Nutzer angelegt.',
 		confirmDeleteUser: 'Nutzer „{name}“ löschen?',
 		userDeleted: 'Nutzer gelöscht.',
 		passwordChanged: 'Passwort geändert.',
-		shared: 'Für alle im Haushalt sichtbar',
-		visibleFor: 'Sichtbar für:',
-		noAccounts: 'Konten entstehen automatisch beim ersten Import.',
-		noAccountsLink: 'Zum Import',
-		users: 'Nutzer im Haushalt',
-		deleteUser: 'löschen',
 		createUser: 'Nutzer anlegen',
 		changePassword: 'Passwort ändern',
 		currentPassword: 'Aktuelles Passwort',
 		newPassword: 'Neues Passwort',
-		change: 'Ändern',
-		accountCount: { one: '{count} Konto', other: '{count} Konten' },
-		balance: 'Saldo',
-		visibility: 'Sichtbarkeit',
-		bankCount: { one: '{count} Bank', other: '{count} Banken' },
-		sharedBadge: 'Gemeinsam',
-		privateBadge: 'Privat: {names}',
-		privateNone: 'Privat',
-		sections: {
-			accounts: 'Konten',
-			transfers: 'Umbuchungen',
-			merchants: 'Shops & Zahlungsdienste',
-			budgetMonth: 'Budgetmonat',
-			ai: 'KI-Kategorisierung',
-			csvProfiles: 'CSV-Vorlagen',
-			users: 'Nutzer im Haushalt',
-			account: 'Mein Konto'
+		change: 'Ändern'
+	},
+	settingsPage: {
+		subtitle: 'Nur das, was für den ganzen Haushalt oder für dich gilt.',
+		calcTitle: 'So rechnet Budgie',
+		salaryText: {
+			one: 'Eingänge am letzten Tag eines Monats zählen für den nächsten.',
+			other: 'Eingänge in den letzten {count} Tagen eines Monats zählen für den nächsten.'
 		},
-		hub: {
-			intro: 'Konten, Automatisierung und Zugang für deinen Haushalt.',
-			groupData: 'Haushalt und Daten',
-			groupAccess: 'Zugang',
-			unavailable: 'Nicht verfügbar',
-			noAccounts: 'Noch keine Konten',
-			detectionOn: 'Erkennung an · {count} erkannt',
-			detectionOff: 'Erkennung aus',
-			merchantsLinked: { one: '{count} Konto verknüpft', other: '{count} Konten verknüpft' },
-			merchantsNone: 'Noch kein Händlerkonto',
-			salaryShift: { one: 'Gehalt zählt für Folgemonat · {count} Tag', other: 'Gehalt zählt für Folgemonat · {count} Tage' },
-			salaryShiftOff: 'Aus',
-			aiAccuracy: '{value} Trefferquote',
-			aiUntrained: 'Noch nicht trainiert',
-			toReview: '{count} zu prüfen',
-			csvCount: { one: '{count} eigene Vorlage', other: '{count} eigene Vorlagen' },
-			csvNone: 'Keine eigenen Vorlagen',
-			userCount: { one: '{count} Nutzer', other: '{count} Nutzer' },
-			adminCount: { one: '{count} Admin', other: '{count} Admins' },
-			language: 'Sprache: {language}',
-			languageAutomatic: 'Automatisch ({browser})'
+		transfersTitle: 'Umbuchungen automatisch erkennen',
+		transfersText: 'Überweisungen zwischen eigenen Konten. Derzeit {count} erkannt.',
+		adjust: 'Anpassen',
+		adjustLabel: 'Anpassen: {title}',
+		usersTitle: 'Wer Budgie nutzt',
+		admin: 'Admin',
+		member: 'Mitglied',
+		userActions: 'Aktionen für „{name}“',
+		addPerson: 'Person hinzufügen',
+		deleteTitle: 'Person löschen',
+		deleteText: '„{name}“ löschen? Die Person kann sich danach nicht mehr anmelden.',
+		mineTitle: 'Nur für mich',
+		languageNow: '„Automatisch“ ist in diesem Browser {browser}.'
+	},
+	automation: {
+		tab: 'Automatik',
+		tabsLabel: 'Bereiche der Kategorien',
+		areaIntro: 'Wohin deine Buchungen sortiert werden, und wie.',
+		title: 'So findet Budgie die passende Kategorie',
+		hint: 'Von oben nach unten. Was du selbst zuordnest, bleibt immer bestehen.',
+		rules: 'Deine Regeln',
+		activeRules: { zero: 'Noch keine aktiven Regeln', one: '{count} aktive Regel', other: '{count} aktive Regeln' },
+		showRules: 'Regeln ansehen',
+		model: 'Gelernte KI',
+		learned: { one: 'Gelernt aus {count} deiner Buchungen', other: 'Gelernt aus {count} deiner Buchungen' },
+		accuracy: '{value} Trefferquote',
+		accuracyLater: 'Trefferquote ab 20 Zuordnungen von Hand',
+		train: 'Neu trainieren',
+		aiDisabled: 'Die KI ist ausgeschaltet (BUDGIE_AI_ENABLED=false).',
+		llm: 'Sprachmodell',
+		llmHelps: 'Hilft, wenn die gelernte KI unsicher ist',
+		state: { ready: 'Bereit', off: 'Aus', error: 'Fehler', running: 'Arbeitet' },
+		sortTitle: 'Offene Buchungen noch einmal sortieren',
+		open: {
+			zero: 'Alle Buchungen haben eine Kategorie.',
+			one: '{count} Buchung hat noch keine Kategorie.',
+			other: '{count} Buchungen haben noch keine Kategorie.'
 		},
-		accountsPage: {
-			newAccountsHint: 'Neue Konten entstehen beim Abruf oder CSV-Import.',
-			toImport: 'Zum Import',
-			open: 'Konto {name} öffnen'
-		},
-		detail: {
-			general: 'Allgemein',
-			deleteTitle: 'Konto löschen',
-			deleteText: {
-				one: 'Löscht das Konto und seine {count} Buchung. Solange der Bankzugang besteht, legt ein Abruf das Konto neu an.',
-				other: 'Löscht das Konto und seine {count} Buchungen. Solange der Bankzugang besteht, legt ein Abruf das Konto neu an.'
-			},
-			deleteButton: 'Konto löschen',
-			deleteConfirm: 'Wirklich endgültig löschen?',
-			deleteYes: 'Ja, löschen',
-			lastSync: 'Letzter Abruf',
-			stats: 'Überblick',
-			viewTransactions: 'Buchungen dieses Kontos ansehen →',
-			bankAccess: 'Bankzugang',
-			otherAccounts: {
-				zero: 'Kein weiteres Konto nutzt diesen Zugang',
-				one: '{count} weiteres Konto nutzt diesen Zugang',
-				other: '{count} weitere Konten nutzen diesen Zugang'
-			},
-			autoSync: 'Automatischer Abruf {every}',
-			autoSyncOff: 'Automatischer Abruf aus',
-			manageInImport: 'Zugang im Import verwalten →',
-			notFound: 'Dieses Konto gibt es nicht (mehr).'
-		},
-		csv: {
-			intro: 'Gespeicherte Spaltenzuordnungen für CSV-Dateien, die Budgie nicht von selbst erkennt.',
-			empty:
-				'Noch keine eigenen Vorlagen. Eine Vorlage entsteht, wenn du beim Import einer unbekannten CSV-Datei die Spalten zuordnest und „Als Vorlage speichern“ wählst.',
-			toImport: 'Zum Import',
-			created: 'angelegt {when}',
-			confirmDelete: 'Vorlage „{name}“ löschen?',
-			delete: 'Vorlage {name} löschen'
-		},
-		myAccount: {
-			intro: 'Sprache und Passwort deines Nutzerkontos.',
-			usersIntro: 'Wer in diesem Haushalt mitarbeitet.'
-		}
+		sort: 'Jetzt sortieren',
+		sortHint: 'Sortiert Buchungen ohne Kategorie und bewertet Zuordnungen der gelernten KI neu, die noch niemand bestätigt hat.',
+		transfersFirst: 'Erkannte Umbuchungen zwischen eigenen Konten werden schon vor den Regeln zugeordnet und von ihnen nicht geändert.'
 	},
 	budget: {
 		saved: {
@@ -536,10 +476,8 @@ const de = {
 		title: 'Umbuchungen',
 		intro:
 			'Überweisungen zwischen deinen eigenen Konten sind weder Einnahme noch Ausgabe. Mit „Umbuchungen ausblenden“ verschwinden sie aus der Buchungsliste, die Summen in der Übersicht zählen sie nie mit.',
-		autoDetect: 'Umbuchungen zwischen eigenen Konten automatisch erkennen',
 		autoDetectHint:
 			'Die Erkennung nutzt die IBAN der Gegenseite, die der FinTS-Abruf mitliefert. CSV-Exporte enthalten sie oft nicht. Dann ordnest du die Kategorie „Umbuchungen“ von Hand oder über eine Regel zu.',
-		detectedCount: { one: '{count} Buchung derzeit als Umbuchung erkannt', other: '{count} Buchungen derzeit als Umbuchung erkannt' },
 		ownAccounts: 'Deine Konten in Budgie',
 		noOwnAccounts: 'Noch keine Konten mit IBAN',
 		extra: 'Weitere eigene Konten',
@@ -559,34 +497,16 @@ const de = {
 		trained: 'KI neu trainiert und offene Buchungen neu eingeordnet.',
 		recategorizedLlm: '{assigned} zugeordnet, {suggested} Vorschläge, {queued} gehen an das Sprachmodell.',
 		recategorized: '{assigned} zugeordnet, {suggested} Vorschläge.',
-		title: 'KI-Kategorisierung',
 		disabled: 'Ausgeschaltet',
 		intro:
 			'Läuft komplett auf deinem Server. Jede Zuordnung, die du änderst oder mit dem Haken bestätigst, ist ein Lernbeispiel. Ab {threshold} Sicherheit ordnet die KI selbst zu, darunter macht sie einen Vorschlag.',
-		learnedFrom: 'Gelernt aus',
-		ownTransactions: 'eigenen Buchungen',
-		manualShare: ', davon {count} von Hand',
-		accuracy: 'Trefferquote',
-		accuracyHint: 'bei deinen eigenen Zuordnungen',
-		accuracyLater: 'ab 20 Zuordnungen von Hand',
-		toReview: 'Zu prüfen',
-		toReviewHint: '{assigned} von der KI zugeordnet, {suggestions} Vorschläge',
-		uncategorized: 'Ohne Kategorie',
-		transactions: { one: 'Buchung', other: 'Buchungen' },
 		lastTrained: 'Zuletzt trainiert {when}.',
 		notTrained: 'Noch nicht trainiert. Das passiert beim ersten Import automatisch.',
-		llmTitle: 'Sprachmodell für unsichere Fälle',
 		llmOff: 'Aus. Optional über Ollama zuschaltbar, siehe README („docker compose --profile ai“ und BUDGIE_OLLAMA_URL).',
 		llmReady: '{model} ist bereit.',
-		llmRunning: 'Arbeitet gerade: {done} von {total} Buchungen eingeordnet …',
-		train: 'Jetzt neu trainieren',
-		recategorize: 'Offene Buchungen neu einordnen'
+		llmRunning: 'Arbeitet gerade: {done} von {total} Buchungen eingeordnet …'
 	},
 	merchants: {
-		title: 'Händlerkonten',
-		intro:
-			'Lade deine Amazon-Bestellungen oder deinen PayPal-Aktivitätsbericht hoch, damit Budgie Buchungen den passenden Bestellungen oder Zahlungen zuordnet. Gespeichert werden nur Nummer, Datum, Betrag, Status, Zahlungsart, Händlername und Artikel, keine Adressen, E-Mail-Adressen oder Notizen.',
-		empty: 'Noch kein Händlerkonto.',
 		add: { amazon: 'Amazon-Konto hinzufügen', paypal: 'PayPal-Konto hinzufügen' },
 		nameLabel: 'Name des Händlerkontos',
 		stats: {
@@ -602,22 +522,17 @@ const de = {
 		patternHint:
 			'Budgie prüft nur Buchungen, deren Empfänger oder Verwendungszweck zu diesem Muster passen (regulärer Ausdruck, Groß- und Kleinschreibung egal). Standard: {pattern}',
 		save: 'Speichern',
-		saved: 'Gespeichert.',
 		edit: 'Bearbeiten',
 		deleteConfirm: '„{name}“ mit allen Bestellungen und Zuordnungen löschen? Die Buchungen bleiben erhalten.',
 		deleteYes: 'Endgültig löschen'
 	},
 	merchantImport: {
-		merchant: 'Händlerkonto',
 		importing: 'Importiere …',
 		toTransactions: 'Zu den Buchungen',
-		lastImport: 'Zuletzt importiert {when}',
-		empty: 'Noch nichts importiert',
-		toReview: '{count} prüfen',
 		upload: 'Datei hochladen'
 	},
 	review: {
-		back: 'Import',
+		back: 'Zu prüfen',
 		notFound: 'Händlerkonto nicht gefunden',
 		page: {
 			amazon: 'Amazon-Bestellungen zuordnen',
@@ -663,6 +578,23 @@ const de = {
 			openHint: 'Zahlungen aus dem Zeitraum deiner Buchungen, zu denen noch keine Buchung zugeordnet ist.',
 			done: 'Alle Zahlungen sind zugeordnet. Hier gibt es nichts mehr zu prüfen.'
 		}
+	},
+	reviewPage: {
+		tabAll: 'Alle Buchungen',
+		tabReview: 'Zu prüfen',
+		subtitle: 'Alles, was auf dich wartet, an einer Stelle.',
+		loading: 'Lade …',
+		unsureTitle: 'KI ist unsicher',
+		ordersTitle: 'Bestellung zuordnen',
+		ordersCount: { one: '{count} Vorschlag aus {names}', other: '{count} Vorschläge aus {names}' },
+		openTitle: 'Noch ohne Kategorie',
+		more: '{count} weitere anzeigen',
+		change: 'Ändern',
+		conflict: 'Mehrere passen, bitte genau prüfen',
+		merchantPage: 'Alle Zuordnungen für {name}',
+		doneTitle: 'Alles erledigt',
+		doneText: 'Gerade wartet nichts auf dich.',
+		toAll: 'Zu allen Buchungen'
 	},
 	amazon: {
 		title: 'Amazon-Bestellungen',
@@ -726,6 +658,82 @@ const de = {
 		alreadyLinked: 'schon zugeordnet',
 		listConfirmed: 'Bestellung zugeordnet',
 		listSuggested: 'Bestellung vorgeschlagen'
+	},
+	accountsPage: {
+		title: 'Konten',
+		subtitle: 'Woher deine Buchungen kommen.',
+		addBank: 'Bankzugang',
+		addCsv: 'CSV-Datei hochladen',
+		upload: 'Datei hochladen',
+		autoEvery: 'Ruft alle {hours} Std. ab',
+		lastFetched: 'zuletzt abgerufen {when}',
+		neverFetched: 'noch nicht abgerufen',
+		perCsv: 'Per CSV-Datei',
+		notYourConnection: 'Nicht mit einem Bankzugang von dir verbunden',
+		noAccountsYet: 'Noch keine Konten. Sie erscheinen nach dem ersten Abruf.',
+		start: {
+			title: 'Noch keine Konten',
+			bank: 'Verbinde deine Bank, dann ruft Budgie die Umsätze direkt ab (FinTS).',
+			csv: 'Oder lade eine CSV-Datei aus deinem Online-Banking hoch. Das Konto wird dabei angelegt.'
+		},
+		open: 'Konto {name} öffnen',
+		noIban: 'ohne IBAN',
+		shared: 'Gemeinsam',
+		private: 'Privat',
+		privateFor: 'Privat: {names}',
+		accountSaved: 'Konto gespeichert.',
+		visibility: 'Sichtbarkeit',
+		visibleToAll: 'Für alle im Haushalt sichtbar',
+		visibleFor: 'Sichtbar für:',
+		balance: 'Saldo',
+		shops: {
+			title: 'Shops und Zahlungsdienste',
+			hint: 'Zeigen, was hinter „Amazon“ oder „PayPal“ auf dem Kontoauszug steckt.',
+			noFile: 'Noch keine Datei',
+			count: {
+				amazon: { one: '{count} Bestellung', other: '{count} Bestellungen' },
+				paypal: { one: '{count} Zahlung', other: '{count} Zahlungen' }
+			},
+			lastImport: 'zuletzt importiert am {when}',
+			toReview: '{count} zu prüfen',
+			uploadFor: 'Datei für {name} hochladen',
+			more: 'Weitere Aktionen für {name}',
+			editTitle: '{name} bearbeiten',
+			deleteTitle: 'Händlerkonto löschen'
+		},
+		templates: {
+			title: 'CSV-Vorlagen',
+			intro: 'Gespeicherte Spaltenzuordnungen für CSV-Dateien, die Budgie nicht von selbst erkennt.',
+			empty:
+				'Noch keine eigenen Vorlagen. Eine Vorlage entsteht, wenn du beim Import einer unbekannten CSV-Datei die Spalten zuordnest und „Als Vorlage speichern“ wählst.',
+			created: 'angelegt {when}',
+			confirmDelete: 'Vorlage „{name}“ löschen?',
+			delete: 'Vorlage {name} löschen'
+		},
+		detail: {
+			general: 'Allgemein',
+			deleteTitle: 'Konto löschen',
+			deleteText: {
+				one: 'Löscht das Konto und seine {count} Buchung. Solange der Bankzugang besteht, legt ein Abruf das Konto neu an.',
+				other: 'Löscht das Konto und seine {count} Buchungen. Solange der Bankzugang besteht, legt ein Abruf das Konto neu an.'
+			},
+			deleteButton: 'Konto löschen',
+			deleteConfirm: 'Wirklich endgültig löschen?',
+			deleteYes: 'Ja, löschen',
+			lastSync: 'Letzter Abruf',
+			stats: 'Überblick',
+			viewTransactions: 'Buchungen dieses Kontos ansehen →',
+			bankAccess: 'Bankzugang',
+			otherAccounts: {
+				zero: 'Kein weiteres Konto nutzt diesen Zugang',
+				one: '{count} weiteres Konto nutzt diesen Zugang',
+				other: '{count} weitere Konten nutzen diesen Zugang'
+			},
+			autoSync: 'Automatischer Abruf {every}',
+			autoSyncOff: 'Automatischer Abruf aus',
+			manage: 'Zugang unter Konten verwalten →',
+			notFound: 'Dieses Konto gibt es nicht (mehr).'
+		}
 	},
 	errors: {
 		validation: {

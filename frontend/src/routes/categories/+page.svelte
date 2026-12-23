@@ -90,13 +90,9 @@
 	}
 </script>
 
-<div class="page-head">
-	<div>
-		<span class="eyebrow">{t('categories.eyebrow')}</span>
-		<h1>{t('nav.categories')}</h1>
-		<p>{t('categories.intro')}</p>
-	</div>
-</div>
+<svelte:head><title>{t('nav.categories')} · Budgie</title></svelte:head>
+
+<p class="muted small intro">{t('categories.intro')}</p>
 {#if error}<div class="error">{error}</div>{/if}
 
 {#snippet menuButton(c: Category, text?: string)}
@@ -177,6 +173,9 @@
 {/if}
 
 <style>
+	.intro {
+		margin: 0 0 1rem;
+	}
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));

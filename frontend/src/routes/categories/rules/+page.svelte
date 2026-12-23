@@ -69,12 +69,10 @@
 		});
 </script>
 
-<div class="page-head">
-	<div>
-		<span class="eyebrow">{t('rules.eyebrow')}</span>
-		<h1>{t('nav.rules')}</h1>
-		<p>{t('rules.intro')}</p>
-	</div>
+<svelte:head><title>{t('nav.rules')} · Budgie</title></svelte:head>
+
+<div class="toolbar">
+	<p class="muted small">{t('rules.intro')}</p>
 	<div class="row">
 		<button class="secondary" onclick={() => applyAll(false)}>{t('rules.applyOpen')}</button>
 		<button class="secondary" onclick={() => applyAll(true)} title={t('rules.recomputeTitle')}>{t('rules.recompute')}</button>
@@ -137,6 +135,18 @@
 </div>
 
 <style>
+	.toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem 1.5rem;
+		margin-bottom: 1rem;
+	}
+	.toolbar p {
+		margin: 0;
+		flex: 1 1 18rem;
+	}
 	.builder {
 		align-items: end;
 	}

@@ -18,15 +18,14 @@ const en: Messages = {
 		saving: 'Saving …'
 	},
 	nav: {
+		accounts: 'Accounts',
+		reviewCount: '{count} to review',
 		transactions: 'Transactions',
 		rules: 'Rules',
 		categories: 'Categories',
 		overview: 'Overview',
-		import: 'Import',
 		settings: 'Settings',
-		logout: 'Sign out',
-		groupMenu: 'Menu',
-		groupManage: 'Manage'
+		logout: 'Sign out'
 	},
 	auth: {
 		username: 'Username',
@@ -46,13 +45,13 @@ const en: Messages = {
 	overview: {
 		eyebrow: 'Monthly overview',
 		emptyTitle: 'No transactions yet.',
-		emptyLink: 'Import your first ING CSV file',
+		emptyLink: 'Connect your bank or upload a CSV file',
 		emptyRest: ' and the overview fills up.',
 		net: 'Net this month',
 		savingsRate: '{rate} of income left',
 		noIncomeYet: 'No income this month yet',
 		income: 'Income',
-		carryTitle: 'Salary paid at the end of a month counts towards the following month. Change this under Settings › Budget month.',
+		carryTitle: 'Salary paid at the end of a month counts towards the following month. Change this under Settings.',
 		carry: 'including {amount} from the previous month',
 		expenses: 'Expenses',
 		uncategorized: { one: 'has no category yet.', other: 'have no category yet.' },
@@ -166,39 +165,22 @@ const en: Messages = {
 		duplicate: 'already there',
 		byRule: 'categorized by rule',
 		autoAccount: 'Detect the account from the IBAN',
-		eyebrow: 'Bank accounts',
-		title: 'Import transactions',
-		intro: 'Sync directly via FinTS or upload a CSV file. Duplicate transactions are skipped.',
-		csvTitle: 'Upload a CSV file',
 		csvHint: 'Budgie recognizes CSV exports from {banks} automatically. For files from other banks you map the columns once.',
 		importing: 'Importing …',
 		drop: 'Drop CSV files here',
 		orClick: 'or click to choose files',
 		into: 'Import into',
 		newAccount: 'New account',
-		categorize: 'Categorize',
-		accountCount: { one: '{count} account', other: '{count} accounts' },
-		bankCount: { one: '{count} bank', other: '{count} banks' },
-		footerCounts: '{accounts} at {banks}',
-		manageAccounts: 'Manage accounts',
-		csvProfiles: 'CSV templates',
-		accounts: 'Accounts',
-		noIban: 'no IBAN'
+		categorize: 'Categorize'
 	},
 	bank: {
 		confirmRemove: 'Remove the login “{name}”? Accounts and transactions are kept.',
 		never: 'never',
-		title: 'Sync directly from the bank',
-		intro:
-			'Via FinTS, with almost all German banks and savings banks. You enter your PIN for every sync. It is only stored if you turn on automatic fetching.',
 		notConfigured: 'FinTS is not set up yet. Missing in',
 		login: 'Login ••••{hint}',
 		syncRunning: 'Sync in progress',
 		syncAccount: 'Account {done} of {total}',
-		sync: 'Sync transactions',
 		syncTitle: 'Fetch transactions · {name}',
-		lastShort: 'last {when}',
-		neverSynced: 'not fetched yet',
 		more: 'More actions',
 		add: 'Add bank login',
 		addSubtitle: 'You only enter the PIN when you fetch.',
@@ -322,7 +304,6 @@ const en: Messages = {
 		newName: 'New name',
 		confirmDeleteMain: 'Delete “{name}” with all its subcategories? Its transactions become uncategorized and matching rules are deleted.',
 		confirmDelete: 'Delete “{name}”? Its transactions become uncategorized and matching rules are deleted.',
-		eyebrow: 'Household',
 		intro: 'Transactions are always assigned to a subcategory. The kind decides whether it counts as an expense, income or transfer.',
 		kindLabel: 'Kind',
 		rename: 'Rename',
@@ -372,7 +353,6 @@ const en: Messages = {
 		create: 'Create rule',
 		confirmDelete: 'Delete the rule “{pattern}”? Transactions it already categorized keep their category.',
 		reapplied: { one: '{count} transaction recategorized.', other: '{count} transactions recategorized.' },
-		eyebrow: 'Automatic categorization',
 		intro: 'Rules categorize transactions on import. Higher priority wins; manual assignments are never touched.',
 		applyOpen: 'Apply to open transactions',
 		recomputeTitle: 'Also recompute assignments made by rules; manual ones stay',
@@ -390,104 +370,64 @@ const en: Messages = {
 	settings: {
 		languageAuto: 'Automatic',
 		language: 'Language',
-		languageHint: '“Automatic” follows your browser language (currently {browser}). The choice applies to your account on all devices.',
-		accountSaved: 'Account saved.',
 		userCreated: 'User created.',
 		confirmDeleteUser: 'Delete the user “{name}”?',
 		userDeleted: 'User deleted.',
 		passwordChanged: 'Password changed.',
-		shared: 'Visible to everyone in the household',
-		visibleFor: 'Visible to:',
-		noAccounts: 'Accounts are created automatically on the first import.',
-		noAccountsLink: 'Go to import',
-		users: 'Household members',
-		deleteUser: 'delete',
 		createUser: 'Add user',
 		changePassword: 'Change password',
 		currentPassword: 'Current password',
 		newPassword: 'New password',
-		change: 'Change',
-		accountCount: { one: '{count} account', other: '{count} accounts' },
-		balance: 'Balance',
-		visibility: 'Visibility',
-		bankCount: { one: '{count} bank', other: '{count} banks' },
-		sharedBadge: 'Shared',
-		privateBadge: 'Private: {names}',
-		privateNone: 'Private',
-		sections: {
-			accounts: 'Accounts',
-			transfers: 'Transfers',
-			merchants: 'Shops & payment services',
-			budgetMonth: 'Budget month',
-			ai: 'AI categorization',
-			csvProfiles: 'CSV templates',
-			users: 'Household users',
-			account: 'My account'
+		change: 'Change'
+	},
+	settingsPage: {
+		subtitle: 'Only what applies to the whole household or to you.',
+		calcTitle: 'How Budgie calculates',
+		salaryText: {
+			one: 'Money received on the last day of a month counts towards the next one.',
+			other: 'Money received in the last {count} days of a month counts towards the next one.'
 		},
-		hub: {
-			intro: 'Accounts, automation and access for your household.',
-			groupData: 'Household and data',
-			groupAccess: 'Access',
-			unavailable: 'Not available',
-			noAccounts: 'No accounts yet',
-			detectionOn: 'Detection on · {count} detected',
-			detectionOff: 'Detection off',
-			merchantsLinked: { one: '{count} account linked', other: '{count} accounts linked' },
-			merchantsNone: 'No merchant account yet',
-			salaryShift: { one: 'Salary counts for next month · {count} day', other: 'Salary counts for next month · {count} days' },
-			salaryShiftOff: 'Off',
-			aiAccuracy: '{value} hit rate',
-			aiUntrained: 'Not trained yet',
-			toReview: '{count} to review',
-			csvCount: { one: '{count} custom template', other: '{count} custom templates' },
-			csvNone: 'No custom templates',
-			userCount: { one: '{count} user', other: '{count} users' },
-			adminCount: { one: '{count} admin', other: '{count} admins' },
-			language: 'Language: {language}',
-			languageAutomatic: 'Automatic ({browser})'
+		transfersTitle: 'Detect transfers automatically',
+		transfersText: 'Transfers between own accounts. Currently {count} detected.',
+		adjust: 'Adjust',
+		adjustLabel: 'Adjust: {title}',
+		usersTitle: 'Who uses Budgie',
+		admin: 'Admin',
+		member: 'Member',
+		userActions: 'Actions for “{name}”',
+		addPerson: 'Add person',
+		deleteTitle: 'Delete person',
+		deleteText: 'Delete “{name}”? They can no longer sign in afterwards.',
+		mineTitle: 'Just for me',
+		languageNow: '“Automatic” is {browser} in this browser.'
+	},
+	automation: {
+		tab: 'Automation',
+		tabsLabel: 'Category sections',
+		areaIntro: 'Where your transactions are sorted, and how.',
+		title: 'How Budgie finds the right category',
+		hint: 'From top to bottom. What you assign yourself always stays.',
+		rules: 'Your rules',
+		activeRules: { zero: 'No active rules yet', one: '{count} active rule', other: '{count} active rules' },
+		showRules: 'View rules',
+		model: 'Learned AI',
+		learned: { one: 'Learned from {count} of your transactions', other: 'Learned from {count} of your transactions' },
+		accuracy: '{value} accuracy',
+		accuracyLater: 'accuracy shown from 20 manual assignments',
+		train: 'Retrain',
+		aiDisabled: 'The AI is turned off (BUDGIE_AI_ENABLED=false).',
+		llm: 'Language model',
+		llmHelps: 'Helps when the learned AI is unsure',
+		state: { ready: 'Ready', off: 'Off', error: 'Error', running: 'Working' },
+		sortTitle: 'Sort open transactions again',
+		open: {
+			zero: 'Every transaction has a category.',
+			one: '{count} transaction has no category yet.',
+			other: '{count} transactions have no category yet.'
 		},
-		accountsPage: {
-			newAccountsHint: 'New accounts are created by a bank sync or a CSV import.',
-			toImport: 'Go to import',
-			open: 'Open account {name}'
-		},
-		detail: {
-			general: 'General',
-			deleteTitle: 'Delete account',
-			deleteText: {
-				one: 'Deletes the account and its {count} transaction. While the bank connection exists, a sync recreates the account.',
-				other: 'Deletes the account and its {count} transactions. While the bank connection exists, a sync recreates the account.'
-			},
-			deleteButton: 'Delete account',
-			deleteConfirm: 'Really delete permanently?',
-			deleteYes: 'Yes, delete',
-			lastSync: 'Last sync',
-			stats: 'Overview',
-			viewTransactions: 'View transactions of this account →',
-			bankAccess: 'Bank connection',
-			otherAccounts: {
-				zero: 'No other account uses this connection',
-				one: '{count} other account uses this connection',
-				other: '{count} other accounts use this connection'
-			},
-			autoSync: 'Automatic fetching {every}',
-			autoSyncOff: 'Automatic fetching off',
-			manageInImport: 'Manage the connection in the import →',
-			notFound: 'This account does not exist (any more).'
-		},
-		csv: {
-			intro: 'Saved column mappings for CSV files Budgie does not recognize on its own.',
-			empty:
-				'No custom templates yet. A template is created when you map the columns of an unknown CSV file on the import page and choose "Save as template".',
-			toImport: 'Go to import',
-			created: 'created {when}',
-			confirmDelete: 'Delete the template “{name}”?',
-			delete: 'Delete template {name}'
-		},
-		myAccount: {
-			intro: 'Language and password of your user account.',
-			usersIntro: 'Who works in this household.'
-		}
+		sort: 'Sort now',
+		sortHint: 'Sorts transactions without a category and re-evaluates assignments of the learned AI that nobody has confirmed yet.',
+		transfersFirst: 'Detected transfers between your own accounts are assigned before the rules, which do not change them.'
 	},
 	budget: {
 		saved: {
@@ -519,13 +459,8 @@ const en: Messages = {
 		title: 'Transfers',
 		intro:
 			'Payments between your own accounts are neither income nor expenses. "Hide transfers" removes them from the transaction list; the totals in the overview never include them.',
-		autoDetect: 'Detect transfers between own accounts automatically',
 		autoDetectHint:
 			'Detection uses the counterparty IBAN, which the FinTS sync delivers. CSV exports often do not contain it. In that case assign the category "Transfers" manually or with a rule.',
-		detectedCount: {
-			one: '{count} transaction currently detected as a transfer',
-			other: '{count} transactions currently detected as transfers'
-		},
 		ownAccounts: 'Your accounts in Budgie',
 		noOwnAccounts: 'No accounts with an IBAN yet',
 		extra: 'Additional own accounts',
@@ -545,34 +480,16 @@ const en: Messages = {
 		trained: 'AI retrained and open transactions recategorized.',
 		recategorizedLlm: '{assigned} categorized, {suggested} suggestions, {queued} sent to the language model.',
 		recategorized: '{assigned} categorized, {suggested} suggestions.',
-		title: 'AI categorization',
 		disabled: 'Switched off',
 		intro:
 			'Runs entirely on your server. Every category you change or confirm with the tick is a training example. From {threshold} confidence the AI assigns the category itself; below that it makes a suggestion.',
-		learnedFrom: 'Learned from',
-		ownTransactions: 'of your transactions',
-		manualShare: ', {count} of them by hand',
-		accuracy: 'Accuracy',
-		accuracyHint: 'on your own assignments',
-		accuracyLater: 'after 20 manual assignments',
-		toReview: 'To review',
-		toReviewHint: '{assigned} assigned by the AI, {suggestions} suggestions',
-		uncategorized: 'Uncategorized',
-		transactions: { one: 'transaction', other: 'transactions' },
 		lastTrained: 'Last trained {when}.',
 		notTrained: 'Not trained yet. This happens automatically on the first import.',
-		llmTitle: 'Language model for uncertain cases',
 		llmOff: 'Off. Can be enabled with Ollama, see the README (“docker compose --profile ai” and BUDGIE_OLLAMA_URL).',
 		llmReady: '{model} is ready.',
-		llmRunning: 'Working: {done} of {total} transactions categorized …',
-		train: 'Retrain now',
-		recategorize: 'Recategorize open transactions'
+		llmRunning: 'Working: {done} of {total} transactions categorized …'
 	},
 	merchants: {
-		title: 'Merchant accounts',
-		intro:
-			'Upload your Amazon orders or your PayPal activity report so Budgie can match transactions to orders or payments. Only number, date, amount, status, payment method, merchant name and items are stored, never addresses, email addresses or notes.',
-		empty: 'No merchant account yet.',
 		add: { amazon: 'Add Amazon account', paypal: 'Add PayPal account' },
 		nameLabel: 'Merchant account name',
 		stats: {
@@ -588,22 +505,17 @@ const en: Messages = {
 		patternHint:
 			'Budgie only checks transactions whose payee or purpose match this pattern (regular expression, case-insensitive). Default: {pattern}',
 		save: 'Save',
-		saved: 'Saved.',
 		edit: 'Edit',
 		deleteConfirm: 'Delete "{name}" with all orders and links? Your transactions are kept.',
 		deleteYes: 'Delete for good'
 	},
 	merchantImport: {
-		merchant: 'Merchant account',
 		importing: 'Importing …',
 		toTransactions: 'Go to transactions',
-		lastImport: 'Last imported {when}',
-		empty: 'Nothing imported yet',
-		toReview: '{count} to review',
 		upload: 'Upload file'
 	},
 	review: {
-		back: 'Import',
+		back: 'To review',
 		notFound: 'Merchant account not found',
 		page: {
 			amazon: 'Link Amazon orders',
@@ -649,6 +561,23 @@ const en: Messages = {
 			openHint: 'Payments from the period of your bookings that are not linked to a booking yet.',
 			done: 'All payments are linked. There is nothing left to review.'
 		}
+	},
+	reviewPage: {
+		tabAll: 'All transactions',
+		tabReview: 'To review',
+		subtitle: 'Everything that is waiting for you, in one place.',
+		loading: 'Loading …',
+		unsureTitle: 'The AI is not sure',
+		ordersTitle: 'Assign orders',
+		ordersCount: { one: '{count} suggestion from {names}', other: '{count} suggestions from {names}' },
+		openTitle: 'Still without a category',
+		more: 'Show {count} more',
+		change: 'Change',
+		conflict: 'Several fit, please check closely',
+		merchantPage: 'All assignments for {name}',
+		doneTitle: 'All done',
+		doneText: 'Nothing is waiting for you right now.',
+		toAll: 'Show all transactions'
 	},
 	amazon: {
 		title: 'Amazon orders',
@@ -711,6 +640,82 @@ const en: Messages = {
 		alreadyLinked: 'already linked',
 		listConfirmed: 'Order linked',
 		listSuggested: 'Order suggested'
+	},
+	accountsPage: {
+		title: 'Accounts',
+		subtitle: 'Where your transactions come from.',
+		addBank: 'Bank login',
+		addCsv: 'Upload CSV file',
+		upload: 'Upload file',
+		autoEvery: 'Fetches every {hours} h',
+		lastFetched: 'last fetched {when}',
+		neverFetched: 'not fetched yet',
+		perCsv: 'Via CSV file',
+		notYourConnection: 'Not connected through one of your bank logins',
+		noAccountsYet: 'No accounts yet. They appear after the first fetch.',
+		start: {
+			title: 'No accounts yet',
+			bank: 'Connect your bank and Budgie fetches the transactions directly (FinTS).',
+			csv: 'Or upload a CSV file from your online banking. The account is created on the way.'
+		},
+		open: 'Open account {name}',
+		noIban: 'no IBAN',
+		shared: 'Shared',
+		private: 'Private',
+		privateFor: 'Private: {names}',
+		accountSaved: 'Account saved.',
+		visibility: 'Visibility',
+		visibleToAll: 'Visible to everyone in the household',
+		visibleFor: 'Visible to:',
+		balance: 'Balance',
+		shops: {
+			title: 'Shops and payment services',
+			hint: 'Show what is behind “Amazon” or “PayPal” on your bank statement.',
+			noFile: 'No file yet',
+			count: {
+				amazon: { one: '{count} order', other: '{count} orders' },
+				paypal: { one: '{count} payment', other: '{count} payments' }
+			},
+			lastImport: 'last imported on {when}',
+			toReview: '{count} to review',
+			uploadFor: 'Upload file for {name}',
+			more: 'More actions for {name}',
+			editTitle: 'Edit {name}',
+			deleteTitle: 'Delete merchant account'
+		},
+		templates: {
+			title: 'CSV templates',
+			intro: 'Saved column assignments for CSV files Budgie does not recognize by itself.',
+			empty:
+				'No templates of your own yet. One is created when you assign the columns of an unknown CSV file and choose “Save as template”.',
+			created: 'created {when}',
+			confirmDelete: 'Delete template “{name}”?',
+			delete: 'Delete template {name}'
+		},
+		detail: {
+			general: 'General',
+			deleteTitle: 'Delete account',
+			deleteText: {
+				one: 'Deletes the account and its {count} transaction. While the bank connection exists, a sync recreates the account.',
+				other: 'Deletes the account and its {count} transactions. While the bank connection exists, a sync recreates the account.'
+			},
+			deleteButton: 'Delete account',
+			deleteConfirm: 'Really delete permanently?',
+			deleteYes: 'Yes, delete',
+			lastSync: 'Last sync',
+			stats: 'Overview',
+			viewTransactions: 'View transactions of this account →',
+			bankAccess: 'Bank connection',
+			otherAccounts: {
+				zero: 'No other account uses this connection',
+				one: '{count} other account uses this connection',
+				other: '{count} other accounts use this connection'
+			},
+			autoSync: 'Automatic fetching {every}',
+			autoSyncOff: 'Automatic fetching off',
+			manage: 'Manage the bank login under Accounts →',
+			notFound: 'This account does not exist (any more).'
+		}
 	},
 	errors: {
 		validation: {

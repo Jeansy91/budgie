@@ -10,6 +10,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Categories can be reorganized: the "⋯" menu on the categories page moves a subcategory to another main category ("Move…") or merges a category into another one ("Merge…"). Transactions, rules, AI suggestions and the salary setting of the budget month are kept. Merging main categories moves their subcategories along and combines those with the same name. Transfer detection and the built-in AI examples keep working with moved or merged default categories.
 
+### Changed
+
+- The app is reorganized so that everything lives where it is used. The sidebar and the mobile tab bar show the same five entries: overview, transactions, accounts, categories and settings. The settings tiles and the sidebar tree are gone.
+  - **Accounts** (new page) brings together bank connections, accounts, CSV upload and CSV templates, and Amazon and PayPal; it replaces the import page and three settings pages.
+  - **Transactions** has a "to review" tab that collects uncertain AI results, order suggestions and transactions without a category. The badge on the entry counts what is waiting there.
+  - **Categories** has the tabs "Categories", "Rules" and "Automation". The last one explains in which order a category is found (your rules, the learned AI, the language model) and offers retraining and sorting open transactions again.
+  - **Settings** is one short page: how Budgie calculates (salary to the following month and transfer detection, switched directly, details in a dialog), who uses Budgie, and your language, password and sign-out.
+  - Old addresses such as `/import`, `/rules` or `/settings/...` redirect to the new place.
+  - API: `GET /transactions` has the new filters `no_suggestion` and `no_order_suggestion`, and `suggested_count` of `GET /merchants` only counts suggestions on accounts visible to the user.
+
 ### Fixed
 
 - Changing the kind (expense, income, transfer) of a main category now recomputes the budget month of the transactions.

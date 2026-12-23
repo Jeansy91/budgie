@@ -5,6 +5,7 @@
 	import CategorySelect from '#lib/CategorySelect.svelte';
 	import BudgetMonthMenu from '#lib/BudgetMonthMenu.svelte';
 	import TransactionDetail from '#lib/TransactionDetail.svelte';
+	import TransactionTabs from '#lib/TransactionTabs.svelte';
 	import { MonthPicker, Select, Switch, type SelectOption } from '#lib/ui/index.ts';
 	import { categoryLabels, dateFormat, money, percent } from '#lib/format.ts';
 	import { avatarName, hasAlias, showsViaMerchant, txName } from '#lib/merchants.ts';
@@ -177,6 +178,8 @@
 	</div>
 	<span class="badge">{t('transactions.count', { count: total })}</span>
 </div>
+
+<TransactionTabs />
 
 <div class="card filters">
 	<div class="search">

@@ -55,7 +55,7 @@
 				body: { name: draft.name, shared: draft.shared, member_ids: draft.member_ids }
 			});
 			error = '';
-			notice = t('settings.accountSaved');
+			notice = t('accountsPage.accountSaved');
 			await load();
 		} catch (err) {
 			error = (err as Error).message;
@@ -69,7 +69,7 @@
 		busy = true;
 		try {
 			await api(`/accounts/${account.id}`, { method: 'DELETE' });
-			await goto('/settings/accounts');
+			await goto('/accounts');
 		} catch (err) {
 			error = (err as Error).message;
 			notice = '';
@@ -81,14 +81,14 @@
 	let otherAccounts = $derived(connection ? connection.accounts.filter((a) => a.id !== account?.id).length : 0);
 </script>
 
-<svelte:head><title>{account?.name ?? t('settings.sections.accounts')} · Budgie</title></svelte:head>
+<svelte:head><title>{account?.name ?? t('accountsPage.title')} · Budgie</title></svelte:head>
 
 {#if account}
 	<PageHeader
 		title={account.name}
-		backHref="/settings/accounts"
-		backLabel={t('settings.sections.accounts')}
-		subtitle={[account.bank, account.iban ? iban(account.iban) : t('import.noIban')].join(' · ')}
+		backHref="/accounts"
+		backLabel={t('accountsPage.title')}
+		subtitle={[account.bank, account.iban ? iban(account.iban) : t('accountsPage.noIban')].join(' · ')}
 	/>
 	{#if error}<div class="error">{error}</div>{/if}
 	{#if notice}<div class="ok">{notice}</div>{/if}
@@ -96,17 +96,17 @@
 	<div class="grid">
 		<div class="col">
 			<form class="card" onsubmit={save}>
-				<h2>{t('settings.detail.general')}</h2>
+				<h2>{t('accountsPage.detail.general')}</h2>
 				<label>
 					{t('common.name')}
 					<input class="name" bind:value={draft.name} required />
 				</label>
 				<div class="field">
-					<span class="field-label">{t('settings.visibility')}</span>
-					<Switch bind:checked={draft.shared}>{t('settings.shared')}</Switch>
+					<span class="field-label">{t('accountsPage.visibility')}</span>
+					<Switch bind:checked={draft.shared}>{t('accountsPage.visibleToAll')}</Switch>
 					{#if !draft.shared}
 						<div class="members">
-							<span class="muted small">{t('settings.visibleFor')}</span>
+							<span class="muted small">{t('accountsPage.visibleFor')}</span>
 							{#each users as u (u.id)}
 								<Checkbox
 									checked={u.id === data.me?.id || draft.member_ids.includes(u.id)}
@@ -125,26 +125,26 @@
 			</form>
 
 			<section class="card danger-card">
-				<h2>{t('settings.detail.deleteTitle')}</h2>
-				<p class="muted small">{t('settings.detail.deleteText', { count: account.transaction_count })}</p>
+				<h2>{t('accountsPage.detail.deleteTitle')}</h2>
+				<p class="muted small">{t('accountsPage.detail.deleteText', { count: account.transaction_count })}</p>
 				{#if confirmingDelete}
-					<p class="confirm"><CircleAlert size={16} /> {t('settings.detail.deleteConfirm')}</p>
+					<p class="confirm"><CircleAlert size={16} /> {t('accountsPage.detail.deleteConfirm')}</p>
 					<div class="actions">
-						<button class="danger" onclick={remove} disabled={busy}>{t('settings.detail.deleteYes')}</button>
+						<button class="danger" onclick={remove} disabled={busy}>{t('accountsPage.detail.deleteYes')}</button>
 						<button type="button" class="secondary" onclick={() => (confirmingDelete = false)} disabled={busy}>{t('common.cancel')}</button>
 					</div>
 				{:else}
-					<button class="danger" onclick={() => (confirmingDelete = true)}>{t('settings.detail.deleteButton')}</button>
+					<button class="danger" onclick={() => (confirmingDelete = true)}>{t('accountsPage.detail.deleteButton')}</button>
 				{/if}
 			</section>
 		</div>
 
 		<div class="col">
 			<section class="card">
-				<h2>{t('settings.detail.stats')}</h2>
+				<h2>{t('accountsPage.detail.stats')}</h2>
 				<dl>
 					<div>
-						<dt>{t('settings.balance')}</dt>
+						<dt>{t('accountsPage.balance')}</dt>
 						<dd class="amount big">{account.balance === null ? '–' : money(account.balance, account.currency)}</dd>
 					</div>
 					<div>
@@ -152,12 +152,12 @@
 						<dd class="big">{account.transaction_count}</dd>
 					</div>
 				</dl>
-				<a href="/transactions?account_id={account.id}">{t('settings.detail.viewTransactions')}</a>
+				<a href="/transactions?account_id={account.id}">{t('accountsPage.detail.viewTransactions')}</a>
 			</section>
 
 			{#if connection}
 				<section class="card">
-					<h2>{t('settings.detail.bankAccess')}</h2>
+					<h2>{t('accountsPage.detail.bankAccess')}</h2>
 					<dl class="facts">
 						<div>
 							<dt>{t('bank.bank')}</dt>
@@ -174,25 +174,25 @@
 							</div>
 						{/if}
 						<div>
-							<dt>{t('settings.detail.lastSync')}</dt>
+							<dt>{t('accountsPage.detail.lastSync')}</dt>
 							<dd>{connection.last_sync_at ? dateTime(connection.last_sync_at) : t('bank.never')}</dd>
 						</div>
 					</dl>
 					<p class="muted small">
 						{connection.auto_sync_enabled
-							? t('settings.detail.autoSync', { every: t('bank.auto.every', { hours: connection.auto_sync_interval_hours }) })
-							: t('settings.detail.autoSyncOff')}
+							? t('accountsPage.detail.autoSync', { every: t('bank.auto.every', { hours: connection.auto_sync_interval_hours }) })
+							: t('accountsPage.detail.autoSyncOff')}
 						<br />
-						{t('settings.detail.otherAccounts', { count: otherAccounts })}
+						{t('accountsPage.detail.otherAccounts', { count: otherAccounts })}
 					</p>
-					<a href="/import">{t('settings.detail.manageInImport')}</a>
+					<a href="/accounts">{t('accountsPage.detail.manage')}</a>
 				</section>
 			{/if}
 		</div>
 	</div>
 {:else if loaded}
-	<PageHeader title={t('settings.sections.accounts')} backHref="/settings/accounts" backLabel={t('settings.sections.accounts')} />
-	<div class="error"><CircleAlert size={18} /> <span class="break-anywhere">{error || t('settings.detail.notFound')}</span></div>
+	<PageHeader title={t('accountsPage.title')} backHref="/accounts" backLabel={t('accountsPage.title')} />
+	<div class="error"><CircleAlert size={18} /> <span class="break-anywhere">{error || t('accountsPage.detail.notFound')}</span></div>
 {/if}
 
 <style>
