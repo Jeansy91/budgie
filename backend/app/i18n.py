@@ -39,6 +39,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "An account with this IBAN already exists",
     },
     "accounts.default_name": {"de": "Konto {suffix}", "en": "Account {suffix}"},
+    "accounts.cash_name": {"de": "Bargeld", "en": "Cash"},
     # Categories
     "categories.not_found": {"de": "Kategorie nicht gefunden", "en": "Category not found"},
     "categories.two_levels": {
@@ -80,6 +81,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "de": "Kein Empfänger für die Regel vorhanden",
         "en": "There is no payee to create a rule from",
     },
+    "transactions.not_manual": {
+        "de": "Nur manuell erfasste Buchungen können geändert oder gelöscht werden",
+        "en": "Only manually entered transactions can be changed or deleted",
+    },
+    "transactions.zero_amount": {"de": "Der Betrag darf nicht null sein", "en": "The amount must not be zero"},
     # Merchant accounts and orders
     "merchants.not_found": {"de": "Händlerkonto nicht gefunden", "en": "Merchant account not found"},
     "merchants.order_not_found": {"de": "Bestellung nicht gefunden", "en": "Order not found"},
@@ -143,7 +149,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "Logos are already being fetched. Please try again in a moment.",
     },
     # CSV import
-    "import.too_large": {"de": "Datei ist zu groß", "en": "The file is too large"},
+    "import.too_large": {
+        "de": "Datei ist zu groß (maximal {limit})",
+        "en": "The file is too large (maximum {limit})",
+    },
     "import.wrong_account": {
         "de": "Die Datei gehört zu {file_iban}, nicht zu {account_iban}",
         "en": "The file belongs to {file_iban}, not to {account_iban}",
@@ -356,6 +365,17 @@ def http_error(status_code: int, key: str, **params: object) -> HTTPException:
 def date_text(value) -> str:
     """Short numeric date in the current language."""
     return value.strftime("%d.%m.%Y") if get_locale() == "de" else value.isoformat()
+
+
+def size_text(size: int) -> str:
+    """File size with a binary unit, such as "10 MB" or "1,5 GB", in the current language."""
+    value, unit = float(size), "B"
+    for larger in ("KB", "MB", "GB"):
+        if value < 1024:
+            break
+        value, unit = value / 1024, larger
+    number = f"{value:.1f}".removesuffix(".0")
+    return f"{number.replace('.', ',') if get_locale() == 'de' else number} {unit}"
 
 
 def parse_accept_language(header: str | None) -> str:

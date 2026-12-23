@@ -29,6 +29,7 @@ Budgie (budgerigar + budget) pulls your transactions straight from your bank via
 
 - **Bank sync via FinTS** – pick your bank from a built-in directory and fetch transactions for all accounts of a login, with app approval (ING, pushTAN 2.0, …) or classic TAN entry such as chipTAN or photoTAN. By default the PIN is not stored.
 - **CSV import** – CSV exports of ING, Sparkasse, Volksbank/Raiffeisenbank, DKB, comdirect, Commerzbank, Deutsche Bank and N26 are recognized automatically; for any other bank you assign the columns once and save the mapping as a template. Duplicates are detected across both sources.
+- **Manual transactions** – record cash payments and anything else your bank does not know about, in a cash account or any other account. They can be edited and deleted at any time.
 - **Learning categorization** – a local scikit-learn classifier assigns categories and suggests them when unsure. Every correction becomes a training example and the model retrains in the background.
 - **Optional local LLM** – uncertain cases can be handed to a language model running in [Ollama](https://ollama.com) on your own CPU.
 - **Rules** – deterministic rules on payee, sender, recipient or purpose (contains, equals, starts with, regex) always take precedence over the AI. Manual assignments are never overwritten.
@@ -172,6 +173,13 @@ Notes:
 Recognized layouts: ING ("Umsatzanzeige"), Sparkasse (CSV-CAMT and CSV-MT940), Volksbank/Raiffeisenbank (Atruvia), DKB (current and pre-2023), comdirect (first account section of the file), Commerzbank, Deutsche Bank and N26 (current and old). These were written from the banks' export layouts and are tested against made-up sample files in `backend/tests/data/csv`; real exports may differ in details. If a layout is not recognized, Budgie shows the first rows of the file and lets you assign the columns (date, amount or debit/credit, payee, purpose, …). Saved as a template, the mapping is applied automatically to files with the same header row.
 
 ![Column mapping for an unknown CSV layout](docs/screenshots/banks/csv-mapping.png)
+
+## Manual transactions
+
+Use **Neue Buchung** on the transactions page to record a cash payment. The first entry creates an account called **Bargeld**; you can pick any other account instead. Leave the category empty to have it assigned by your rules and the AI.
+
+- Mark withdrawals at an ATM as a transfer (**Als Umbuchung markieren** in the details of the bank transaction) if you record what you spend the cash on. Otherwise the money counts twice: once as the withdrawal and once as the purchase.
+- An import never skips a bank transaction because of a manual one. If you record a card payment in a bank account by hand and the bank delivers it later, delete the manual entry.
 
 ## Categorization
 

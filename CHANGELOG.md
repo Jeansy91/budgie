@@ -10,11 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The transaction list and details show the logo of well-known companies (supermarkets, shops, streaming services, banks, travel and more) instead of the initials of the payee. Unknown payees keep their initials. The logos are bundled with the app, nothing is loaded from third parties; see `THIRD_PARTY_NOTICES.md` for sources and licences (the line icons from Arcticons are CC BY-SA 4.0).
 - Own payee logos: click the logo in the transaction details to upload an image (PNG, JPEG, WebP, GIF or ICO) or to have the Budgie server fetch the icon of the company's website. A logo applies to the whole household, to all payees whose name contains the chosen words, and wins over the bundled logos and the initials. The server contacts a website only when "Fetch logo" is clicked. Adds a database migration and Pillow as a backend dependency.
+- Manual transactions: record cash payments and other bookings by hand with **New transaction** on the transactions page. They go to a cash account, which is created with the first entry, or to any other account, and are categorized by rules and AI unless a category is chosen. Manual transactions can be edited and deleted in their details; imported ones cannot. A bank import never treats a manual transaction as a duplicate.
 - Categories can be reorganized: the "⋯" menu on the categories page moves a subcategory to another main category ("Move…") or merges a category into another one ("Merge…"). Transactions, rules, AI suggestions and the salary setting of the budget month are kept. Merging main categories moves their subcategories along and combines those with the same name. Transfer detection and the built-in AI examples keep working with moved or merged default categories.
 
 ### Fixed
 
 - Changing the kind (expense, income, transfer) of a main category now recomputes the budget month of the transactions.
+- Large merchant exports such as Amazon's original "Your Orders.zip" no longer fail with "The file is too large". Amazon and PayPal imports accept files up to 2 GB without loading the archive into memory; bank CSV uploads keep the 10 MB limit. The message now names the limit.
 
 ## [0.4.0] - 2026-12-16
 

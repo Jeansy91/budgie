@@ -1,11 +1,12 @@
 from datetime import date
+from uuid import uuid4
 
 from fastapi import APIRouter, Query, status
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from ..ai import service as ai
-from ..deps import DB, CurrentUser, visible_account_ids
+from ..deps import DB, CurrentUser, get_visible_account, visible_account_ids
 from ..i18n import http_error
 from ..models import (
     BudgetShift,
@@ -25,11 +26,13 @@ from ..rules import apply_rules
 from ..schemas import (
     RuleOut,
     TransactionDetail,
+    TransactionIn,
     TransactionOut,
     TransactionPage,
     TransactionPatch,
     TransactionPatchOut,
 )
+from .accounts import get_cash_account
 from .categories import get_category
 from .rules import household_transactions, rule_out
 
@@ -154,6 +157,43 @@ def list_transactions(
     return TransactionPage(items=out, total=total)
 
 
+@router.post("", response_model=TransactionOut, status_code=201)
+def create_transaction(data: TransactionIn, db: DB, user: CurrentUser):
+    """Records a transaction by hand, e.g. a cash payment."""
+    household_id = user.household_id
+    category = None if data.category_id is None else get_category(db, user, data.category_id)
+    account_id = data.account_id
+    account = get_cash_account(db, user) if account_id is None else get_visible_account(db, user, account_id)
+    t = Transaction(
+        account_id=account.id,
+        booking_date=data.booking_date,
+        amount=data.amount,
+        currency=account.currency,
+        payee=data.payee,
+        booking_text="",
+        purpose="",
+        note=data.note,
+        is_manual=True,
+        # Random: two identical purchases on one day are legitimate
+        dedup_hash=f"manual:{uuid4().hex}",
+    )
+    if category is not None:
+        t.category_id, t.category_source = category.id, CategorySource.manual
+    db.add(t)
+    db.flush()
+    if category is not None:
+        ai.after_commit(db, lambda: ai.schedule_retrain(household_id))
+    else:
+        apply_rules(db, household_id, [t])
+        result = ai.categorize(db, household_id, [t])
+        if result.unsure_ids:
+            ids = result.unsure_ids
+            ai.after_commit(db, lambda: ai.schedule_llm(household_id, ids))
+    db.commit()
+    db.refresh(t)
+    return TransactionOut.model_validate(t)
+
+
 @router.get("/{transaction_id}", response_model=TransactionDetail)
 def get_transaction_detail(transaction_id: int, db: DB, user: CurrentUser):
     t = get_transaction(db, user, transaction_id)
@@ -167,6 +207,18 @@ def get_transaction_detail(transaction_id: int, db: DB, user: CurrentUser):
 def update_transaction(transaction_id: int, data: TransactionPatch, db: DB, user: CurrentUser):
     t = get_transaction(db, user, transaction_id)
     fields = data.model_fields_set
+    manual_only = (data.booking_date, data.amount, data.payee, data.account_id)
+    if not t.is_manual and any(value is not None for value in manual_only):
+        raise http_error(status.HTTP_400_BAD_REQUEST, "transactions.not_manual")
+    if data.account_id is not None:
+        account = get_visible_account(db, user, data.account_id)
+        t.account_id, t.currency = account.id, account.currency
+    if data.booking_date is not None:
+        t.booking_date = data.booking_date
+    if data.amount is not None:
+        t.amount = data.amount
+    if data.payee is not None:
+        t.payee = data.payee
     if data.note is not None:
         t.note = data.note
     if "custom_name" in fields:
@@ -217,3 +269,16 @@ def update_transaction(transaction_id: int, data: TransactionPatch, db: DB, user
     out = TransactionOut.model_validate(t)
     attach_links(db, [out])
     return TransactionPatchOut(transaction=out, rule=rule_result, other_changed=other_changed)
+
+
+@router.delete("/{transaction_id}", status_code=204)
+def delete_transaction(transaction_id: int, db: DB, user: CurrentUser):
+    t = get_transaction(db, user, transaction_id)
+    # An imported transaction would come back with the next sync
+    if not t.is_manual:
+        raise http_error(status.HTTP_400_BAD_REQUEST, "transactions.not_manual")
+    if t.category_source == CategorySource.manual:
+        household_id = user.household_id
+        ai.after_commit(db, lambda: ai.schedule_retrain(household_id))
+    db.delete(t)
+    db.commit()

@@ -68,6 +68,8 @@
 	function onkeydown(e: KeyboardEvent) {
 		if (!open || !panel) return;
 		if (e.key === 'Escape') {
+			// Already handled inside the dialog (e.g. by the calendar, which is gone by now)
+			if (e.defaultPrevented) return;
 			// A dropdown opened from the dialog closes first
 			if (document.querySelector('body > .layer')) return;
 			// Only the topmost dialog reacts

@@ -31,6 +31,8 @@ export interface Account {
 	balance: string | null;
 	transaction_count: number;
 	bank_connection_id: number | null;
+	/** Cash account for transactions recorded by hand */
+	is_cash: boolean;
 }
 
 export interface Category {
@@ -80,6 +82,8 @@ export interface Transaction {
 	order_link: OrderLinkStatus | null;
 	/** Real merchant behind a payment service (PayPal), from a confirmed order link */
 	linked_merchant: string | null;
+	/** Recorded by hand: date, amount, description and account can be edited, and it can be deleted */
+	is_manual: boolean;
 }
 
 /** Everything stored about a transaction (GET /transactions/{id}) */
