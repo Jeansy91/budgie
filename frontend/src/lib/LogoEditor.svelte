@@ -20,7 +20,7 @@
 		tx,
 		onclose
 	}: {
-		tx: Pick<Transaction, 'custom_name' | 'linked_merchant' | 'payee' | 'booking_text'>;
+		tx: Pick<Transaction, 'custom_name' | 'linked_merchant' | 'payee' | 'booking_text' | 'purpose'>;
 		onclose: () => void;
 	} = $props();
 

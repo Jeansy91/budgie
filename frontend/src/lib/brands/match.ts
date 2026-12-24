@@ -5,7 +5,8 @@
  * - `phrases`: distinctive enough to match anywhere in a name, and/or
  * - `strict` names: also ordinary words, first names or surnames ("Otto", "Penny"). They only count
  *   at the start of the name (behind card or payment prefixes), either as the complete name or
- *   followed by a legal form, a business word or a number.
+ *   followed by a legal form, a business word or a number. Brands with `card` need none of that
+ *   directly behind a card prefix ("VISA ZARA BERLIN"), where the name is a merchant.
  *
  * If several brands occur in one name, the lowest tier wins:
  * 0. products that would otherwise be taken for their parent (Uber Eats, Google Play)
@@ -24,6 +25,8 @@ export interface BrandRule {
 	tier?: 0 | 1 | 2 | 3;
 	/** Names containing one of these belong to another company */
 	except?: string[];
+	/** Behind a card prefix a strict name counts whatever follows it (city, branch, truncated text) */
+	card?: boolean;
 }
 
 /** All phrases and names are written in the normalized form, see normalize() */
@@ -34,19 +37,24 @@ export const BRAND_RULES: Record<BrandId, BrandRule> = {
 	aldiNord: { phrases: ['aldi nord'] },
 	aldiSued: { phrases: ['aldi sued', 'aldi sud'] },
 	kaufland: { phrases: ['kaufland'] },
-	penny: { strict: ['penny'] },
+	penny: { strict: ['penny'], except: ['penny lane'], card: true },
 	// "Netto ApS" (also trading as "Netto Deutschland") is a different company with another logo
-	netto: { phrases: ['netto marken discount'], strict: ['netto'], except: ['netto aps', 'netto deutschland'] },
-	globus: { phrases: ['globus baumarkt', 'globus handelshof'], strict: ['globus'] },
-	dm: { phrases: ['dm drogerie markt', 'dm drogeriemarkt'], strict: ['dm'] },
-	rossmann: { phrases: ['dirk rossmann', 'rossmann drogerie'], strict: ['rossmann'] },
+	netto: { phrases: ['netto marken'], strict: ['netto'], except: ['netto aps', 'netto deutschland'], card: true },
+	globus: {
+		phrases: ['globus baumarkt', 'globus handelshof'],
+		strict: ['globus'],
+		except: ['globus reisen', 'globus apotheke'],
+		card: true
+	},
+	dm: { phrases: ['dm drogerie', 'dm drogeriemarkt'], strict: ['dm'], card: true },
+	rossmann: { phrases: ['dirk rossmann', 'rossmann drogerie'], strict: ['rossmann'], card: true },
 	// A common surname: only names that clearly mean the drugstore
 	mueller: {
 		phrases: ['mueller handels', 'mueller holding', 'drogerie mueller', 'mueller drogerie', 'mueller drogeriemarkt', 'mueller sagt danke']
 	},
 	ikea: { phrases: ['ikea'] },
 	mediamarkt: { phrases: ['media markt', 'mediamarkt'] },
-	saturn: { phrases: ['saturn electro'], strict: ['saturn'] },
+	saturn: { phrases: ['saturn electro'], strict: ['saturn'], card: true },
 	zalando: { phrases: ['zalando'] },
 	otto: { strict: ['otto'] },
 	ebay: { phrases: ['ebay'] },
@@ -54,15 +62,16 @@ export const BRAND_RULES: Record<BrandId, BrandRule> = {
 	vinted: { phrases: ['vinted'] },
 	etsy: { phrases: ['etsy'] },
 	aliexpress: { phrases: ['aliexpress', 'ali express'] },
-	hm: { phrases: ['hennes and mauritz'], strict: ['h and m'] },
-	zara: { strict: ['zara'] },
+	hm: { phrases: ['hennes and mauritz'], strict: ['h and m'], card: true },
+	zara: { strict: ['zara'], card: true },
 	uniqlo: { phrases: ['uniqlo'] },
-	nike: { strict: ['nike'] },
+	nike: { strict: ['nike'], card: true },
 	adidas: { phrases: ['adidas'] },
-	puma: { strict: ['puma'] },
+	puma: { strict: ['puma'], card: true },
 	hellofresh: { phrases: ['hellofresh', 'hello fresh'] },
-	mcdonalds: { phrases: ['mcdonalds', 'mcdonald s'] },
-	burgerking: { phrases: ['burger king'] },
+	// "McDonald" alone is also a surname
+	mcdonalds: { phrases: ['mcdonalds', 'mcdonald s', 'mc donalds', 'mc donald s'], strict: ['mcdonald'], card: true },
+	burgerking: { phrases: ['burger king', 'burgerking'] },
 	kfc: { phrases: ['kfc'] },
 	starbucks: { phrases: ['starbucks'] },
 	ubereats: { phrases: ['uber eats', 'ubereats'], tier: 0 },
@@ -88,8 +97,8 @@ export const BRAND_RULES: Record<BrandId, BrandRule> = {
 	deezer: { phrases: ['deezer'] },
 	soundcloud: { phrases: ['soundcloud'] },
 	paramountplus: { phrases: ['paramount plus'] },
-	apple: { phrases: ['apple com bill', 'itunes'], strict: ['apple'], tier: 2 },
-	google: { phrases: ['google payment', 'google ireland', 'google cloud'], strict: ['google'], tier: 2 },
+	apple: { phrases: ['apple com bill', 'itunes'], strict: ['apple'], tier: 2, card: true },
+	google: { phrases: ['google payment', 'google ireland', 'google cloud', 'google one'], strict: ['google'], tier: 2 },
 	googleplay: { phrases: ['google play'], tier: 0 },
 	dropbox: { phrases: ['dropbox'] },
 	github: { phrases: ['github'] },
@@ -122,18 +131,18 @@ export const BRAND_RULES: Record<BrandId, BrandRule> = {
 	ubisoft: { phrases: ['ubisoft'] },
 	riotgames: { phrases: ['riot games'] },
 	rockstargames: { phrases: ['rockstar games'] },
-	telekom: { phrases: ['telekom deutschland', 'deutsche telekom'] },
+	telekom: { phrases: ['telekom deutschland', 'deutsche telekom'], strict: ['telekom'] },
 	vodafone: { phrases: ['vodafone'] },
 	o2: { phrases: ['o2', 'telefonica germany'] },
 	einsundeins: { phrases: ['1 and 1', '1 und 1', '1und1'] },
-	deutschebahn: { phrases: ['deutsche bahn', 'db vertrieb', 'db fernverkehr', 'db regio'] },
+	deutschebahn: { phrases: ['deutsche bahn', 'db vertrieb', 'db fernverkehr', 'db regio'], strict: ['bahn de'] },
 	bvg: { phrases: ['bvg'] },
 	nextbike: { phrases: ['nextbike'] },
-	uber: { phrases: ['uber trip'], strict: ['uber'], tier: 2 },
-	shell: { phrases: ['shell recharge'], strict: ['shell'] },
-	aral: { strict: ['aral'] },
-	jet: { strict: ['jet'] },
-	tesla: { strict: ['tesla'] },
+	uber: { phrases: ['uber trip'], strict: ['uber'], tier: 2, card: true },
+	shell: { phrases: ['shell recharge'], strict: ['shell'], card: true },
+	aral: { strict: ['aral'], card: true },
+	jet: { strict: ['jet'], except: ['jet ski', 'jet set'], card: true },
+	tesla: { strict: ['tesla'], card: true },
 	lufthansa: { phrases: ['lufthansa'] },
 	ryanair: { phrases: ['ryanair'] },
 	wizzair: { phrases: ['wizz air', 'wizzair'] },
@@ -143,11 +152,11 @@ export const BRAND_RULES: Record<BrandId, BrandRule> = {
 	expedia: { phrases: ['expedia'] },
 	hotelscom: { phrases: ['hotels com'] },
 	tripadvisor: { phrases: ['tripadvisor'] },
-	hilton: { phrases: ['hilton hotel', 'hilton garden inn'], strict: ['hilton'] },
-	marriott: { phrases: ['marriott hotel'], strict: ['marriott'] },
+	hilton: { phrases: ['hilton hotel', 'hilton garden inn'], strict: ['hilton'], card: true },
+	marriott: { phrases: ['marriott hotel'], strict: ['marriott'], card: true },
 	dhl: { phrases: ['dhl'] },
 	dpd: { phrases: ['dpd'] },
-	hermes: { phrases: ['hermes paketshop'], strict: ['hermes'] },
+	hermes: { phrases: ['hermes paketshop'], strict: ['hermes'], except: ['hermes paris', 'hermes sellier'], card: true },
 	ups: { strict: ['ups'] },
 	fedex: { phrases: ['fedex'] },
 	samsung: { phrases: ['samsung'] },
@@ -163,29 +172,34 @@ export const BRAND_RULES: Record<BrandId, BrandRule> = {
 	xbox: { phrases: ['xbox'] },
 	openai: { phrases: ['openai', 'chatgpt'] },
 	// Shops and food
-	bauhaus: { strict: ['bauhaus'] },
+	bauhaus: { strict: ['bauhaus'], except: ['bauhaus museum', 'bauhaus archiv', 'bauhaus universitaet', 'bauhaus dessau'], card: true },
 	// Also a surname and a town
-	hornbach: { phrases: ['hornbach baumarkt'], strict: ['hornbach'] },
-	toom: { phrases: ['toom baumarkt'], strict: ['toom'] },
+	hornbach: { phrases: ['hornbach baumarkt'], strict: ['hornbach'], card: true },
+	toom: { phrases: ['toom baumarkt'], strict: ['toom'], card: true },
 	hagebau: { phrases: ['hagebau', 'hagebaumarkt'] },
 	decathlon: { phrases: ['decathlon'] },
 	tchibo: { phrases: ['tchibo'] },
 	// Douglas and Thalia are first names, too
-	douglas: { phrases: ['parfuemerie douglas', 'douglas parfuemerie'], strict: ['douglas'] },
-	thalia: { phrases: ['thalia buecher', 'thalia buchhandlung', 'thalia universitaetsbuchhandlung'], strict: ['thalia'] },
-	canda: { phrases: ['c and a mode'], strict: ['c and a'] },
+	douglas: { phrases: ['parfuemerie douglas', 'douglas parfuemerie'], strict: ['douglas'], card: true },
+	thalia: {
+		phrases: ['thalia buecher', 'thalia buchhandlung', 'thalia universitaetsbuchhandlung'],
+		strict: ['thalia'],
+		except: ['thalia theater'],
+		card: true
+	},
+	canda: { phrases: ['c and a mode'], strict: ['c and a'], card: true },
 	temu: { phrases: ['temu'] },
 	shein: { phrases: ['shein'] },
 	aboutyou: { phrases: ['aboutyou'], strict: ['about you'] },
-	galeria: { phrases: ['galeria kaufhof', 'galeria karstadt'], strict: ['galeria'] },
+	galeria: { phrases: ['galeria kaufhof', 'galeria karstadt'], strict: ['galeria'], card: true },
 	dennsbio: { phrases: ['denns bio', 'denns biomarkt', 'denn s bio', 'denn s biomarkt'] },
-	picnic: { strict: ['picnic'] },
-	flink: { phrases: ['flink se'], strict: ['flink'] },
-	wolt: { phrases: ['wolt enterprises'], strict: ['wolt'] },
+	picnic: { strict: ['picnic'], card: true },
+	flink: { phrases: ['flink se'], strict: ['flink'], card: true },
+	wolt: { phrases: ['wolt enterprises'], strict: ['wolt'], card: true },
 	subway: { phrases: ['subway'] },
-	dominos: { phrases: ['dominos pizza', 'domino s pizza'], strict: ['dominos', 'domino s'] },
+	dominos: { phrases: ['dominos pizza', 'domino s pizza'], strict: ['dominos', 'domino s'], card: true },
 	pizzahut: { phrases: ['pizza hut', 'pizzahut'] },
-	dunkin: { phrases: ['dunkin donuts'], strict: ['dunkin'] },
+	dunkin: { phrases: ['dunkin donuts'], strict: ['dunkin'], card: true },
 	tacobell: { phrases: ['taco bell'] },
 	nespresso: { phrases: ['nespresso'] },
 	shopapotheke: { phrases: ['shop apotheke', 'redcare'] },
@@ -255,14 +269,14 @@ export const BRAND_RULES: Record<BrandId, BrandRule> = {
 	tripcom: { phrases: ['trip com travel'], strict: ['trip com'] },
 	agoda: { phrases: ['agoda'] },
 	// Also a surname
-	sixt: { phrases: ['sixt rent', 'sixt autovermietung', 'sixt share', 'sixt ride'], strict: ['sixt'] },
-	miles: { phrases: ['miles mobility'], strict: ['miles'] },
+	sixt: { phrases: ['sixt rent', 'sixt autovermietung', 'sixt share', 'sixt ride'], strict: ['sixt'], card: true },
+	miles: { phrases: ['miles mobility'], strict: ['miles'], except: ['miles and more'], card: true },
 	sharenow: { phrases: ['sharenow'], strict: ['share now'] },
 	cambio: { phrases: ['cambio carsharing', 'cambio mobilitaetsservice'], strict: ['cambio'] },
 	stadtmobil: { phrases: ['stadtmobil'] },
-	bolt: { phrases: ['bolt eu', 'bolt operations', 'bolt services', 'bolt food'], strict: ['bolt'] },
-	voi: { phrases: ['voi technology', 'voiscooters'], strict: ['voi'] },
-	lime: { phrases: ['lime ride', 'lime scooter', 'limebike'], strict: ['lime'] },
+	bolt: { phrases: ['bolt eu', 'bolt operations', 'bolt services', 'bolt food'], strict: ['bolt'], card: true },
+	voi: { phrases: ['voi technology', 'voiscooters'], strict: ['voi'], card: true },
+	lime: { phrases: ['lime ride', 'lime scooter', 'limebike'], strict: ['lime'], except: ['lime bar'], card: true },
 	// "Tier" is German for animal
 	tier: { phrases: ['tier mobility'] },
 	dott: { phrases: ['emtransit'], strict: ['dott'] },
@@ -329,10 +343,16 @@ export const BRAND_RULES: Record<BrandId, BrandRule> = {
 	tado: { phrases: ['tado gmbh'], strict: ['tado'] }
 };
 
-/** Leading words that say how something was paid, ignored in front of a strict name */
-const PREFIXES = new Set(
-	'visa mastercard maestro girocard ec debit kartenzahlung kartenumsatz lastschrift paypal pp klarna sumup zettle sp www'.split(' ')
+/** Leading words of card payments: what follows is a merchant, never a private person */
+const CARD_PREFIXES = new Set(
+	'visa mastercard maestro girocard ec debit debitkarte debitkartenzahlung kreditkarte kreditkartenzahlung kreditkartenumsatz kartenzahlung kartenumsatz vpay'.split(
+		' '
+	)
 );
+/** Payment services and terminal providers. The latter serve small shops, which may carry a person's name. */
+const PAYMENT_PREFIXES = new Set('lastschrift lastschrifteinzug paypal pp klarna sumup zettle sp sq nya iz lsp www'.split(' '));
+/** Payment words that name nobody, unlike "PayPal" */
+const GENERIC_PAYMENT_WORDS = new Set(['lastschrift', 'lastschrifteinzug']);
 
 /** Words after a strict name that show it is a company and not a person */
 const QUALIFIERS = new Set(
@@ -359,27 +379,80 @@ export function normalize(name: string): string {
 		.trim();
 }
 
-/** The words without leading payment prefixes; the last word is always kept */
-function withoutPrefixes(words: string[]): string[] {
-	let start = 0;
-	while (start < words.length - 1 && PREFIXES.has(words[start])) start++;
-	return words.slice(start);
+/** Number of words of the card prefix at `at`; "Karte" only counts behind another one ("EC-Karte") */
+function cardPrefixAt(words: string[], at: number, behindCard: boolean): number {
+	if (CARD_PREFIXES.has(words[at]) || (behindCard && words[at] === 'karte')) return 1;
+	return words[at] === 'v' && words[at + 1] === 'pay' ? 2 : 0;
 }
 
-function isStrictMatch(words: string[], strictName: string): boolean {
+/** How many leading words are prefixes (the last word never is), and whether all of them are card prefixes */
+function prefixes(words: string[]): { length: number; card: boolean } {
+	let length = 0;
+	let behindCard = false;
+	let other = false;
+	while (length < words.length) {
+		let size = cardPrefixAt(words, length, behindCard);
+		behindCard = size > 0;
+		if (!size && PAYMENT_PREFIXES.has(words[length])) {
+			size = 1;
+			other = true;
+		}
+		if (!size || length + size >= words.length) break;
+		length += size;
+	}
+	return { length, card: length > 0 && !other };
+}
+
+/** Whether a normalized name is empty or says only how something was paid ("VISA Debitkarte") */
+function isGeneric(name: string): boolean {
+	const words = name.split(' ').filter(Boolean);
+	let at = 0;
+	let behindCard = false;
+	while (at < words.length) {
+		const size = cardPrefixAt(words, at, behindCard);
+		behindCard = size > 0;
+		if (!size && !GENERIC_PAYMENT_WORDS.has(words[at])) return false;
+		at += size || 1;
+	}
+	return true;
+}
+
+/** The name without leading card prefixes, in its original spelling; the last word is always kept */
+export function withoutCardPrefixes(name: string): string {
+	const found = [...name.matchAll(/[\p{L}\p{M}\p{N}]+/gu)];
+	const words = found.map((match) => normalize(match[0]));
+	let start = 0;
+	let size = cardPrefixAt(words, 0, false);
+	while (size && start + size < words.length) {
+		start += size;
+		size = cardPrefixAt(words, start, true);
+	}
+	return start ? name.slice(found[start].index) : name;
+}
+
+function isStrictMatch(words: string[], strictName: string, anyFollows: boolean): boolean {
 	const length = strictName.split(' ').length;
 	if (words.slice(0, length).join(' ') !== strictName) return false;
+	if (anyFollows) return true;
 	const next = words[length];
 	if (next === undefined || QUALIFIERS.has(next) || /\d/.test(next)) return true;
 	return DOMAIN_ENDINGS.has(next) && words.length === length + 1;
 }
 
-export function brandFor(name: string): BrandId | null {
+interface MatchOptions {
+	/** Ignore strict names: for free text */
+	phrasesOnly?: boolean;
+	/** False: a card prefix does not relax the strict names */
+	card?: boolean;
+}
+
+export function brandFor(name: string, { phrasesOnly = false, card = true }: MatchOptions = {}): BrandId | null {
 	const words = normalize(name).split(' ');
 	const text = ` ${words.join(' ')} `;
-	const stripped = withoutPrefixes(words);
+	const prefix = prefixes(words);
+	const stripped = words.slice(prefix.length);
 	// Where the stripped name starts inside `text`, to compare positions of strict names and phrases
-	const offset = words.slice(0, words.length - stripped.length).join(' ').length;
+	const offset = words.slice(0, prefix.length).join(' ').length;
 
 	let best: { id: BrandId; tier: number; at: number; length: number } | null = null;
 	for (const [id, rule] of Object.entries(BRAND_RULES) as [BrandId, BrandRule][]) {
@@ -393,19 +466,46 @@ export function brandFor(name: string): BrandId | null {
 			const at = text.indexOf(` ${phrase} `);
 			if (at >= 0) consider(at, phrase.length);
 		}
-		for (const strictName of rule.strict ?? []) {
-			if (isStrictMatch(stripped, strictName)) consider(offset, strictName.length);
+		for (const strictName of phrasesOnly ? [] : (rule.strict ?? [])) {
+			if (isStrictMatch(stripped, strictName, card && prefix.card && !!rule.card)) consider(offset, strictName.length);
 		}
 	}
 	// TypeScript does not follow the assignments inside consider()
 	return (best as { id: BrandId } | null)?.id ?? null;
 }
 
+const isPaymentService = (id: BrandId) => BRAND_RULES[id].tier === 3;
+
+/** Whether the name is that of a payment service or starts with it */
+function namesPaymentService(name: string, brand: BrandId | null): boolean {
+	if (brand) return isPaymentService(brand);
+	const words = normalize(name).split(' ');
+	const first = words[prefixes(words).length];
+	return (Object.keys(BRAND_RULES) as BrandId[]).some((id) => isPaymentService(id) && id === first);
+}
+
+/** How PayPal names the merchant in the purpose */
+const PURCHASE_WORDING = / (?:einkauf bei|your purchase at) (.*)/;
+
+/** The brand of the merchant named by that wording */
+function purchaseBrand(purpose: string): BrandId | null {
+	const merchant = ` ${normalize(purpose)} `.match(PURCHASE_WORDING)?.[1];
+	return merchant ? brandFor(merchant.trim().split(' ').slice(0, 6).join(' '), { card: false }) : null;
+}
+
 /**
  * Logo of a transaction: the own name if it is a brand, otherwise the real merchant behind a payment
  * service, otherwise the payee. An unknown real merchant gets no logo rather than the one of PayPal.
+ * The purpose is free text and only read if a payment service names the merchant in it, or if the
+ * payee names nobody.
  */
-export function txBrand(tx: Pick<Transaction, 'custom_name' | 'linked_merchant' | 'payee' | 'booking_text'>): BrandId | null {
+export function txBrand(tx: Pick<Transaction, 'custom_name' | 'linked_merchant' | 'payee' | 'booking_text' | 'purpose'>): BrandId | null {
 	const own = tx.custom_name ? brandFor(tx.custom_name) : null;
-	return own ?? brandFor(tx.linked_merchant || tx.payee || tx.booking_text);
+	if (own) return own;
+	if (tx.linked_merchant) return brandFor(tx.linked_merchant);
+	const name = tx.payee || tx.booking_text;
+	const brand = brandFor(name);
+	if (namesPaymentService(name, brand)) return purchaseBrand(tx.purpose) ?? brand;
+	if (!brand && isGeneric(normalize(tx.payee))) return brandFor(tx.purpose, { phrasesOnly: true });
+	return brand;
 }

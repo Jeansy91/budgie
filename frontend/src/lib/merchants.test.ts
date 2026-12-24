@@ -108,6 +108,7 @@ describe('merchant display flags', () => {
 	it('colors the avatar by the real merchant', () => {
 		expect(avatarName(named({ linked_merchant: 'Muster Shop GmbH' }))).toBe('Muster Shop GmbH');
 		expect(avatarName(named({ custom_name: 'Kaffee' }))).toBe('PayPal Europe S.a.r.l. et Cie S.C.A');
+		expect(avatarName(named({ payee: 'VISA BAECKEREI BEISPIEL' }))).toBe('BAECKEREI BEISPIEL');
 	});
 });
 
