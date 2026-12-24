@@ -11,9 +11,9 @@ from sqlalchemy.orm import Session, selectinload
 from ..config import get_settings
 from ..deps import DB, CurrentUser, get_transaction, visible_account_ids
 from ..i18n import http_error, size_text
-from ..merchants import amazon, paypal
 from ..merchants.categorize import categorize_linked
 from ..merchants.common import FileTooLargeError, UnknownFormatError
+from ..merchants.kinds import KINDS, merchant_kind
 from ..merchants.matching import match
 from ..merchants.review import conflicting_link_ids, open_orders, search_transactions, suggested_links
 from ..merchants.store import store_export
@@ -46,10 +46,6 @@ from ..schemas import (
 )
 
 router = APIRouter(tags=["merchants"])
-
-DEFAULT_PATTERNS = {"amazon": "amazon|amzn", "paypal": "paypal"}
-DEFAULT_NAMES = {"amazon": "Amazon", "paypal": "PayPal"}
-PARSERS = {"amazon": amazon.parse_export, "paypal": paypal.parse_export}
 
 
 def _check_pattern(pattern: str) -> None:
@@ -136,12 +132,12 @@ def list_merchants(db: DB, user: CurrentUser):
 
 @router.post("/merchants", response_model=MerchantAccountOut, status_code=201)
 def create_merchant(data: MerchantAccountIn, db: DB, user: CurrentUser):
-    pattern = (data.match_pattern or DEFAULT_PATTERNS[data.kind]).strip()
+    pattern = (data.match_pattern or KINDS[data.kind].default_pattern).strip()
     _check_pattern(pattern)
     merchant = MerchantAccount(
         household_id=user.household_id,
         kind=data.kind,
-        name=(data.name or "").strip() or DEFAULT_NAMES[data.kind],
+        name=(data.name or "").strip() or KINDS[data.kind].default_name,
         match_pattern=pattern,
     )
     db.add(merchant)
@@ -179,7 +175,7 @@ def import_orders(merchant_id: int, db: DB, user: CurrentUser, file: Annotated[U
         raise _too_large(limit)
     try:
         # The upload is already spooled to a seekable temporary file; it is not read into memory as a whole
-        parsed = PARSERS.get(merchant.kind, amazon.parse_export)(file.file)
+        parsed = merchant_kind(merchant.kind).parse_export(file.file)
     except FileTooLargeError as e:
         raise _too_large(e.limit) from None
     except UnknownFormatError:
