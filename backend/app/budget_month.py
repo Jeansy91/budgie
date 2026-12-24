@@ -55,6 +55,9 @@ def first_of_next_month(d: date) -> date:
 def month_bounds(month: str) -> tuple[date, date]:
     try:
         year, mon = (int(x) for x in month.split("-"))
+        # Keeps the following month and the history before it within the range of `date`
+        if not 1900 <= year <= 9998:
+            raise ValueError
         start = date(year, mon, 1)
     except ValueError:
         raise http_error(status.HTTP_400_BAD_REQUEST, "transactions.bad_month") from None

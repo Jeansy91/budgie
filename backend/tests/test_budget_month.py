@@ -2,6 +2,8 @@
 
 from datetime import date
 
+import pytest
+
 from app.budget_month import first_of_next_month, in_month_end
 
 from .conftest import find_category
@@ -158,3 +160,16 @@ def test_category_decides(admin):
 def test_unknown_category_rejected(admin):
     r = admin.put("/api/budget-month/settings", json={"salary_category_ids": [99999]})
     assert r.status_code == 400
+
+
+@pytest.mark.parametrize("month", ["9999-12", "0001-01", "1899-12", "9999-01"])
+@pytest.mark.parametrize("path", ["/api/overview", "/api/transactions"])
+def test_month_out_of_range(admin, path, month):
+    r = admin.get(path, params={"month": month})
+    assert r.status_code == 400 and r.json()["detail"] == "Monat im Format JJJJ-MM angeben"
+
+
+@pytest.mark.parametrize("month", ["1900-01", "9998-12"])
+def test_month_range_limits(admin, month):
+    assert admin.get("/api/overview", params={"month": month, "history_months": 36}).status_code == 200
+    assert admin.get("/api/transactions", params={"month": month}).status_code == 200
