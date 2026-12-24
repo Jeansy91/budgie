@@ -187,6 +187,30 @@ def test_category_crud(admin):
     assert response.status_code == 204
 
 
+def test_overview_of_one_account(admin, sample_csv, no_ai):
+    upload(admin, sample_csv)
+    cash = admin.post(
+        "/api/transactions", json={"booking_date": "2026-11-05", "amount": "-12.50", "payee": "Markt"}
+    ).json()["account_id"]
+
+    nov = admin.get("/api/overview", params={"month": "2026-11", "account_id": cash}).json()
+    assert (nov["income"], nov["expenses"], nov["uncategorized_count"]) == ("0.00", "12.50", 1)
+    assert [c["amount"] for c in nov["expense_categories"]] == ["12.50"]
+    history = {h["month"]: (h["income"], h["expenses"]) for h in nov["history"]}
+    assert history["2026-11"] == ("0.00", "12.50")
+
+
+def test_transaction_account_filter(admin, sample_csv, no_ai):
+    upload(admin, sample_csv)
+    cash = admin.post(
+        "/api/transactions", json={"booking_date": "2026-11-05", "amount": "-12.50", "payee": "Markt"}
+    ).json()["account_id"]
+
+    page = admin.get("/api/transactions", params={"account_id": cash}).json()
+    assert page["total"] == 1 and [t["payee"] for t in page["items"]] == ["Markt"]
+    assert (page["sum_in"], page["sum_out"]) == ("0", "-12.50")
+
+
 def test_transaction_direction_filter(admin, sample_csv, no_ai):
     upload(admin, sample_csv)
 

@@ -8,6 +8,7 @@
 	import { onMount } from 'svelte';
 	import { confirmOrderLink, linkOrder, listMerchants, removeOrderLink, searchMerchantOrders, transactionOrders } from '#lib/api.ts';
 	import { Popover } from '#lib/ui/index.ts';
+	import { MERCHANT_KIND_INFO } from '#lib/merchants/kinds.ts';
 	import { orderSearchAmount, orderSectionTitleKey, showOrderSection, sortLinks } from '#lib/merchants/merchants.ts';
 	import { day, money } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
@@ -156,11 +157,7 @@
 					<p class="hint o-hint">{t('orders.suggestionHint')}</p>
 				{:else if l.method !== 'amount'}
 					<p class="hint o-hint">
-						{l.method === 'manual'
-							? t('orders.methodManual')
-							: o.merchant_kind === 'paypal'
-								? t('orders.methodReference')
-								: t('orders.methodNumber')}
+						{l.method === 'manual' ? t('orders.methodManual') : t(MERCHANT_KIND_INFO[o.merchant_kind].referenceHintKey)}
 					</p>
 				{/if}
 				{#if o.items.length}
@@ -173,7 +170,7 @@
 							</li>
 						{/each}
 					</ul>
-				{:else if o.merchant_kind !== 'paypal'}
+				{:else if MERCHANT_KIND_INFO[o.merchant_kind].listsItems}
 					<p class="hint o-hint">{t('orders.noItems')}</p>
 				{/if}
 				<div class="o-actions">

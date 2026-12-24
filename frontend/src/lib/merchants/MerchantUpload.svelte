@@ -4,9 +4,9 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { AMAZON_EXPORT_URL, PAYPAL_ACTIVITY_URL, createMerchant, importMerchantOrders } from '#lib/api.ts';
-	import { MERCHANT_NAMES } from '#lib/accounts/accounts.ts';
+	import { createMerchant, importMerchantOrders } from '#lib/api.ts';
 	import DropZone from '#lib/DropZone.svelte';
+	import { MERCHANT_KIND_INFO } from '#lib/merchants/kinds.ts';
 	import { importStats } from '#lib/merchants/merchants.ts';
 	import { MiddleTruncate, Modal } from '#lib/ui/index.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
@@ -27,7 +27,7 @@
 		onclose: () => void;
 	} = $props();
 
-	const exportUrl = $derived(kind === 'paypal' ? PAYPAL_ACTIVITY_URL : AMAZON_EXPORT_URL);
+	const info = $derived(MERCHANT_KIND_INFO[kind]);
 	let merchantId = $state(untrack(() => merchant?.id ?? null));
 	let busy = $state(false);
 	let error = $state('');
@@ -57,7 +57,7 @@
 <Modal
 	open
 	title={t(`${kind}.title`)}
-	subtitle={merchant && merchant.name !== MERCHANT_NAMES[kind] ? merchant.name : undefined}
+	subtitle={merchant && merchant.name !== info.name ? merchant.name : undefined}
 	width="36rem"
 	closable={!busy}
 	{onclose}
@@ -71,7 +71,7 @@
 				<li>{t(`${kind}.step2`)}</li>
 				<li>{t(`${kind}.step3`)}</li>
 			</ol>
-			<a class="ext" href={exportUrl} target="_blank" rel="noopener noreferrer">
+			<a class="ext" href={info.exportUrl} target="_blank" rel="noopener noreferrer">
 				{t(`${kind}.openLink`)}
 				<ExternalLink size={14} />
 			</a>

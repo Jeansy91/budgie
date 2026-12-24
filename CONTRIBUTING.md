@@ -81,6 +81,13 @@ To add one:
 4. Add examples with made-up data to `match.test.ts`, including names that must not match.
 5. If you add Font Awesome icons, list them in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+### Adding a merchant kind
+
+1. Add the parser in `backend/app/merchants/` and an entry in `KINDS` in `backend/app/merchants/kinds.py`.
+2. Add the kind to the `Literal` of `MerchantAccountIn` in `backend/app/schemas.py` and a `merchants.unknown_format.<kind>` message in `backend/app/i18n.py`.
+3. In the frontend, add it to `MerchantKind` in `lib/types.ts`, to `lib/merchants/kinds.ts` and to the icons in `MerchantSection.svelte`.
+4. Add its texts to `de.ts` and `en.ts`: the `<kind>` block of the upload dialog, `accountsPage.shops.count.<kind>`, `merchants.add.<kind>`, `review.<kind>` and `review.page.<kind>` (with `<kind>Intro`); `npm run check` reports missing ones.
+
 ### Commits and pull requests
 
 - Write commit messages in the [Conventional Commits](https://www.conventionalcommits.org) format (`feat:`, `fix:`, `chore:`, `refactor:`, `docs:`, …, with an optional scope) and in the imperative mood ("feat(import): add CSV import for …", not "Added …"), with a short summary line and an optional body explaining *why*.

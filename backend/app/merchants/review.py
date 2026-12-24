@@ -23,7 +23,8 @@ from ..models import (
     Transaction,
     TransactionOrderLink,
 )
-from .matching import CENT, booking_window, chargeable_amounts, compile_pattern, in_booking_window
+from .kinds import CENT
+from .matching import booking_window, chargeable_amounts, compile_pattern, in_booking_window
 
 MAX_OPEN_ORDERS = 200
 MAX_CANDIDATES = 8  # per order, closest booking date first

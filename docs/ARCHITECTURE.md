@@ -57,6 +57,19 @@ Categorization (rules → classifier → LLM)
 Overview: monthly totals per category, history, budget month
 ```
 
+## Code layout
+
+Backend (`backend/app`):
+
+- `routers/` hold the HTTP endpoints: parameters, access checks, HTTP errors and responses. Shared dependencies are in `deps.py`, request and response models in `schemas.py`.
+- The domain logic lives in modules next to them (`rules.py`, `splits.py`, `transfers.py`, `categories.py`, `budget_month.py`, ...) and in the packages `importers/`, `fints/`, `ai/`, `merchants/`, `receipts/` and `logos/`.
+- `assignment.py` is where the category fields of a transaction (assignment and suggestion) are set.
+- `ai/service.py` has the follow-up work of categorizing, such as `categorize_with_follow_up` and `retrain_after_commit`, which starts retraining and the language model only after the commit.
+- `reports.py` computes the figures of the monthly overview, `transaction_query.py` the filters and sums of the transaction list, and `serializers.py` builds responses that several routers return.
+- `merchants/kinds.py` describes what differs between the merchant kinds.
+
+Frontend (`frontend/src`): pages are in `routes/`. `lib/` is grouped by feature (`accounts/`, `transactions/`, `categories/`, `merchants/`, `payees/`, `brands/`, `settings/`), each with its components, pure helpers and their tests. `lib/ui/` holds the shared form components, `lib/i18n/` the texts, and `lib/api.ts` and `lib/types.ts` the API calls and types. `lib/merchants/kinds.ts` describes the merchant kinds for the UI.
+
 ## FinTS and banking
 
 - FinTS with PIN/TAN. Banks are found in a bundled directory (bank code → name, BIC, FinTS address), generated from the CC0 dataset `fints-institute-db` by `backend/scripts/build_bank_directory.py`; moved addresses are corrected at load time, and the official institute list can replace it (`BUDGIE_FINTS_INSTITUTES_FILE`).
@@ -125,7 +138,7 @@ Categories can be changed at any time in the UI. The default categories carry a 
 
 ## Merchant accounts and orders
 
-A bank statement only says "AMAZON PAYMENTS"; a merchant account adds what was actually bought. There are two kinds: Amazon (orders) and PayPal (payments, see [PayPal](#paypal)). Both use the same tables (`MerchantAccount`, `MerchantOrder`, `MerchantOrderItem`, `TransactionOrderLink`), the same store (`store_export`) and the same matching entry point; the parser is chosen by `MerchantAccount.kind`. Helpers shared by the parsers (number and date parsing, header normalization, delimiter and encoding detection) live in `app/merchants/common.py`.
+A bank statement only says "AMAZON PAYMENTS"; a merchant account adds what was actually bought. There are two kinds: Amazon (orders) and PayPal (payments, see [PayPal](#paypal)). Both use the same tables (`MerchantAccount`, `MerchantOrder`, `MerchantOrderItem`, `TransactionOrderLink`), the same store (`store_export`) and the same matching algorithm; what differs, such as the parser and the matching clues, is described per `MerchantAccount.kind` in `app/merchants/kinds.py`. Helpers shared by the parsers (number and date parsing, header normalization, delimiter and encoding detection) live in `app/merchants/common.py`.
 
 **Import.** The user requests their personal data from Amazon ("Request my data" → "Your Orders") and uploads the ZIP (or the order-history CSV inside it) to a merchant account. `app/merchants/amazon.py` reads the order-history files (`Retail.OrderHistory*.csv`, `Order History*.csv`), also from nested ZIPs, and optional refund files. Columns are mapped by header name, never by position, because Amazon changed the layout in February 2026 (alphabetically sorted columns, renamed headers). Delimiter, encoding, number formats (`12.99`, `1.234,56`) and date formats are detected. A simple generic CSV (order id, date, total, items) is accepted as well. Uploads of up to 2 GB (`max_merchant_upload_bytes`) are accepted; the archive is read from the spooled temporary file, not loaded into memory, and only the CSV files named above are decompressed. Those are read in memory; files above 50 MB are skipped, as is anything beyond 200 MB of CSV data per upload. Nested ZIPs are unpacked in chunks into temporary files that are removed right after reading, up to 2 GB in total. A CSV file uploaded on its own is limited to 50 MB. One CSV row is one line item; items are grouped into orders by order number. Importing the same or a newer export again updates orders by order number and replaces their items.
 
@@ -156,7 +169,7 @@ For payments funded by direct debit, the bank statement only says "PayPal Europe
 
 Payments with another status than completed are stored with their status; matching skips cancelled, denied, reversed and similar ones.
 
-**Matching.** Only transactions matching the account's pattern are considered. The windows are constants per merchant kind (`WINDOWS` in `matching.py`).
+**Matching.** Only transactions matching the account's pattern are considered. The booking windows are set per merchant kind (`booking_window` in `kinds.py`).
 
 1. *Bank reference or transaction code* (confirmed link): the order's bank reference or transaction code appears in payee or purpose, also with whitespace removed for wrapped purposes. A reference shared by several payments is ambiguous and ignored.
 2. *Amount and date* (suggestion): a debit equals the payment total to the cent and is booked between 1 day before and 10 days after the payment date. Payments funded from the PayPal balance or by card, cancelled payments and payments already covered by confirmed links are skipped; an unknown funding source is allowed. If several payments fit, those whose merchant name (words of 4+ letters, generic words like "GmbH" ignored) appears in the bank text win; then the closest date; a remaining tie gives no suggestion. The user confirms or rejects suggestions in the transaction details.

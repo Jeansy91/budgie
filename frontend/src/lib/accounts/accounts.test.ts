@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { groupAccountsByBank, memberNames, merchantRows, nextMerchantName, splitByConnection } from '#lib/accounts/accounts.ts';
-import type { Account, MerchantAccount, MerchantKind } from '#lib/types.ts';
+import { groupAccountsByBank, memberNames, splitByConnection } from '#lib/accounts/accounts.ts';
+import type { Account } from '#lib/types.ts';
 
 const acc = (id: number, name: string, bank: string): Account => ({
 	id,
@@ -58,39 +58,5 @@ describe('memberNames', () => {
 		];
 		expect(memberNames({ member_ids: [2] }, users)).toEqual(['Sam']);
 		expect(memberNames({ member_ids: [] }, users)).toEqual([]);
-	});
-});
-
-const merchant = (id: number, kind: MerchantKind, name: string): MerchantAccount => ({
-	id,
-	kind,
-	name,
-	match_pattern: kind,
-	orders_count: 0,
-	linked_count: 0,
-	suggested_count: 0,
-	last_import_at: null,
-	first_order_date: null,
-	last_order_date: null
-});
-
-describe('merchantRows', () => {
-	it('has a placeholder row for every kind without an account', () => {
-		expect(merchantRows([]).map((r) => [r.kind, r.merchant])).toEqual([
-			['amazon', null],
-			['paypal', null]
-		]);
-	});
-
-	it('has one row per account, grouped by kind', () => {
-		const rows = merchantRows([merchant(1, 'paypal', 'PayPal'), merchant(2, 'amazon', 'Amazon'), merchant(3, 'amazon', 'Amazon 2')]);
-		expect(rows.map((r) => r.merchant?.id)).toEqual([2, 3, 1]);
-	});
-});
-
-describe('nextMerchantName', () => {
-	it('counts up until the name is free', () => {
-		expect(nextMerchantName('amazon', [])).toBe('Amazon');
-		expect(nextMerchantName('amazon', [merchant(1, 'amazon', 'amazon'), merchant(2, 'amazon', 'Amazon 2')])).toBe('Amazon 3');
 	});
 });

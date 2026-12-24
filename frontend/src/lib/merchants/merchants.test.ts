@@ -9,6 +9,8 @@ import {
 	orderTitle,
 	orderSearchAmount,
 	orderSectionTitleKey,
+	merchantRows,
+	nextMerchantName,
 	previewOpenOrders,
 	reviewIsEmpty,
 	showOrderSection,
@@ -20,6 +22,8 @@ import {
 	withoutSuggestions
 } from '#lib/merchants/merchants.ts';
 import type {
+	MerchantAccount,
+	MerchantKind,
 	MerchantReview,
 	MerchantImportResult,
 	ReviewOpenOrder,
@@ -207,5 +211,39 @@ describe('unambiguousCount', () => {
 		expect(unambiguousCount({ suggestions: [suggestion(1), suggestion(2, true), suggestion(3, true), suggestion(4)] })).toBe(2);
 		expect(unambiguousCount({ suggestions: [suggestion(1, true)] })).toBe(0);
 		expect(unambiguousCount({ suggestions: [] })).toBe(0);
+	});
+});
+
+const merchant = (id: number, kind: MerchantKind, name: string): MerchantAccount => ({
+	id,
+	kind,
+	name,
+	match_pattern: kind,
+	orders_count: 0,
+	linked_count: 0,
+	suggested_count: 0,
+	last_import_at: null,
+	first_order_date: null,
+	last_order_date: null
+});
+
+describe('merchantRows', () => {
+	it('has a placeholder row for every kind without an account', () => {
+		expect(merchantRows([]).map((r) => [r.kind, r.merchant])).toEqual([
+			['amazon', null],
+			['paypal', null]
+		]);
+	});
+
+	it('has one row per account, grouped by kind', () => {
+		const rows = merchantRows([merchant(1, 'paypal', 'PayPal'), merchant(2, 'amazon', 'Amazon'), merchant(3, 'amazon', 'Amazon 2')]);
+		expect(rows.map((r) => r.merchant?.id)).toEqual([2, 3, 1]);
+	});
+});
+
+describe('nextMerchantName', () => {
+	it('counts up until the name is free', () => {
+		expect(nextMerchantName('amazon', [])).toBe('Amazon');
+		expect(nextMerchantName('amazon', [merchant(1, 'amazon', 'amazon'), merchant(2, 'amazon', 'Amazon 2')])).toBe('Amazon 3');
 	});
 });

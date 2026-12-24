@@ -4,7 +4,7 @@
 	import CsvImport from '#lib/accounts/csv/CsvImport.svelte';
 	import CsvTemplates from '#lib/accounts/csv/CsvTemplates.svelte';
 	import MerchantSection from '#lib/merchants/MerchantSection.svelte';
-	import { MERCHANT_KINDS, MERCHANT_NAMES } from '#lib/accounts/accounts.ts';
+	import { MERCHANT_KIND_INFO, MERCHANT_KINDS } from '#lib/merchants/kinds.ts';
 	import { loadNavCounts } from '#lib/navCounts.svelte.ts';
 	import { ActionMenu, type MenuItem } from '#lib/ui/index.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
@@ -61,7 +61,7 @@
 		{ label: t('accountsPage.addBank'), disabled: !canAddBank, onselect: () => bankSync?.openAdd() },
 		{ label: t('accountsPage.addCsv'), onselect: () => (csv = {}) },
 		...MERCHANT_KINDS.map((kind) => ({
-			label: MERCHANT_NAMES[kind],
+			label: MERCHANT_KIND_INFO[kind].name,
 			disabled: !merchantsReady,
 			onselect: () => shops?.add(kind)
 		})),
