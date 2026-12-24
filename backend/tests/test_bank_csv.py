@@ -9,6 +9,7 @@ import pytest
 from app.importers import bank_csv
 
 from .conftest import DATA
+from .test_transfers import IBAN_B, items, parsed, store
 
 CSV = DATA / "csv"
 IBAN = "DE89370400440532013000"
@@ -176,3 +177,18 @@ def test_invalid_mapping(admin):
 def test_formats_list(admin):
     ids = [f["id"] for f in admin.get("/api/imports/csv/formats").json()]
     assert ids[0] == "ing" and "sparkasse" in ids and "n26" in ids
+
+
+@pytest.mark.parametrize("existing_without_iban", [False, True])
+def test_import_detects_earlier_transfers_to_the_iban(admin, no_ai, existing_without_iban):
+    """The IBAN becomes known through the import: a new account, or one that had none."""
+    other = admin.post("/api/accounts", json={"name": "Tagesgeld", "iban": IBAN_B}).json()["id"]
+    store(other, parsed("Umbuchung", "-100.00", IBAN))
+    assert items(admin)["Umbuchung"]["category_source"] is None
+    form = {}
+    if existing_without_iban:
+        form["account_id"] = str(admin.post("/api/accounts", json={"name": "Giro"}).json()["id"])
+    r = upload(admin, "sparkasse_camt.csv", **form)
+    assert r.status_code == 201, r.text
+    assert r.json()["account_created"] is not existing_without_iban
+    assert items(admin)["Umbuchung"]["category_source"] == "transfer"

@@ -14,6 +14,7 @@ from ..importers.common import CsvError, ParsedStatement
 from ..importers.store import store_transactions
 from ..models import Account, CsvProfile, ImportBatch, User
 from ..schemas import CsvFormatOut, CsvMappingIn, CsvPreviewOut, CsvProfileOut, ImportOut
+from ..transfers import redetect
 
 router = APIRouter(prefix="/imports", tags=["imports"])
 
@@ -44,6 +45,8 @@ def _target_account(db: DB, user: User, statement: ParsedStatement, account_id: 
             )
         if statement.iban and not account.iban:
             account.iban = statement.iban
+            db.flush()
+            redetect(db, user.household_id)  # earlier transactions may point to this IBAN
         return account, False
     if not statement.iban:
         raise http_error(status.HTTP_400_BAD_REQUEST, "import.no_iban")
@@ -57,6 +60,7 @@ def _target_account(db: DB, user: User, statement: ParsedStatement, account_id: 
         name=statement.account_name or f"{bank} {statement.iban[-4:]}",
         bank=statement.bank or bank,
     )
+    redetect(db, user.household_id)  # earlier transactions may point to the new account
     return account, True
 
 
