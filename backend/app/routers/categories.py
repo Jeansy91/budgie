@@ -1,14 +1,13 @@
 from fastapi import APIRouter, status
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from .. import categories as tree
-from .. import splits
 from ..budget_month import recompute
 from ..deps import DB, CurrentUser, get_category
 from ..i18n import category_name, http_error
-from ..models import Category, Transaction
+from ..models import Category
 from ..schemas import CategoryIn, CategoryMerge, CategoryOut, CategoryPatch
 
 router = APIRouter(prefix="/categories", tags=["categories"])
@@ -106,14 +105,5 @@ def merge_category(category_id: int, data: CategoryMerge, db: DB, user: CurrentU
 @router.delete("/{category_id}", status_code=204)
 def delete_category(category_id: int, db: DB, user: CurrentUser):
     """Deletes the category with its subcategories and rules. Its transactions become uncategorized."""
-    category = get_category(db, user, category_id)
-    ids = [category.id, *(c.id for c in category.children)]
-    # Split transactions keep their other shares, so they are handled first
-    splits.release_categories(db, ids)
-    db.execute(
-        update(Transaction)
-        .where(Transaction.category_id.in_(ids))
-        .values(category_id=None, category_source=None, rule_id=None)
-    )
-    db.delete(category)
+    tree.remove(db, get_category(db, user, category_id))
     db.commit()

@@ -1,9 +1,9 @@
-"""Moving subcategories and merging categories.
+"""Moving, merging and deleting categories.
 
-Both operations keep what users have built up: transactions, rules and AI
+Moving and merging keep what users have built up: transactions, rules and AI
 suggestions stay assigned, and a category that counted as salary still does.
-Nothing here commits; the caller finishes with `apply_changes` and a commit, so
-everything happens in one database transaction.
+Nothing here commits, so everything happens in one database transaction; after
+`move` or `merge` the caller finishes with `apply_changes` and a commit.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from fastapi import status
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
+from . import splits
 from .ai import service as ai
 from .budget_month import recompute
 from .i18n import category_name, http_error
@@ -125,6 +126,32 @@ def merge(db: Session, source: Category, target: Category) -> None:
     # subcategories and rules. A plain DELETE, so the ORM does not cascade to loaded children.
     db.flush()
     db.execute(delete(Category).where(Category.id.in_(obsolete)))
+
+
+def remove(db: Session, category: Category) -> None:
+    """Deletes the category with its subcategories. Its transactions become uncategorized."""
+    household_id = category.household_id
+    ids = [category.id, *(c.id for c in category.children)]
+    salary = _SalaryCategories(db, household_id)
+    salary.ids.difference_update(ids)
+    salary.save()
+    # Split transactions keep their other shares, so they are handled first
+    splits.release_categories(db, ids)
+    db.execute(
+        update(Transaction)
+        .where(Transaction.category_id.in_(ids))
+        .values(category_id=None, category_source=None, rule_id=None, category_confidence=None)
+    )
+    # The foreign key would only clear the suggested category, not its confidence
+    db.execute(
+        update(Transaction)
+        .where(Transaction.suggested_category_id.in_(ids))
+        .values(suggested_category_id=None, suggestion_confidence=None)
+    )
+    db.delete(category)
+    db.flush()
+    db.expire_all()  # bulk-updated rows are stale
+    recompute(db, household_id)
 
 
 def apply_changes(db: Session, household_id: int) -> None:

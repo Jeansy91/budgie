@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.ai import service as ai
 from app.db import SessionLocal
-from app.models import Category, CategoryKind, Household, Transaction
+from app.models import BudgetSettings, Category, CategoryKind, CategorySource, Household, Transaction
 
 from .conftest import find_category
 from .test_transfers import IBAN_B, make_accounts, parsed, store
@@ -327,3 +327,74 @@ def test_move_with_rename_ignores_siblings_of_the_old_main_category(admin):
     r = admin.patch(f"/api/categories/{sub}", json={"name": "Strom", "parent_id": target})
     assert r.status_code == 200, r.text
     assert (r.json()["name"], r.json()["parent_id"]) == ("Strom", target)
+
+
+# --- Deleting --------------------------------------------------------------
+
+
+def delete(client, category_id: int) -> None:
+    r = client.delete(f"/api/categories/{category_id}")
+    assert r.status_code == 204, r.text
+
+
+def save_as_read(client) -> None:
+    """Saves the budget settings the way the UI does: with what it read."""
+    settings = client.get("/api/budget-month/settings").json()
+    r = client.put("/api/budget-month/settings", json=settings)
+    assert r.status_code == 200, r.text
+
+
+@pytest.mark.parametrize("delete_main", [False, True])
+def test_delete_salary_category(admin, account, delete_main):
+    salary = find_category(admin, "Einnahmen", "Gehalt")
+    other = find_category(admin, "Gesundheit")
+    set_salary(admin, salary, other)
+    store(account, parsed("Arbeitgeber", "3000.00", None, day=30))
+    assign(admin, "Arbeitgeber", salary)
+    assert txs(admin)["Arbeitgeber"]["budget_date"] == "2026-12-01"
+
+    delete(admin, find_category(admin, "Einnahmen") if delete_main else salary)
+
+    assert txs(admin)["Arbeitgeber"]["budget_date"] == "2026-11-30"
+    with SessionLocal() as db:
+        assert db.scalars(select(BudgetSettings.salary_category_ids)).one() == [other]
+    save_as_read(admin)
+
+
+def test_settings_report_only_existing_salary_categories(admin, account):
+    """Households that deleted a salary category earlier still have its ID stored."""
+    salary = find_category(admin, "Einnahmen", "Gehalt")
+    assert salary_ids(admin) == [salary]
+    with SessionLocal() as db:
+        foreign = Household(name="Andere")
+        db.add(foreign)
+        db.flush()
+        theirs = Category(household_id=foreign.id, name="Gehalt", kind=CategoryKind.income)
+        db.add(theirs)
+        db.flush()
+        settings = db.scalars(select(BudgetSettings).where(BudgetSettings.household_id != foreign.id)).one()
+        settings.salary_category_ids = [salary, theirs.id, 99999]
+        db.commit()
+    assert salary_ids(admin) == [salary]
+    save_as_read(admin)
+
+
+def test_delete_clears_confidences(admin, account):
+    gone = find_category(admin, "Gesundheit")
+    kept = find_category(admin, "Lebensmittel")
+    store(account, parsed("Sicher", "-1.00", None), parsed("Unsicher", "-2.00", None), parsed("Andere", "-3.00", None))
+    with SessionLocal() as db:
+        rows = {t.payee: t for t in db.scalars(select(Transaction))}
+        sure = rows["Sicher"]
+        sure.category_id, sure.category_source, sure.category_confidence = gone, CategorySource.model, 0.9
+        rows["Unsicher"].suggested_category_id, rows["Unsicher"].suggestion_confidence = gone, 0.4
+        rows["Andere"].suggested_category_id, rows["Andere"].suggestion_confidence = kept, 0.3
+        db.commit()
+
+    delete(admin, gone)
+
+    with SessionLocal() as db:
+        rows = {t.payee: t for t in db.scalars(select(Transaction))}
+        assert (rows["Sicher"].category_id, rows["Sicher"].category_confidence) == (None, None)
+        assert (rows["Unsicher"].suggested_category_id, rows["Unsicher"].suggestion_confidence) == (None, None)
+        assert (rows["Andere"].suggested_category_id, rows["Andere"].suggestion_confidence) == (kept, 0.3)
