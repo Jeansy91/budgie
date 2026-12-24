@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { api } from '#lib/api.ts';
-	import CategorySelect from '#lib/CategorySelect.svelte';
+	import CategorySelect from '#lib/categories/CategorySelect.svelte';
 	import { NumberInput, Select, Switch } from '#lib/ui/index.ts';
 	import { categoryLabels } from '#lib/format.ts';
 	import type { Category, Rule } from '#lib/types.ts';

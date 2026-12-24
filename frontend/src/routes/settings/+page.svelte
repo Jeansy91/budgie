@@ -8,11 +8,11 @@
 	import { api } from '#lib/api.ts';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { ActionMenu, Checkbox, Modal, PasswordInput, RadioGroup, Switch, SettingSubRow, type MenuItem } from '#lib/ui/index.ts';
-	import BudgetMonthSettings from '#lib/BudgetMonthSettings.svelte';
-	import TransferSettingsForm from '#lib/TransferSettings.svelte';
+	import BudgetMonthSettings from '#lib/settings/BudgetMonthSettings.svelte';
+	import TransferSettingsForm from '#lib/settings/TransferSettings.svelte';
 	import DayStepper from '#lib/DayStepper.svelte';
-	import { settingsSaver } from '#lib/settingsSaver.ts';
-	import { salarySummary } from '#lib/settingsSummary.ts';
+	import { settingsSaver } from '#lib/settings/settingsSaver.ts';
+	import { salarySummary } from '#lib/settings/settingsSummary.ts';
 	import { initials } from '#lib/colors.ts';
 	import { LOCALES, browserLocale, t, type Locale } from '#lib/i18n/index.svelte.ts';
 	import { loadNavCounts } from '#lib/navCounts.svelte.ts';

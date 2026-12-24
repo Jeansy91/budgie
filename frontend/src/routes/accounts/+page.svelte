@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { api, listMerchants } from '#lib/api.ts';
-	import BankSync from '#lib/BankSync.svelte';
-	import CsvImport from '#lib/CsvImport.svelte';
-	import CsvTemplates from '#lib/CsvTemplates.svelte';
-	import MerchantSection from '#lib/MerchantSection.svelte';
-	import { MERCHANT_KINDS, MERCHANT_NAMES } from '#lib/accounts.ts';
+	import BankSync from '#lib/accounts/bank/BankSync.svelte';
+	import CsvImport from '#lib/accounts/csv/CsvImport.svelte';
+	import CsvTemplates from '#lib/accounts/csv/CsvTemplates.svelte';
+	import MerchantSection from '#lib/merchants/MerchantSection.svelte';
+	import { MERCHANT_KINDS, MERCHANT_NAMES } from '#lib/accounts/accounts.ts';
 	import { loadNavCounts } from '#lib/navCounts.svelte.ts';
 	import { ActionMenu, type MenuItem } from '#lib/ui/index.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';

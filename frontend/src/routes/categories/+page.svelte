@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { api } from '#lib/api.ts';
-	import { findCategory, mergeOptions, moveOptions } from '#lib/categories.ts';
-	import CategoryDialog from '#lib/CategoryDialog.svelte';
+	import { findCategory, mergeOptions, moveOptions } from '#lib/categories/categories.ts';
+	import CategoryDialog from '#lib/categories/CategoryDialog.svelte';
 	import type { Category, Kind } from '#lib/types.ts';
 	import { colorFor } from '#lib/colors.ts';
 	import { ActionMenu, RadioGroup, Select, type MenuItem } from '#lib/ui/index.ts';

@@ -14,8 +14,8 @@
 	import Settings from '@lucide/svelte/icons/settings';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import { loadNavCounts, navCounts } from '#lib/navCounts.svelte.ts';
-	import { clearPayeeLogos, loadPayeeLogos } from '#lib/payeeLogos.svelte.ts';
-	import { isUnder } from '#lib/settingsStatus.ts';
+	import { clearPayeeLogos, loadPayeeLogos } from '#lib/payees/payeeLogos.svelte.ts';
+	import { isUnder } from '#lib/paths.ts';
 
 	let { data, children } = $props();
 
