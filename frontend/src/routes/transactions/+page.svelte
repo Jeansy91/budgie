@@ -2,7 +2,7 @@
 	import { flushSync } from 'svelte';
 	import { page } from '$app/state';
 	import { goto, pushState } from '$app/navigation';
-	import { api } from '#lib/api.ts';
+	import { listAccounts, listCategories, listTransactions, updateTransaction } from '#lib/api.ts';
 	import CategorySelect from '#lib/categories/CategorySelect.svelte';
 	import BudgetMonthMenu from '#lib/transactions/BudgetMonthMenu.svelte';
 	import SplitChip from '#lib/transactions/SplitChip.svelte';
@@ -86,8 +86,8 @@
 		return out;
 	});
 
-	api<Category[]>('/categories').then((c) => (categories = c));
-	const loadAccounts = () => api<Account[]>('/accounts').then((a) => (accounts = a));
+	listCategories().then((c) => (categories = c));
+	const loadAccounts = () => listAccounts().then((a) => (accounts = a));
 	loadAccounts();
 
 	let accountOptions = $derived<SelectOption<string>[]>([
@@ -171,9 +171,7 @@
 	async function load(append = false) {
 		const request = append ? newestRequest : ++newestRequest;
 		try {
-			const res = await api<{ items: Transaction[]; total: number; sum_in: string; sum_out: string }>('/transactions', {
-				params: { ...filters(), limit: PAGE, offset: append ? items.length : 0 }
-			});
+			const res = await listTransactions({ ...filters(), limit: PAGE, offset: append ? items.length : 0 });
 			if (request !== newestRequest) return;
 			items = append ? [...items, ...res.items] : res.items;
 			total = res.total;
@@ -196,10 +194,7 @@
 
 	async function setCategory(tx: Transaction, category_id: number | null) {
 		try {
-			const res = await api<{ transaction: Transaction }>(`/transactions/${tx.id}`, {
-				method: 'PATCH',
-				body: { category_id }
-			});
+			const res = await updateTransaction(tx.id, { category_id });
 			Object.assign(tx, res.transaction);
 		} catch (e) {
 			error = (e as Error).message;

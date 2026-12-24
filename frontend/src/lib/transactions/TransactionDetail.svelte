@@ -11,12 +11,14 @@
 	import {
 		api,
 		confirmOrderLink,
+		createRule,
 		linkOrder,
 		listMerchants,
 		removeOrderLink,
 		removeSplits,
 		searchMerchantOrders,
-		transactionOrders
+		transactionOrders,
+		updateTransaction
 	} from '#lib/api.ts';
 	import CategorySelect from '#lib/categories/CategorySelect.svelte';
 	import { fieldLabel, fieldOptions, matchLabel, matchOptions, ruleMatches } from '#lib/categories/rules.ts';
@@ -134,7 +136,7 @@
 	async function patch(body: Record<string, unknown>) {
 		if (!tx) return;
 		try {
-			const res = await api<{ transaction: Transaction }>(`/transactions/${tx.id}`, { method: 'PATCH', body });
+			const res = await updateTransaction(tx.id, body);
 			Object.assign(tx, res.transaction);
 			if (res.transaction.category_source !== 'rule') tx.rule = null;
 			onchange?.(res.transaction);
@@ -292,16 +294,12 @@
 
 	let ruleMatchesThis = $derived(tx ? ruleMatches(rule, tx) : false);
 
-	async function createRule(e: SubmitEvent) {
+	async function submitRule(e: SubmitEvent) {
 		e.preventDefault();
 		if (!tx || rule.category_id === null) return;
 		try {
 			const { apply, ...body } = rule;
-			const created = await api<Rule>('/rules', {
-				method: 'POST',
-				body,
-				params: { apply: apply ? undefined : 'false' }
-			});
+			const created = await createRule(body, { apply: apply ? undefined : 'false' });
 			ruleOpen = false;
 			notice = apply ? t('rules.created', { count: created.match_count }) : t('detail.ruleCreatedLater');
 			error = '';
@@ -824,7 +822,7 @@
 						</button>
 					{:else}
 						<h3>{t('detail.newRule')}</h3>
-						<form class="rule" onsubmit={createRule}>
+						<form class="rule" onsubmit={submitRule}>
 							<div class="rule-row">
 								<div class="field">
 									{t('rules.fieldLabel')}

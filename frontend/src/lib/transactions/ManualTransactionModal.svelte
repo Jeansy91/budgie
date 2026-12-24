@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { api } from '#lib/api.ts';
+	import { api, updateTransaction } from '#lib/api.ts';
 	import { parseAmount } from '#lib/amount.ts';
 	import { editableCategory } from '#lib/transactions/splits.ts';
 	import CategorySelect from '#lib/categories/CategorySelect.svelte';
@@ -122,7 +122,7 @@
 			if (initial) {
 				const body = changes(signed, initial);
 				if (!Object.keys(body).length) return onclose();
-				const res = await api<{ transaction: Transaction }>(`/transactions/${initial.id}`, { method: 'PATCH', body });
+				const res = await updateTransaction(initial.id, body);
 				onsaved(res.transaction);
 			} else {
 				const body = {

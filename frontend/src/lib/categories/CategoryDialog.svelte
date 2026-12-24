@@ -3,7 +3,7 @@
 	Mount it for one action; it stays open on API errors.
 -->
 <script lang="ts">
-	import { api } from '#lib/api.ts';
+	import { api, updateCategory } from '#lib/api.ts';
 	import { findCategory, findNameConflict, kindChange, mergeOptions, mergeOverlap, moveOptions } from '#lib/categories/categories.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import Modal from '#lib/ui/Modal.svelte';
@@ -49,7 +49,7 @@
 		error = '';
 		try {
 			if (merging) await api(`/categories/${source.id}/merge`, { method: 'POST', body: { target_id: resultId } });
-			else await api(`/categories/${source.id}`, { method: 'PATCH', body: { parent_id: targetId } });
+			else await updateCategory(source.id, { parent_id: targetId });
 			await ondone(resultId);
 		} catch (err) {
 			error = (err as Error).message;

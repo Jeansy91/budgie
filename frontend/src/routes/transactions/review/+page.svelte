@@ -5,7 +5,16 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { pushState } from '$app/navigation';
-	import { api, confirmOrderLink, getMerchantReview, listMerchants, removeOrderLink } from '#lib/api.ts';
+	import {
+		confirmOrderLink,
+		getMerchantReview,
+		listAccounts,
+		listCategories,
+		listMerchants,
+		listTransactions,
+		removeOrderLink,
+		updateTransaction
+	} from '#lib/api.ts';
 	import CategorySelect from '#lib/categories/CategorySelect.svelte';
 	import SplitChip from '#lib/transactions/SplitChip.svelte';
 	import TransactionDetail from '#lib/transactions/TransactionDetail.svelte';
@@ -61,9 +70,7 @@
 
 	async function loadSection(section: Section, key: 'unsure' | 'open') {
 		const mine = ++latest[key];
-		const res = await api<{ items: Transaction[]; total: number }>('/transactions', {
-			params: { ...section.filter, limit: Math.min(section.limit, MAX) }
-		});
+		const res = await listTransactions({ ...section.filter, limit: Math.min(section.limit, MAX) });
 		if (mine !== latest[key]) return;
 		section.items = res.items;
 		section.total = res.total;
@@ -95,8 +102,8 @@
 	}
 
 	run(
-		api<Category[]>('/categories').then((c) => (categories = c)),
-		api<Account[]>('/accounts').then((a) => (accounts = a))
+		listCategories().then((c) => (categories = c)),
+		listAccounts().then((a) => (accounts = a))
 	);
 	loadAll().then(() => (loaded = true));
 
@@ -130,7 +137,7 @@
 	async function setCategory(tx: Transaction, category_id: number | null) {
 		// "No category" on a booking that has none changes nothing
 		if (category_id === null && tx.category_id === null && tx.suggested_category_id === null) return;
-		if (!(await act(`t${tx.id}`, () => api(`/transactions/${tx.id}`, { method: 'PATCH', body: { category_id } })))) return;
+		if (!(await act(`t${tx.id}`, () => updateTransaction(tx.id, { category_id })))) return;
 		drop(unsure, tx.id);
 		drop(open, tx.id);
 		loadNavCounts();

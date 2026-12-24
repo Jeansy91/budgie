@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api } from '#lib/api.ts';
+	import { getTransferSettings, saveTransferSettings } from '#lib/api.ts';
 	import { Modal } from '#lib/ui/index.ts';
 	import { iban as formatIban } from '#lib/format.ts';
 	import type { TransferSettings } from '#lib/types.ts';
@@ -19,7 +19,7 @@
 	let error = $state('');
 	let saving = $state(false);
 
-	api<TransferSettings>('/transfers/settings')
+	getTransferSettings()
 		.then((settings) => (s = settings))
 		.catch((e) => (error = e.message));
 
@@ -38,7 +38,7 @@
 		saving = true;
 		try {
 			const body = { auto_detect: s.auto_detect, extra_accounts: s.extra_accounts };
-			onsaved(await api<TransferSettings>('/transfers/settings', { method: 'PUT', body }));
+			onsaved(await saveTransferSettings(body));
 			onclose();
 		} catch (e) {
 			error = (e as Error).message;

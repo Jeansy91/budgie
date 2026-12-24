@@ -4,7 +4,7 @@
 	import BankPicker from '#lib/accounts/bank/BankPicker.svelte';
 	import { groupAccountsByBank, splitByConnection } from '#lib/accounts/accounts.ts';
 	import { onDestroy } from 'svelte';
-	import { api } from '#lib/api.ts';
+	import { api, listConnections, updateConnection } from '#lib/api.ts';
 	import { day, timeOrDateTime } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { summarizeSync } from '#lib/accounts/bank/syncSummary.ts';
@@ -102,7 +102,7 @@
 	async function load() {
 		status = await api<FintsStatus>('/fints/status');
 		canAdd = status.enabled;
-		connections = await api<BankConnection[]>('/fints/connections');
+		connections = await listConnections();
 	}
 	load()
 		.catch((e) => (error = (e as Error).message))
@@ -177,7 +177,7 @@
 		if (!tanFor) return;
 		modalError = '';
 		try {
-			await api(`/fints/connections/${tanFor.id}`, { method: 'PATCH', body: { reset_tan_mechanism: true } });
+			await updateConnection(tanFor.id, { reset_tan_mechanism: true });
 			tanFor = null;
 			await load();
 		} catch (err) {
@@ -309,7 +309,7 @@
 	async function patchAuto(c: BankConnection, body: Record<string, unknown>) {
 		modalError = '';
 		try {
-			await api(`/fints/connections/${c.id}`, { method: 'PATCH', body });
+			await updateConnection(c.id, body);
 			autoFor = null;
 			await load();
 		} catch (err) {

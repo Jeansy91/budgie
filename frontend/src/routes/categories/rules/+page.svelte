@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api } from '#lib/api.ts';
+	import { api, createRule, listCategories, listRules } from '#lib/api.ts';
 	import CategorySelect from '#lib/categories/CategorySelect.svelte';
 	import { fieldLabel, fieldOptions, matchLabel, matchOptions } from '#lib/categories/rules.ts';
 	import { NumberInput, Select, Switch } from '#lib/ui/index.ts';
@@ -40,15 +40,15 @@
 		} catch (e) {
 			error = (e as Error).message;
 		}
-		rules = await api<Rule[]>('/rules');
+		rules = await listRules();
 	}
-	api<Category[]>('/categories').then((c) => (categories = c));
+	listCategories().then((c) => (categories = c));
 	run(async () => {});
 
 	const create = (e: SubmitEvent) => {
 		e.preventDefault();
 		run(async () => {
-			const r = await api<Rule>('/rules', { method: 'POST', body: draft });
+			const r = await createRule(draft);
 			notice = t('rules.created', { count: r.match_count });
 			draft.pattern = '';
 		});

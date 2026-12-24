@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { api } from '#lib/api.ts';
+	import { api, listAccounts, listCategories } from '#lib/api.ts';
 	import { Select, type SelectOption } from '#lib/ui/index.ts';
 	import { colorFor } from '#lib/colors.ts';
 	import { currentMonth, money, monthLabel, monthShortLabel, percent, shiftMonth } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import type { Account, Category, CategorySum, Overview } from '#lib/types.ts';
+	import type { Account, CategorySum, Overview } from '#lib/types.ts';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -27,8 +27,8 @@
 	let error = $state('');
 	let open = $state<Record<string, boolean>>({});
 
-	api<Account[]>('/accounts').then((a) => (accounts = a));
-	api<Category[]>('/categories').then((tree) => (categoryIndex = new Map(tree.map((c, i) => [c.id, i]))));
+	listAccounts().then((a) => (accounts = a));
+	listCategories().then((tree) => (categoryIndex = new Map(tree.map((c, i) => [c.id, i]))));
 
 	$effect(() => {
 		const m = month;

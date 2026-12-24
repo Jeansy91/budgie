@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api } from '#lib/api.ts';
+	import { getBudgetSettings, listCategories, saveBudgetSettings } from '#lib/api.ts';
 	import type { BudgetSettings, Category } from '#lib/types.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { Modal } from '#lib/ui/index.ts';
@@ -23,7 +23,7 @@
 	// Income categories (main and subcategories) to choose from
 	let incomeCategories = $derived(categories.filter((c) => c.kind === 'income'));
 
-	Promise.all([api<BudgetSettings>('/budget-month/settings'), api<Category[]>('/categories')])
+	Promise.all([getBudgetSettings(), listCategories()])
 		.then(([settings, tree]) => {
 			s = settings;
 			categories = tree;
@@ -49,7 +49,7 @@
 		saving = true;
 		try {
 			const { shifted_count, ...body } = s;
-			onsaved(await api<BudgetSettings>('/budget-month/settings', { method: 'PUT', body }));
+			onsaved(await saveBudgetSettings(body));
 			onclose();
 		} catch (e) {
 			error = (e as Error).message;

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api } from '#lib/api.ts';
+	import { updateTransaction } from '#lib/api.ts';
 	import { monthLabel, shiftMonth } from '#lib/format.ts';
 	import type { Transaction } from '#lib/types.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
@@ -30,10 +30,7 @@
 		open = false;
 		if (value === current) return;
 		try {
-			const res = await api<{ transaction: Transaction }>(`/transactions/${tx.id}`, {
-				method: 'PATCH',
-				body: { budget_shift: value }
-			});
+			const res = await updateTransaction(tx.id, { budget_shift: value });
 			onchange?.(res.transaction);
 		} catch (e) {
 			onerror?.((e as Error).message);

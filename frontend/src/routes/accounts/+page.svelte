@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api, listMerchants } from '#lib/api.ts';
+	import { listAccounts, listMerchants, listUsers } from '#lib/api.ts';
 	import BankSync from '#lib/accounts/bank/BankSync.svelte';
 	import CsvImport from '#lib/accounts/csv/CsvImport.svelte';
 	import CsvTemplates from '#lib/accounts/csv/CsvTemplates.svelte';
@@ -20,7 +20,7 @@
 
 	async function loadAccounts() {
 		try {
-			accounts = await api<Account[]>('/accounts');
+			accounts = await listAccounts();
 			accountsReady = true;
 			error = '';
 		} catch (e) {
@@ -38,7 +38,7 @@
 	loadAccounts();
 	loadMerchants();
 	// Only feeds the names behind "Private": the page works without
-	api<User[]>('/users')
+	listUsers()
 		.then((u) => (users = u))
 		.catch(() => {});
 
