@@ -24,7 +24,8 @@ function texts(field: Rule['field'], tx: Pick<Transaction, 'payee' | 'purpose' |
 	return [tx.payee, tx.purpose];
 }
 
-const normalizeText = (s: string) => s.split(/\s+/).filter(Boolean).join(' ').toLocaleLowerCase('de');
+// Like casefold() in the backend, "ß" and "ẞ" equal "ss"
+const normalizeText = (s: string) => s.split(/\s+/).filter(Boolean).join(' ').toLocaleLowerCase('de').replaceAll('ß', 'ss');
 
 /**
  * Same matching as the backend (app/rules.py), for a live hint.
