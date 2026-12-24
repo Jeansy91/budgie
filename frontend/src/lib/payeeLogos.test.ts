@@ -57,6 +57,9 @@ describe('suggestPattern', () => {
 		['Musterbank S.a.r.l. et Cie S.C.A', 'musterbank'],
 		['BEISPIEL 4711 MUSTERSTADT', 'beispiel'],
 		['AG Beispiel', 'beispiel'],
+		['VISA BÄCKEREI BEISPIEL 4711', 'baeckerei beispiel'],
+		['EC-Karte Beispiel GmbH', 'beispiel'],
+		['VISA X', 'visa x'],
 		['1und1 Mustertarif', '1und1 mustertarif'],
 		['X GmbH', 'x gmbh'],
 		['', '']
@@ -65,7 +68,7 @@ describe('suggestPattern', () => {
 	});
 
 	it('always matches the name it came from', () => {
-		for (const [name] of cases) {
+		for (const [name] of [...cases, ['VISA & Beispiel'], ['V-PAY Mu\u0308ller']]) {
 			const pattern = suggestPattern(name);
 			if (pattern.length >= 2) expect(checkPattern(tx(name), pattern, []).matches, name).toBe(true);
 		}

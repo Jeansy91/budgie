@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ICONS, type BrandId } from './icons';
-import { BRAND_RULES, brandFor, normalize, txBrand } from './match';
+import { BRAND_RULES, brandFor, normalize, txBrand, withoutCardPrefixes } from './match';
 
 describe('normalize', () => {
 	it('spells out umlauts, "&" and "+" and drops punctuation and diacritics', () => {
@@ -209,6 +209,59 @@ describe('brandFor', () => {
 		expect(brandFor(name)).toBeNull();
 	});
 
+	it.each<[string, BrandId]>([
+		['VISA DM DROGERIE SAGT DANKE', 'dm'],
+		['VISA DM Beispielstadt', 'dm'],
+		['VISA ZARA BERLIN', 'zara'],
+		['VISA NETTO MARKEN-DISCOU', 'netto'],
+		['VISA NETTO BEISPIELSTADT', 'netto'],
+		['Mastercard PENNY BEISPIELSTADT', 'penny'],
+		['EC-Karte ROSSMANN BEISPIEL', 'rossmann'],
+		['V-PAY SATURN BEISPIELSTADT', 'saturn'],
+		['VISA Debitkarte SHELL BEISPIEL', 'shell'],
+		['girocard H&M HAMBURG', 'hm'],
+		['Kartenzahlung C&A BEISPIELSTADT', 'canda'],
+		['VISA UBER PENDING', 'uber'],
+		['VISA MCDONALD BEISPIELSTADT', 'mcdonalds'],
+		['MC DONALDS 123', 'mcdonalds'],
+		['BURGERKING BEISPIELSTADT', 'burgerking'],
+		['dm drogerie', 'dm'],
+		['GOOGLE *Google One', 'google'],
+		['www.bahn.de', 'deutschebahn'],
+		['Telekom', 'telekom'],
+		// Not relaxed to Zara: a payment service is named too
+		['VISA PAYPAL ZARA KHAN MODE', 'paypal']
+	])('recognizes the card payment or short form %s', (name, brand) => {
+		expect(brandFor(name)).toBe(brand);
+	});
+
+	it.each([
+		'DM Beispielstadt',
+		'Lastschrift ZARA Khan',
+		'SumUp *Penny Schmidt',
+		'VISA SUMUP PENNY SCHMIDT',
+		'VISA ZETTLE NIKE MEYER',
+		'Karte Penny Schmidt',
+		'VISA OTTO MUELLER',
+		'VISA MUELLER BEISPIELSTADT',
+		'VISA BOSCH BEISPIELSTADT',
+		'VISA MANGO THAI',
+		'VISA NETTO DEUTSCHLAND',
+		'VISA GLOBUS REISEN',
+		'VISA BAUHAUS MUSEUM',
+		'VISA JET SKI BEISPIELSEE',
+		'VISA PENNY LANE PUB',
+		'VISA THALIA THEATER',
+		'VISA HERMES PARIS',
+		'VISA LIME BAR',
+		'VISA MILES AND MORE',
+		'VISA ZARATHUSTRA',
+		'John McDonald',
+		'VISA DEBITKARTE'
+	])('leaves "%s" alone', (name) => {
+		expect(brandFor(name)).toBeNull();
+	});
+
 	it('has exactly one rule per icon', () => {
 		expect(Object.keys(BRAND_RULES).sort()).toEqual(Object.keys(ICONS).sort());
 	});
@@ -238,6 +291,7 @@ describe('txBrand', () => {
 		linked_merchant: null,
 		payee: '',
 		booking_text: '',
+		purpose: '',
 		...values
 	});
 	const paypal = 'PayPal Europe S.a.r.l.';
@@ -259,5 +313,47 @@ describe('txBrand', () => {
 		expect(txBrand(tx({ payee: paypal }))).toBe('paypal');
 		expect(txBrand(tx({ booking_text: 'LIDL' }))).toBe('lidl');
 		expect(txBrand(tx({ payee: 'Example Payee', booking_text: 'LIDL' }))).toBeNull();
+	});
+
+	it.each<[string, string, BrandId | null]>([
+		[paypal, '1000 PP.1234.PP . Zalando, Ihr Einkauf bei Zalando SE', 'zalando'],
+		[paypal, 'Ihr Einkauf bei ZARA Deutschland', 'zara'],
+		[paypal, 'Your purchase at Spotify AB', 'spotify'],
+		['Klarna Bank AB', 'Einkauf bei MediaMarkt', 'mediamarkt'],
+		['Stripe Musterladen', 'Ihr Einkauf bei Netflix', 'netflix'],
+		[paypal, 'Ihr Einkauf bei Beispielladen', 'paypal'],
+		[paypal, 'Ihr Einkauf bei Penny Schmidt', 'paypal'],
+		[paypal, 'Ihr Einkauf bei eins zwei drei vier fuenf sechs Netflix', 'paypal'],
+		[paypal, 'Danke fuer Netflix', 'paypal'],
+		['', 'REWE SAGT DANKE', 'rewe'],
+		['VISA', 'LIDL 4711', 'lidl'],
+		['Kartenzahlung', 'ALDI SUED', 'aldiSued'],
+		['VISA Debitkarte', 'Penny Schmidt', null],
+		['Kartenzahlung', 'OTTO', null],
+		['Anna Beispiel', 'Danke für Netflix', null],
+		['Anna Beispiel', 'Ihr Einkauf bei Netflix', null],
+		['REWE', 'Netflix', 'rewe']
+	])('reads payee %j with purpose %j as %s', (payee, purpose, brand) => {
+		expect(txBrand(tx({ payee, purpose }))).toBe(brand);
+	});
+
+	it('never reads the purpose if the real merchant is known', () => {
+		expect(txBrand(tx({ linked_merchant: 'Example Bike Shop', payee: paypal, purpose: 'Ihr Einkauf bei Netflix' }))).toBeNull();
+	});
+});
+
+describe('withoutCardPrefixes', () => {
+	it.each([
+		['VISA BÄCKEREI Beispiel', 'BÄCKEREI Beispiel'],
+		['EC-Karte Müller', 'Müller'],
+		['V PAY Beispiel', 'Beispiel'],
+		['VISA', 'VISA'],
+		['VISA DEBITKARTE', 'DEBITKARTE'],
+		['Lastschrift Beispiel', 'Lastschrift Beispiel'],
+		['Karte Beispiel', 'Karte Beispiel'],
+		['Visavis Beispiel', 'Visavis Beispiel'],
+		['', '']
+	])('turns %j into %j', (name, expected) => {
+		expect(withoutCardPrefixes(name)).toBe(expected);
 	});
 });

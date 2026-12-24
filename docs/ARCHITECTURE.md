@@ -195,7 +195,7 @@ Payments with another status than completed are stored with their status; matchi
 
 ## Payee logos
 
-The frontend recognizes well-known companies by the name of a transaction and shows their logo (`frontend/src/lib/brands`). Matching happens in the browser on whole words only (`match.ts`): a custom name wins, then the real merchant behind a payment service, then the payee. The icons are generated into the bundle (`icons.ts`), so nothing is requested from third parties at runtime.
+The frontend recognizes well-known companies by the name of a transaction and shows their logo (`frontend/src/lib/brands`). Matching happens in the browser on whole words only (`match.ts`): a custom name wins, then the real merchant behind a payment service, then the payee. Behind a card prefix ("VISA ...") the name is a merchant, so some ambiguous brand names count there without a legal form or number. The purpose is free text and only read where a payment service names the merchant in it ("Ihr Einkauf bei ...") or the payee names nobody. The icons are generated into the bundle (`icons.ts`), so nothing is requested from third parties at runtime.
 
 ### Own logos
 

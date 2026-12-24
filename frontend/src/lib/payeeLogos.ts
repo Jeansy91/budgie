@@ -3,7 +3,7 @@
  * for a new one. A pattern is a normalized phrase (see normalize() in brands/match.ts) that has to
  * occur in the name as whole words.
  */
-import { normalize } from './brands/match';
+import { normalize, withoutCardPrefixes } from './brands/match';
 import { txName } from './merchants';
 import type { PayeeLogo, Transaction } from './types';
 
@@ -72,12 +72,13 @@ const startsLegalForm = (words: string[], at: number) => LEGAL_FORMS.some((form)
 
 /**
  * A short pattern for a name: it ends before the first legal form or number ("Beispiel GmbH & Co. KG"
- * and "Beispiel 4711 Berlin" give "beispiel"). The result is always a part of the normalized name,
- * so it matches that name.
+ * and "Beispiel 4711 Berlin" give "beispiel"). Leading card prefixes are left out, so that the logo
+ * of a card payment also fits direct debits. The result is always a part of the normalized name, so
+ * it matches that name.
  */
 export function suggestPattern(name: string): string {
 	const full = normalize(name);
-	const words = full.split(' ');
+	const words = normalize(withoutCardPrefixes(name)).split(' ');
 	let start = 0;
 	while (start < words.length - 1 && startsLegalForm(words, start)) start++;
 	let end = start + 1;

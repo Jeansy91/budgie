@@ -8,7 +8,7 @@
 	import PayeeAvatar from './PayeeAvatar.svelte';
 	import type { Transaction } from './types';
 
-	let { tx }: { tx: Pick<Transaction, 'custom_name' | 'linked_merchant' | 'payee' | 'booking_text'> } = $props();
+	let { tx }: { tx: Pick<Transaction, 'custom_name' | 'linked_merchant' | 'payee' | 'booking_text' | 'purpose'> } = $props();
 
 	let editing = $state(false);
 </script>

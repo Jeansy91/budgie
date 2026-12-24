@@ -1,3 +1,4 @@
+import { withoutCardPrefixes } from './brands/match';
 import type {
 	MerchantImportResult,
 	MerchantOrder,
@@ -64,9 +65,9 @@ export function showsViaMerchant(tx: Pick<Transaction, 'custom_name' | 'linked_m
 	return !tx.custom_name && Boolean(tx.linked_merchant);
 }
 
-/** Name for the avatar: the real merchant, not "PayPal Europe S.a.r.l." */
+/** Name for the avatar: the real merchant, not "PayPal Europe S.a.r.l.", and not "VISA" */
 export function avatarName(tx: Pick<Transaction, 'linked_merchant' | 'payee' | 'booking_text'>): string {
-	return tx.linked_merchant || tx.payee || tx.booking_text;
+	return withoutCardPrefixes(tx.linked_merchant || tx.payee || tx.booking_text);
 }
 
 /** Real merchant of the confirmed links of a transaction (the first one if there are several). */

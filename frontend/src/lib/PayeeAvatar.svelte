@@ -15,7 +15,7 @@
 		tx,
 		large = false
 	}: {
-		tx: Pick<Transaction, 'custom_name' | 'linked_merchant' | 'payee' | 'booking_text'>;
+		tx: Pick<Transaction, 'custom_name' | 'linked_merchant' | 'payee' | 'booking_text' | 'purpose'>;
 		/** Slightly bigger tile of the detail panel */
 		large?: boolean;
 	} = $props();
