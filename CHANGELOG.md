@@ -30,6 +30,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Changing the kind (expense, income, transfer) of a main category now recomputes the budget month of the transactions.
+- Importing a CSV file for a new account now also marks earlier transactions of other accounts to or from it as transfers, like a bank sync does.
+- Deleting a salary category no longer blocks saving the budget month settings, and the budget month of its transactions is recomputed.
+- `%`, `_` and backslashes in search texts are found literally instead of acting as wildcards.
+- The app switches to the new month at midnight local time instead of UTC.
+- Rules: the hint whether a rule matches treats "ß" and "ss" as equal like the rules themselves, the suggested text follows the chosen field every time the form is opened, and the rules list is laid out correctly on phones in English.
+- A bank sync that waits too long for a choice of the TAN method reports this in the chosen language, and a reopened sync dialog no longer shows the previous sync.
+- An order search started for one transaction no longer shows its results on the next one.
+- Months outside the supported range (years 1900 to 9998) are rejected with a clear error instead of a server error.
 - Large merchant exports such as Amazon's original "Your Orders.zip" no longer fail with "The file is too large". Amazon and PayPal imports accept files up to 2 GB without loading the archive into memory; bank CSV uploads keep the 10 MB limit. The message now names the limit.
 
 ## [0.4.0] - 2026-12-16

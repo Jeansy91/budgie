@@ -18,6 +18,9 @@ def _out(db: DB, household_id: int) -> BudgetSettingsOut:
         .where(Account.household_id == household_id, Transaction.budget_date != Transaction.booking_date)
     )
     out = BudgetSettingsOut.model_validate(settings)
+    # IDs of deleted categories may still be stored; saving them again would be rejected
+    existing = set(db.scalars(select(Category.id).where(Category.household_id == household_id)))
+    out.salary_category_ids = [i for i in out.salary_category_ids if i in existing]
     out.shifted_count = shifted or 0
     return out
 

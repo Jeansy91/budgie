@@ -43,6 +43,8 @@
 	let tan = $state('');
 	let job = $state<SyncJob | null>(null);
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	// Raised on open, close and destroy: late answers of earlier requests are ignored
+	let generation = 0;
 	// Polling or cancelling failed: the dialog may be left although the job state is unknown
 	let stuck = $state(false);
 	// Expanded list: accounts without news in the sync result
@@ -54,16 +56,21 @@
 	async function sendChoice(e: SubmitEvent) {
 		e.preventDefault();
 		if (!job || !choice) return;
+		const current = generation;
 		try {
-			job = await api<SyncJob>(`/fints/jobs/${job.id}/choice`, { method: 'POST', body: { option: choice } });
+			const res = await api<SyncJob>(`/fints/jobs/${job.id}/choice`, { method: 'POST', body: { option: choice } });
+			if (current !== generation) return;
+			job = res;
 			choice = '';
 		} catch (err) {
+			if (current !== generation) return;
 			modalError = (err as Error).message;
 		}
 	}
 
 	export function openSync(c: BankConnection) {
 		clearTimeout(timer);
+		generation++;
 		syncId = c.id;
 		job = null;
 		pin = '';
@@ -79,34 +86,44 @@
 		if (!syncFor) return;
 		modalError = '';
 		showQuiet = false;
+		const current = generation;
 		try {
-			job = await api<SyncJob>(`/fints/connections/${syncFor.id}/sync`, {
+			const res = await api<SyncJob>(`/fints/connections/${syncFor.id}/sync`, {
 				method: 'POST',
 				body: { pin, start_date: startDate || null }
 			});
+			if (current !== generation) return;
+			job = res;
 			poll();
 		} catch (err) {
-			modalError = (err as Error).message;
+			if (current === generation) modalError = (err as Error).message;
 		} finally {
-			// Do not keep the PIN in the browser
-			pin = '';
+			// Do not keep the PIN in the browser. A later generation has cleared it already
+			// and may hold a newly typed one.
+			if (current === generation) pin = '';
 		}
 	}
 
 	async function poll() {
 		if (!job) return;
+		const current = generation;
+		let res: SyncJob;
 		try {
-			job = await api<SyncJob>(`/fints/jobs/${job.id}`);
+			res = await api<SyncJob>(`/fints/jobs/${job.id}`);
 		} catch (err) {
+			if (current !== generation) return;
 			modalError = (err as Error).message;
 			stuck = true;
 			return;
 		}
-		if (job.state === 'need_choice' && !job.options.some((o) => o.id === choice)) {
-			choice = (job.options.find((o) => o.decoupled) ?? job.options[0])?.id ?? '';
+		if (current === generation) {
+			job = res;
+			if (job.state === 'need_choice' && !job.options.some((o) => o.id === choice)) {
+				choice = (job.options.find((o) => o.decoupled) ?? job.options[0])?.id ?? '';
+			}
 		}
-		if (isSyncActive(job)) {
-			timer = setTimeout(poll, 1500);
+		if (isSyncActive(res)) {
+			if (current === generation) timer = setTimeout(poll, 1500);
 		} else {
 			// Also after errors and cancelling: some accounts may have been fetched already
 			await onfinished();
@@ -116,19 +133,26 @@
 	async function sendTan(e: SubmitEvent) {
 		e.preventDefault();
 		if (!job) return;
+		const current = generation;
 		try {
-			job = await api<SyncJob>(`/fints/jobs/${job.id}/tan`, { method: 'POST', body: { tan } });
+			const res = await api<SyncJob>(`/fints/jobs/${job.id}/tan`, { method: 'POST', body: { tan } });
+			if (current !== generation) return;
+			job = res;
 			tan = '';
 		} catch (err) {
+			if (current !== generation) return;
 			modalError = (err as Error).message;
 		}
 	}
 
 	async function cancel() {
 		if (!job) return;
+		const current = generation;
 		try {
-			job = await api<SyncJob>(`/fints/jobs/${job.id}/cancel`, { method: 'POST' });
+			const res = await api<SyncJob>(`/fints/jobs/${job.id}/cancel`, { method: 'POST' });
+			if (current === generation) job = res;
 		} catch (err) {
+			if (current !== generation) return;
 			modalError = (err as Error).message;
 			stuck = true;
 		}
@@ -136,12 +160,17 @@
 
 	function closeSync() {
 		clearTimeout(timer);
+		generation++;
 		syncId = null;
 		job = null;
+		pin = '';
 		showQuiet = false;
 	}
 
-	onDestroy(() => clearTimeout(timer));
+	onDestroy(() => {
+		generation++;
+		clearTimeout(timer);
+	});
 </script>
 
 {#snippet errorBox()}

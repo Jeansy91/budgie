@@ -59,6 +59,7 @@
 			apply: true
 		};
 		rule.pattern = defaultPattern(rule.field);
+		previousField = rule.field;
 		ruleOpen = true;
 	}
 

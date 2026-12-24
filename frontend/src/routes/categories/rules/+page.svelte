@@ -108,8 +108,8 @@
 							<span class="dot" style:background="var(--c)"></span><span class="truncate">{labels.get(r.category_id)}</span>
 						</span>
 					</td>
-					<td class="amount" data-label={t('rules.prio')}>{r.priority}</td>
-					<td class="amount" data-label={t('rules.hits')}><span class="badge">{r.match_count}</span></td>
+					<td class="amount prio" data-label={t('rules.prio')}>{r.priority}</td>
+					<td class="amount hits" data-label={t('rules.hits')}><span class="badge">{r.match_count}</span></td>
 					<td class="actions">
 						<Switch
 							checked={r.active}
@@ -243,10 +243,10 @@
 			color: var(--muted);
 			font-size: 0.8rem;
 		}
-		.rules td[data-label='Prio'] {
+		.rules .prio {
 			grid-area: prio;
 		}
-		.rules td[data-label='Treffer'] {
+		.rules .hits {
 			grid-area: hits;
 		}
 		.rules .actions {

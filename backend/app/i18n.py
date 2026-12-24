@@ -322,6 +322,10 @@ MESSAGES: dict[str, dict[str, str]] = {
     "fints.done": {"de": "Abruf abgeschlossen", "en": "Sync complete"},
     "fints.cancelled": {"de": "Abruf abgebrochen", "en": "Sync cancelled"},
     "fints.failed": {"de": "Abruf fehlgeschlagen", "en": "Sync failed"},
+    "fints.no_choice": {
+        "de": "Keine Auswahl getroffen, der Abruf wurde abgebrochen",
+        "en": "No choice was made, the sync was cancelled",
+    },
     "fints.no_tan": {
         "de": "Keine TAN eingegangen, der Abruf wurde abgebrochen",
         "en": "No TAN received, the sync was cancelled",

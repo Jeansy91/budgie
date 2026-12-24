@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { categoryLabels, currentMonth, day, iban, money, monthLabel, number, percent, shiftMonth, timeOrDateTime } from '#lib/format.ts';
 import type { Category } from '#lib/types.ts';
 
@@ -102,5 +102,21 @@ describe('timeOrDateTime', () => {
 		const text = plain(timeOrDateTime(new Date(2026, 11, 17, 6, 0).toISOString(), now));
 		expect(text).toContain('2026');
 		expect(text).toContain('06:00');
+	});
+});
+
+describe('currentMonth', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllEnvs();
+	});
+
+	it('uses the local date, not UTC', () => {
+		vi.stubEnv('TZ', 'Europe/Berlin');
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 0, 1, 0, 30));
+		// Guard: the time zone is in effect, so UTC is still in the previous year
+		expect(new Date().toISOString()).toBe('2025-12-31T23:30:00.000Z');
+		expect(currentMonth()).toBe('2026-01');
 	});
 });

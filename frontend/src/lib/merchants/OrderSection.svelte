@@ -5,7 +5,7 @@
 	merchants are requested independently of it and searches survive a switch as before.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { confirmOrderLink, linkOrder, listMerchants, removeOrderLink, searchMerchantOrders, transactionOrders } from '#lib/api.ts';
 	import { Popover } from '#lib/ui/index.ts';
 	import { MERCHANT_KIND_INFO } from '#lib/merchants/kinds.ts';
@@ -48,8 +48,14 @@
 		void id;
 		links = [];
 		searchOpen = false;
+		// A pending or running search belongs to the previous transaction
+		clearTimeout(searchTimer);
+		searchSeq++;
+		searching = false;
 		loadLinks();
 	});
+
+	onDestroy(() => clearTimeout(searchTimer));
 
 	onMount(() => {
 		listMerchants()
@@ -68,13 +74,16 @@
 	}
 
 	async function orderAction(fn: () => Promise<unknown>) {
+		const forId = id;
 		try {
 			await fn();
 			await loadLinks();
+			// The user switched to another transaction: links and messages are not for it
+			if (forId !== id) return;
 			onlinked(links);
 			onerror('');
 		} catch (e) {
-			onerror((e as Error).message);
+			if (forId === id) onerror((e as Error).message);
 		}
 	}
 
@@ -114,8 +123,9 @@
 
 	const pickOrder = (o: MerchantOrderSummary) =>
 		orderAction(async () => {
-			await linkOrder(id, o.id);
-			searchOpen = false;
+			const forId = id;
+			await linkOrder(forId, o.id);
+			if (forId === id) searchOpen = false;
 		});
 
 	const focusOnMount = (node: HTMLElement) => node.focus();

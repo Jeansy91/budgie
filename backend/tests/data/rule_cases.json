@@ -52,5 +52,10 @@
 	{"name": "umlauts: starts_with", "rule": {"field": "payee", "match_type": "starts_with", "pattern": "öko"}, "tx": {"payee": "Ökostrom AG", "purpose": "Invoice 42", "amount": "-10.00"}, "expected": true},
 	{"name": "umlauts: regex ignores case", "rule": {"field": "payee", "match_type": "regex", "pattern": "müller$"}, "tx": {"payee": "BÄCKEREI MÜLLER", "purpose": "Invoice 42", "amount": "-10.00"}, "expected": true},
 	{"name": "umlauts: not transliterated", "rule": {"field": "payee", "match_type": "contains", "pattern": "mueller"}, "tx": {"payee": "Bäckerei Müller", "purpose": "Invoice 42", "amount": "-10.00"}, "expected": false},
-	{"name": "sharp s: same spelling", "rule": {"field": "payee", "match_type": "contains", "pattern": "straße"}, "tx": {"payee": "Hauptstraße 1", "purpose": "Invoice 42", "amount": "-10.00"}, "expected": true}
+	{"name": "sharp s: same spelling", "rule": {"field": "payee", "match_type": "contains", "pattern": "straße"}, "tx": {"payee": "Hauptstraße 1", "purpose": "Invoice 42", "amount": "-10.00"}, "expected": true},
+	{"name": "sharp s: ss in the pattern", "rule": {"field": "payee", "match_type": "contains", "pattern": "strasse"}, "tx": {"payee": "Hauptstraße Bäckerei", "purpose": "Invoice 42", "amount": "-10.00"}, "expected": true},
+	{"name": "sharp s: ß in the pattern", "rule": {"field": "payee", "match_type": "contains", "pattern": "straße"}, "tx": {"payee": "HAUPTSTRASSE Bäckerei", "purpose": "Invoice 42", "amount": "-10.00"}, "expected": true},
+	{"name": "sharp s: equals", "rule": {"field": "payee", "match_type": "equals", "pattern": "hauptstrasse"}, "tx": {"payee": "Hauptstraße", "purpose": "Invoice 42", "amount": "-10.00"}, "expected": true},
+	{"name": "sharp s: starts_with", "rule": {"field": "payee", "match_type": "starts_with", "pattern": "hauptstraß"}, "tx": {"payee": "Hauptstrasse 1", "purpose": "Invoice 42", "amount": "-10.00"}, "expected": true},
+	{"name": "sharp s: capital ẞ", "rule": {"field": "payee", "match_type": "equals", "pattern": "strasse"}, "tx": {"payee": "STRAẞE", "purpose": "Invoice 42", "amount": "-10.00"}, "expected": true}
 ]

@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -302,3 +303,16 @@ def test_transaction_custom_name(admin, sample_csv, no_ai):
 
     assert admin.patch(url, json={"custom_name": "x" * 256}).status_code == 422
     assert admin.patch(url, json={"custom_name": "x" * 255}).status_code == 200
+
+
+@pytest.mark.parametrize("q", ["%", "_", "\\"])
+def test_search_wildcards_are_literal(admin, no_ai, q):
+    account = admin.post("/api/accounts", json={"name": "Giro"}).json()["id"]
+    for payee in ("Plain", f"With {q} sign"):
+        r = admin.post(
+            "/api/transactions",
+            json={"account_id": account, "booking_date": "2026-11-05", "amount": "-1.00", "payee": payee},
+        )
+        assert r.status_code == 201, r.text
+    found = admin.get("/api/transactions", params={"q": f" {q} "}).json()["items"]
+    assert [t["payee"] for t in found] == [f"With {q} sign"]

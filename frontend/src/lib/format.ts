@@ -49,7 +49,8 @@ export const iban = (value: string | null | undefined) => (value ? value.replace
 export const monthLabel = (ym: string) => dateFormat({ month: 'long', year: 'numeric' }).format(parseDay(`${ym}-01`));
 export const monthShortLabel = (ym: string) => dateFormat({ month: 'short' }).format(parseDay(`${ym}-01`));
 
-export const currentMonth = () => new Date().toISOString().slice(0, 7);
+/** The month of the local date, as YYYY-MM. */
+export const currentMonth = () => new Date().toLocaleDateString('sv-SE').slice(0, 7);
 
 export function shiftMonth(ym: string, delta: number): string {
 	const [y, m] = ym.split('-').map(Number);
