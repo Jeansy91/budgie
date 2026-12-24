@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .ai import service as ai
+from .assignment import assign, unassign
 from .importers.common import normalize_iban
 from .models import Account, Category, CategoryKind, CategorySource, Transaction, TransferSettings
 from .rules import apply_rules
@@ -118,9 +119,7 @@ def _is_transfer(t: Transaction, own: set[str], account_ibans: dict[int, str]) -
 def _mark(t: Transaction, category: Category) -> bool:
     """Marks a transaction as detected transfer. Returns whether anything changed."""
     changed = t.category_id != category.id or t.category_source != CategorySource.transfer
-    t.category_id, t.category_source, t.rule_id = category.id, CategorySource.transfer, None
-    t.category_confidence = None
-    t.suggested_category_id, t.suggestion_confidence = None, None
+    assign(t, category.id, CategorySource.transfer)
     return changed
 
 
@@ -166,7 +165,7 @@ def redetect(db: Session, household_id: int) -> int:
         if category is not None and _is_transfer(t, own, account_ibans):
             changed += _mark(t, category)
         elif t.category_source == CategorySource.transfer:
-            t.category_id, t.category_source, t.rule_id = None, None, None
+            unassign(t)
             released.append(t)
             changed += 1
     if released:

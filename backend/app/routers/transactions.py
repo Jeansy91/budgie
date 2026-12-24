@@ -8,6 +8,7 @@ from sqlalchemy.orm import aliased, selectinload
 
 from .. import splits
 from ..ai import service as ai
+from ..assignment import assign, clear_suggestion, unassign
 from ..budget_month import month_bounds
 from ..deps import (
     DB,
@@ -200,7 +201,7 @@ def create_transaction(data: TransactionIn, db: DB, user: CurrentUser):
         dedup_hash=f"manual:{uuid4().hex}",
     )
     if category is not None:
-        t.category_id, t.category_source = category.id, CategorySource.manual
+        assign(t, category.id, CategorySource.manual)
     db.add(t)
     db.flush()
     if category is not None:
@@ -260,20 +261,18 @@ def update_transaction(transaction_id: int, data: TransactionPatch, db: DB, user
     other_changed = 0
 
     if "category_id" in fields:
-        t.splits = []  # a single category replaces the shares
-        was_manual = t.category_source == CategorySource.manual
         household_id = user.household_id
-        t.category_confidence = None
-        t.suggested_category_id, t.suggestion_confidence = None, None
         if data.category_id is None:
-            t.category_id, t.category_source, t.rule_id = None, None, None
+            was_manual = t.category_source == CategorySource.manual
+            t.splits = []
+            unassign(t)
+            clear_suggestion(t)
             if was_manual:
                 ai.retrain_after_commit(db, household_id)
         else:
             category = get_category(db, user, data.category_id)
-            t.category_id, t.category_source, t.rule_id = category.id, CategorySource.manual, None
-            # Every correction or confirmation is a training example for the AI
-            ai.retrain_after_commit(db, household_id)
+            # Every correction or confirmation is a training example for the AI, so this retrains
+            splits.assign_manual(db, household_id, t, category.id)
 
             if data.create_rule:
                 pattern = (data.rule_pattern or t.payee).strip()

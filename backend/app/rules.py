@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .assignment import assign, unassign
 from .models import CategorySource, Rule, RuleField, RuleMatch, Transaction
 
 
@@ -87,11 +88,9 @@ def apply_rules(
         rule = first_match(rules, t)
         if rule is None:
             if overwrite_rule_results and t.category_source == CategorySource.rule:
-                t.category_id, t.category_source, t.rule_id = None, None, None
+                unassign(t)
             continue
         if t.category_id != rule.category_id or t.rule_id != rule.id:
-            t.category_id, t.category_source, t.rule_id = rule.category_id, CategorySource.rule, rule.id
-            t.category_confidence = None
-            t.suggested_category_id, t.suggestion_confidence = None, None
+            assign(t, rule.category_id, CategorySource.rule, rule_id=rule.id)
             changed += 1
     return changed

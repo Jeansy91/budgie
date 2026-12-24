@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import delete, event, func, select
 from sqlalchemy.orm import Session
 
+from ..assignment import assign, clear_suggestion, suggest, unassign
 from ..config import get_settings
 from ..db import SessionLocal
 from ..models import (
@@ -248,17 +249,15 @@ def categorize(
         if p.confidence >= settings.ai_auto_threshold:
             if t.category_id != p.category_id or t.category_source != CategorySource.model:
                 result.assigned += 1
-            t.category_id, t.category_source, t.rule_id = p.category_id, CategorySource.model, None
-            t.category_confidence = round(p.confidence, 4)
-            t.suggested_category_id, t.suggestion_confidence = None, None
+            assign(t, p.category_id, CategorySource.model, confidence=round(p.confidence, 4))
             continue
         if t.category_source == CategorySource.model:
-            t.category_id, t.category_source, t.category_confidence = None, None, None
+            unassign(t)
         if p.confidence >= settings.ai_suggest_threshold:
-            t.suggested_category_id, t.suggestion_confidence = p.category_id, round(p.confidence, 4)
+            suggest(t, p.category_id, round(p.confidence, 4))
             result.suggested += 1
         else:
-            t.suggested_category_id, t.suggestion_confidence = None, None
+            clear_suggestion(t)
         if t.id is not None:
             result.unsure_ids.append(t.id)
     return result
@@ -393,9 +392,7 @@ def _llm_job(household_id: int, transaction_ids: list[int]) -> None:
                 exists = db.scalar(select(Category.id).where(Category.id == label_to_id[label]))
                 unchanged = t.category_id is None and t.category_source != CategorySource.split
                 if unchanged and exists is not None:
-                    t.category_id, t.category_source, t.rule_id = label_to_id[label], CategorySource.llm, None
-                    t.category_confidence = None
-                    t.suggested_category_id, t.suggestion_confidence = None, None
+                    assign(t, label_to_id[label], CategorySource.llm)
                     db.commit()
                 progress.done += 1
     except Exception as exc:
