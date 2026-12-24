@@ -1,7 +1,6 @@
 import fc from 'fast-check';
 import { describe, it } from 'vitest';
 import {
-	aggregate,
 	assignRest,
 	emptyRow,
 	fillFirst,
@@ -89,16 +88,6 @@ describe('rows (properties)', () => {
 				const closed = assignRest(total, list, 1000, ',').map((r) => ({ ...r, category_id: r.category_id ?? 1 }));
 				if (problem('split', total, closed) !== null) return true;
 				return toShares(closed, sign).reduce((sum, s) => sum + toCents(s.amount), 0) === total * sign;
-			})
-		);
-	});
-
-	it('aggregating keeps the total, one non-zero entry per category', () => {
-		fc.assert(
-			fc.property(fc.array(fc.record({ category_id: fc.option(fc.integer({ min: 1, max: 4 })), cents })), (items) => {
-				const out = aggregate(items);
-				const total = (l: { cents: number }[]) => l.reduce((s, i) => s + i.cents, 0);
-				return total(out) === total(items) && out.every((o) => o.cents !== 0) && new Set(out.map((o) => o.category_id)).size === out.length;
 			})
 		);
 	});

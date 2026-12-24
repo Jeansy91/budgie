@@ -94,7 +94,7 @@ def parse_institute_csv(raw: bytes) -> list[Bank]:
     i_blz, i_bic, i_name, i_loc = col("blz"), col("bic"), col("institut"), col("ort")
     i_url = col("pin/tan", "url")
     if i_blz is None or i_name is None or i_url is None:
-        raise ValueError("Unbekanntes Format der FinTS-Institutsliste")
+        raise ValueError("Unknown format of the FinTS institute list")
 
     def get(row: list[str], i: int | None) -> str:
         return row[i].strip() if i is not None and i < len(row) else ""
@@ -129,7 +129,7 @@ def _directory() -> dict[str, Bank]:
         try:
             return _dedupe(parse_institute_csv(Path(path).read_bytes()))
         except (OSError, ValueError):
-            log.exception("FinTS-Institutsliste %s nicht lesbar, nutze die mitgelieferte Liste", path)
+            log.exception("FinTS institute list %s cannot be read, using the bundled list", path)
     data = json.loads(BUNDLED.read_text(encoding="utf-8"))
     banks = [Bank(bank_code=b[0], name=b[1], location=b[2], bic=b[3], server_url=_fix_url(b[4])) for b in data["banks"]]
     return _dedupe(banks)

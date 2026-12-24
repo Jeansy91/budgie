@@ -44,7 +44,6 @@ ORDER_NUMBER = re.compile(r"(?<!\d)\d{3}-\d{7}-\d{7}(?!\d)")
 # Amazon: booked before the order date (time zones, pre-authorization); billing happens at shipment (can take a while)
 # PayPal: direct debits follow the payment within days
 WINDOWS = {"amazon": (2, 30), "paypal": (1, 10)}
-DAYS_BEFORE, DAYS_AFTER = WINDOWS["amazon"]
 _UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 # An order with one of these words in its status was never charged
 SKIPPED_STATUS = {

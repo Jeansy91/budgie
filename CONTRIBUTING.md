@@ -22,8 +22,8 @@ See [Development](README.md#development) in the README. In short:
 - Keep changes focused. One pull request should address one topic.
 - **Database schema changes** always go through a new Alembic revision (`alembic revision --autogenerate -m "<description>"`). Never edit a migration that has already been released.
 - **Categorization invariants:** manual assignments are never overwritten automatically, and rules take precedence over AI assignments. Please keep it that way and cover changes with tests.
-- **Credentials:** the online banking PIN must never be persisted or logged. Other bank data stored in the database must be encrypted via `app/crypto.py`.
-- **UI:** the app uses its own form components in `frontend/src/lib/ui` instead of native selects, date pickers etc. Please reuse them. The UI language is currently German.
+- **Credentials:** the online banking PIN is not persisted unless the user opts in to automatic sync for a connection. It is then stored only encrypted via `app/crypto.py` and deleted again when automatic sync is turned off, the login or customer ID changes, or the bank rejects it. It must never be logged. Other bank data stored in the database must be encrypted via `app/crypto.py`.
+- **UI:** the app uses its own form components in `frontend/src/lib/ui` instead of native selects, date pickers etc. Please reuse them. The UI is available in German and English: every text goes into both `frontend/src/lib/i18n/de.ts` and `frontend/src/lib/i18n/en.ts`.
 - Code, comments, commit messages and documentation are written in **English**.
 
 ### Tests
@@ -83,7 +83,7 @@ To add one:
 
 ### Commits and pull requests
 
-- Write commit messages in the imperative mood ("Add CSV import for …", not "Added …"), with a short summary line and an optional body explaining *why*.
+- Write commit messages in the [Conventional Commits](https://www.conventionalcommits.org) format (`feat:`, `fix:`, `chore:`, `refactor:`, `docs:`, …, with an optional scope) and in the imperative mood ("feat(import): add CSV import for …", not "Added …"), with a short summary line and an optional body explaining *why*.
 - Fill in the pull request template, link related issues and add screenshots for UI changes (with fake data).
 - CI must be green before a pull request is merged.
 

@@ -149,13 +149,6 @@ export const rowsFromItems = (items: ReceiptItem[], sign: 1 | -1, decimal: ',' |
 		learned: item.category_source === 'learned' && item.category_id !== null
 	}));
 
-/** Sum per category in cents, in order of first appearance; categories summing to 0 are dropped. */
-export function aggregate(items: { category_id: number | null; cents: number }[]): { category_id: number | null; cents: number }[] {
-	const sums = new Map<number | null, number>();
-	for (const item of items) sums.set(item.category_id, (sums.get(item.category_id) ?? 0) + item.cents);
-	return [...sums].filter(([, cents]) => cents !== 0).map(([category_id, cents]) => ({ category_id, cents }));
-}
-
 /**
  * Signed cents of the shares the list filters ask for: those in the filtered categories and, with
  * "uncategorized", those without a category.

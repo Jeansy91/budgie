@@ -218,7 +218,7 @@ def _run(job: SyncJob, pin: str, start_date: date | None) -> None:
             db.rollback()
             text = _error_text(exc)
             if not isinstance(exc, (JobFailed, FinTSError, AttentionRequired)):
-                log.exception("FinTS-Abruf fehlgeschlagen")
+                log.exception("FinTS sync failed")
             if connection is not None:
                 connection.last_error = text
                 if job.unattended:
@@ -509,7 +509,7 @@ def _update_balance(job: SyncJob, client, sepa, account: Account) -> None:
         raise
     except Exception:
         # Log the internal account ID, never the IBAN
-        log.warning("Kontostand für Konto %s nicht abrufbar", account.id, exc_info=True)
+        log.warning("Balance of account %s cannot be fetched", account.id, exc_info=True)
         return
     if balance is None or getattr(balance, "amount", None) is None:
         return

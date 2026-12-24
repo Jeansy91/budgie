@@ -38,7 +38,6 @@ MESSAGES: dict[str, dict[str, str]] = {
         "de": "Ein Konto mit dieser IBAN gibt es schon",
         "en": "An account with this IBAN already exists",
     },
-    "accounts.default_name": {"de": "Konto {suffix}", "en": "Account {suffix}"},
     "accounts.cash_name": {"de": "Bargeld", "en": "Cash"},
     # Categories
     "categories.not_found": {"de": "Kategorie nicht gefunden", "en": "Category not found"},

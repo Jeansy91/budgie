@@ -247,7 +247,7 @@ class TransactionAccount(ORM):
 
 class TransactionImport(ORM):
     id: int
-    # "fints" or "ing_csv"
+    # "fints", "csv" (own column mapping) or a bank format such as "ing_csv"
     source: str
     filename: str | None
     created_at: datetime

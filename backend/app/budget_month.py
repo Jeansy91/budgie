@@ -19,7 +19,7 @@ Transactions in expense or transfer categories are never moved automatically.
 `budget_shift = same` keeps a transaction in its booking month.
 
 The budget month is recomputed automatically before every commit that creates
-or changes transactions (see `_register_events`), and when the settings are
+or changes transactions (see `register_events`), and when the settings are
 saved.
 """
 

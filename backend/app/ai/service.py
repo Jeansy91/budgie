@@ -6,7 +6,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Iterable
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from sqlalchemy import delete, event, func, select
@@ -158,7 +158,7 @@ def fit_household(db: Session, household_id: int, with_accuracy: bool = True) ->
     with _cache_lock:
         _cache[household_id] = (row.id, model)
     log.info(
-        "KI-Modell für Haushalt %s trainiert: %s eigene Beispiele, %s Kategorien, %.1fs",
+        "AI model for household %s trained: %s own examples, %s categories, %.1fs",
         household_id,
         own,
         len(model.classes),
@@ -197,7 +197,7 @@ def load_model(db: Session, household_id: int, train_if_missing: bool = True) ->
         model = Classifier.loads(blob)
     except Exception:
         # E.g. after a scikit-learn upgrade: simply retrain
-        log.warning("Gespeichertes KI-Modell nicht lesbar, wird neu trainiert", exc_info=True)
+        log.warning("Stored AI model cannot be read, retraining", exc_info=True)
         row = fit_household(db, household_id, with_accuracy=False)
         return _cache[household_id][1] if row else None
     with _cache_lock:
@@ -278,7 +278,6 @@ def recategorize(db: Session, household_id: int) -> CategorizeResult:
 _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="budgie-ai")
 _lock = threading.Lock()
 _retrain_pending: set[int] = set()
-_futures: list[Future] = []
 
 
 @dataclass
@@ -297,17 +296,7 @@ def _submit(fn: Callable, *args) -> None:
     if SYNC:
         fn(*args)
         return
-    with _lock:
-        _futures[:] = [f for f in _futures if not f.done()]
-        _futures.append(_executor.submit(fn, *args))
-
-
-def wait_idle(timeout: float = 60) -> None:
-    """Waits until all background tasks are done (for tests)."""
-    with _lock:
-        pending = list(_futures)
-    for f in pending:
-        f.result(timeout=timeout)
+    _executor.submit(fn, *args)
 
 
 def after_commit(db: Session, fn: Callable[[], None]) -> None:
@@ -340,7 +329,7 @@ def _retrain_job(household_id: int) -> None:
         if result.unsure_ids:
             schedule_llm(household_id, result.unsure_ids)
     except Exception:
-        log.exception("Training der KI für Haushalt %s fehlgeschlagen", household_id)
+        log.exception("AI training for household %s failed", household_id)
 
 
 def schedule_llm(household_id: int, transaction_ids: list[int]) -> None:
@@ -379,7 +368,7 @@ def _llm_job(household_id: int, transaction_ids: list[int]) -> None:
                 except llm.LlmError as exc:
                     progress.failed += 1
                     progress.last_error = str(exc)
-                    log.warning("Sprachmodell konnte Buchung %s nicht einordnen: %s", tid, exc)
+                    log.warning("Language model could not categorize transaction %s: %s", tid, exc)
                     if progress.failed >= 3 and progress.done == 0:
                         break  # Ollama does not respond at all, try again later
                     continue
@@ -395,6 +384,6 @@ def _llm_job(household_id: int, transaction_ids: list[int]) -> None:
                 progress.done += 1
     except Exception as exc:
         progress.last_error = str(exc)
-        log.exception("Sprachmodell-Durchlauf für Haushalt %s fehlgeschlagen", household_id)
+        log.exception("Language model run for household %s failed", household_id)
     finally:
         progress.running = False
