@@ -1,14 +1,14 @@
 import re
 
 from fastapi import APIRouter, status
-from sqlalchemy import func, select
+from sqlalchemy import select
 
-from ..deps import DB, CurrentUser, visible_account_ids
+from ..deps import DB, CurrentUser, get_category, household_transactions
 from ..i18n import http_error
-from ..models import Rule, Transaction, User
+from ..models import Rule, User
 from ..rules import apply_rules
 from ..schemas import ApplyRulesIn, ApplyRulesOut, RuleIn, RuleOut, RulePatch
-from .categories import get_category
+from ..serializers import rule_out
 
 router = APIRouter(prefix="/rules", tags=["rules"])
 
@@ -27,16 +27,6 @@ def get_rule(db: DB, user: User, rule_id: int) -> Rule:
     if rule is None or rule.household_id != user.household_id:
         raise http_error(status.HTTP_404_NOT_FOUND, "rules.not_found")
     return rule
-
-
-def rule_out(db: DB, rule: Rule) -> RuleOut:
-    out = RuleOut.model_validate(rule)
-    out.match_count = db.scalar(select(func.count(Transaction.id)).where(Transaction.rule_id == rule.id)) or 0
-    return out
-
-
-def household_transactions(db: DB, user: User):
-    return db.scalars(select(Transaction).where(Transaction.account_id.in_(visible_account_ids(user)))).all()
 
 
 @router.get("", response_model=list[RuleOut])

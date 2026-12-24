@@ -78,8 +78,7 @@ def recategorize(data: RecategorizeIn, db: DB, user: CurrentUser):
     result = ai.recategorize(db, user.household_id)
     queued = 0
     if data.use_llm and llm.enabled() and result.unsure_ids:
-        household_id, ids = user.household_id, result.unsure_ids
-        queued = min(len(ids), get_settings().ollama_max_per_run)
-        ai.after_commit(db, lambda: ai.schedule_llm(household_id, ids))
+        queued = min(len(result.unsure_ids), get_settings().ollama_max_per_run)
+        ai.llm_after_commit(db, user.household_id, result.unsure_ids)
     db.commit()
     return RecategorizeOut(assigned=result.assigned, suggested=result.suggested, llm_queued=queued)

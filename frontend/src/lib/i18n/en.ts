@@ -315,10 +315,7 @@ const en: Messages = {
 			existing: '{name} · {count} already there',
 			skipped: '{name}: {reason}'
 		},
-		loginNumber: 'Login number',
-		loginPlaceholder: '10 digits, as used to sign in',
 		saveLogin: 'Save login',
-		ingHint: 'Bank code and FinTS server are preset for ING. The login number is stored encrypted.',
 		chooseBankFirst: 'Please choose the bank first.',
 		changeTan: 'Change TAN method',
 		chooseMedium: 'Choose TAN device',
@@ -352,7 +349,6 @@ const en: Messages = {
 			interval: 'Interval',
 			menu: 'Automatic fetch …',
 			modalTitle: 'Automatic fetch · {name}',
-			summary: 'Automatically every {hours} h',
 			nextShort: 'next fetch {when}',
 			needsPin: 'The PIN for automatic fetching is missing.',
 			every: 'every {hours} h',
@@ -473,7 +469,6 @@ const en: Messages = {
 		languageAuto: 'Automatic',
 		language: 'Language',
 		userCreated: 'User created.',
-		confirmDeleteUser: 'Delete the user “{name}”?',
 		userDeleted: 'User deleted.',
 		passwordChanged: 'Password changed.',
 		createUser: 'Add user',
@@ -610,15 +605,13 @@ const en: Messages = {
 		patternLabel: 'Match pattern for transactions',
 		patternHint:
 			'Budgie only checks transactions whose payee or purpose match this pattern (regular expression, case-insensitive). Default: {pattern}',
-		save: 'Save',
 		edit: 'Edit',
 		deleteConfirm: 'Delete "{name}" with all orders and links? Your transactions are kept.',
 		deleteYes: 'Delete for good'
 	},
 	merchantImport: {
 		importing: 'Importing …',
-		toTransactions: 'Go to transactions',
-		upload: 'Upload file'
+		toTransactions: 'Go to transactions'
 	},
 	review: {
 		back: 'To review',
@@ -731,7 +724,6 @@ const en: Messages = {
 		matchesNot: 'Does not match',
 		remove: 'Remove link',
 		refunded: 'Refunded {amount}',
-		total: 'Total',
 		noItems: 'No items stored',
 		methodNumber: 'Found by order number',
 		methodReference: 'Found by bank reference or transaction code',
@@ -740,7 +732,6 @@ const en: Messages = {
 		searchLabel: 'Search orders',
 		searchPlaceholder: 'Order number, merchant or item',
 		sameAmount: 'Orders with the same amount. Type to search all orders.',
-		methodAmount: 'Fits by amount and date',
 		searchEmpty: 'No order found',
 		searching: 'Searching …',
 		alreadyLinked: 'already linked',

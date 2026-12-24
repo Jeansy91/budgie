@@ -18,6 +18,7 @@ from sqlalchemy import ColumnElement, exists, select
 from sqlalchemy.orm import Session, selectinload
 
 from .ai import service as ai
+from .assignment import assign, clear_suggestion, unassign
 from .i18n import http_error
 from .models import Category, CategorySource, Transaction, TransactionSplit
 from .rules import apply_rules
@@ -71,16 +72,6 @@ def lock(db: Session, t: Transaction) -> None:
     db.expire(t)
 
 
-def _reset_assignment(t: Transaction) -> None:
-    t.rule_id = None
-    t.category_confidence = None
-    t.suggested_category_id, t.suggestion_confidence = None, None
-
-
-def _retrain(db: Session, household_id: int) -> None:
-    ai.after_commit(db, lambda: ai.schedule_retrain(household_id))
-
-
 def _primary(rows: Sequence[TransactionSplit]) -> int | None:
     """Category of the share with the largest absolute amount (ties: the first one)."""
     categorized = [r for r in rows if r.category_id is not None]
@@ -96,18 +87,16 @@ def set_shares(db: Session, household_id: int, t: Transaction, shares: Sequence[
         TransactionSplit(position=i, category_id=s.category_id, amount=s.amount, description=s.description)
         for i, s in enumerate(shares)
     ]
-    t.category_id, t.category_source = _primary(t.splits), CategorySource.split
-    _reset_assignment(t)
+    assign(t, _primary(t.splits), CategorySource.split)
     if was_training_data:
-        _retrain(db, household_id)
+        ai.retrain_after_commit(db, household_id)
 
 
 def assign_manual(db: Session, household_id: int, t: Transaction, category_id: int) -> None:
     """Gives the whole transaction one category, chosen by the user."""
     t.splits = []
-    t.category_id, t.category_source = category_id, CategorySource.manual
-    _reset_assignment(t)
-    _retrain(db, household_id)
+    assign(t, category_id, CategorySource.manual)
+    ai.retrain_after_commit(db, household_id)
 
 
 def clear(db: Session, household_id: int, t: Transaction) -> None:
@@ -118,15 +107,12 @@ def clear(db: Session, household_id: int, t: Transaction) -> None:
     if t.category_source != CategorySource.split:
         return
     t.splits = []
-    t.category_id, t.category_source = None, None
-    _reset_assignment(t)
+    unassign(t)
+    clear_suggestion(t)
     db.flush()
     detect_transfers(db, household_id, [t])
     apply_rules(db, household_id, [t])
-    result = ai.categorize(db, household_id, [t])
-    if result.unsure_ids:
-        ids = result.unsure_ids
-        ai.after_commit(db, lambda: ai.schedule_llm(household_id, ids))
+    ai.categorize_with_follow_up(db, household_id, [t])
 
 
 def release_categories(db: Session, category_ids: Sequence[int]) -> None:

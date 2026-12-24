@@ -23,8 +23,6 @@ from fints.exceptions import FinTSClientPINError, FinTSClientTemporaryAuthError,
 from .. import crypto
 from ..models import BankConnection
 
-ALLOWED_INTERVALS = (6, 12, 24)
-DEFAULT_INTERVAL_HOURS = 12
 # Backoff after transient errors never exceeds this
 MAX_BACKOFF_HOURS = 48
 # Random delay added to every schedule, as a fraction of the interval

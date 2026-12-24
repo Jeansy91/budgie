@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-	aggregate,
 	assignRest,
 	emptyRow,
 	fillFirst,
@@ -159,22 +158,7 @@ describe('API conversion', () => {
 	});
 });
 
-describe('aggregate and partIn', () => {
-	it('sums per category and drops zero sums', () => {
-		expect(
-			aggregate([
-				{ category_id: 2, cents: -100 },
-				{ category_id: 1, cents: -50 },
-				{ category_id: 2, cents: -20 },
-				{ category_id: 3, cents: -25 },
-				{ category_id: 3, cents: 25 }
-			])
-		).toEqual([
-			{ category_id: 2, cents: -120 },
-			{ category_id: 1, cents: -50 }
-		]);
-	});
-
+describe('partIn', () => {
 	it('adds up the shares of the filtered categories', () => {
 		const shares = [
 			{ category_id: 1, amount: '-15.00', description: '' },

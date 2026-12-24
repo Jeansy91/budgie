@@ -40,12 +40,15 @@ from fints.exceptions import (
 from sqlalchemy import func, select
 
 from .. import crypto
+from ..accounts import create_with_iban, find_by_iban
 from ..config import get_settings
 from ..db import SessionLocal
+from ..deps import visible_accounts_query
 from ..i18n import date_text, get_locale, t, use_locale
 from ..importers.common import normalize_iban
 from ..importers.store import store_transactions
 from ..models import Account, BankConnection, ImportBatch, Transaction, User
+from ..transfers import redetect
 from . import autosync
 from .autosync import AttentionRequired
 from .convert import to_parsed
@@ -218,7 +221,7 @@ def _run(job: SyncJob, pin: str, start_date: date | None) -> None:
             db.rollback()
             text = _error_text(exc)
             if not isinstance(exc, (JobFailed, FinTSError, AttentionRequired)):
-                log.exception("FinTS-Abruf fehlgeschlagen")
+                log.exception("FinTS sync failed")
             if connection is not None:
                 connection.last_error = text
                 if job.unattended:
@@ -453,27 +456,21 @@ def _check_cancel(job: SyncJob) -> None:
 
 
 def _find_or_create_account(db, user: User, connection: BankConnection, iban: str) -> tuple[Account | None, bool]:
-    from ..deps import visible_accounts_query
-
-    account = db.scalar(select(Account).where(Account.household_id == user.household_id, Account.iban == iban))
+    account = find_by_iban(db, user.household_id, iban)
     if account is not None:
         if db.scalar(visible_accounts_query(user).where(Account.id == account.id)) is None:
             return None, False
         if account.bank_connection_id is None:
             account.bank_connection_id = connection.id
         return account, False
-    account = Account(
-        household_id=user.household_id,
-        name=f"{connection.name} {iban[-4:]}",
+    account = create_with_iban(
+        db,
+        user,
         iban=iban,
+        name=f"{connection.name} {iban[-4:]}",
         bank=connection.name,
         bank_connection_id=connection.id,
-        members=[user],
     )
-    db.add(account)
-    db.flush()
-    from ..transfers import redetect
-
     redetect(db, user.household_id)  # earlier transactions may point to the new account
     return account, True
 
@@ -509,7 +506,7 @@ def _update_balance(job: SyncJob, client, sepa, account: Account) -> None:
         raise
     except Exception:
         # Log the internal account ID, never the IBAN
-        log.warning("Kontostand für Konto %s nicht abrufbar", account.id, exc_info=True)
+        log.warning("Balance of account %s cannot be fetched", account.id, exc_info=True)
         return
     if balance is None or getattr(balance, "amount", None) is None:
         return

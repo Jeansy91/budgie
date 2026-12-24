@@ -27,7 +27,6 @@ def categorize_linked(db: Session, household_id: int, transaction_ids: Collectio
         t.category_source in (CategorySource.manual, CategorySource.rule) for t in rows
     ):
         # Their text changed in the training data as well
-        ai.after_commit(db, lambda: ai.schedule_retrain(household_id))
-    if result.unsure_ids:
-        ids = result.unsure_ids
-        ai.after_commit(db, lambda: ai.schedule_llm(household_id, ids))
+        ai.retrain_after_commit(db, household_id)
+    # Registered after the retraining on purpose, hence no `categorize_with_follow_up`
+    ai.llm_after_commit(db, household_id, result.unsure_ids)

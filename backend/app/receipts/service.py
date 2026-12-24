@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from fastapi import status
 from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from .. import splits
@@ -171,7 +172,7 @@ def _learned(db: Session, user: User, keys: set[str]) -> dict[str, int]:
             Transaction.account_id.in_(visible_account_ids(user)),
         )
         # Applying rewrites the items, so the highest ID is the latest decision
-        .distinct(ReceiptItem.name_key)
+        .ext(distinct_on(ReceiptItem.name_key))
         .order_by(ReceiptItem.name_key, ReceiptItem.id.desc())
     )
     return {key: category_id for key, category_id in rows if category_id is not None}

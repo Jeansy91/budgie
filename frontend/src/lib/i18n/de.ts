@@ -328,10 +328,7 @@ const de = {
 			existing: '{name} · {count} vorhanden',
 			skipped: '{name}: {reason}'
 		},
-		loginNumber: 'Zugangsnummer',
-		loginPlaceholder: '10-stellig, wie beim Login',
 		saveLogin: 'Zugang speichern',
-		ingHint: 'Für die ING sind Bankleitzahl und FinTS-Server schon eingestellt. Die Zugangsnummer wird verschlüsselt gespeichert.',
 		chooseBankFirst: 'Bitte zuerst die Bank auswählen.',
 		changeTan: 'TAN-Verfahren ändern',
 		chooseMedium: 'TAN-Gerät wählen',
@@ -366,7 +363,6 @@ const de = {
 			interval: 'Intervall',
 			menu: 'Automatischer Abruf …',
 			modalTitle: 'Automatischer Abruf · {name}',
-			summary: 'Automatisch alle {hours} Std.',
 			nextShort: 'nächster Abruf {when}',
 			needsPin: 'Für den automatischen Abruf fehlt die PIN.',
 			every: 'alle {hours} Std.',
@@ -490,7 +486,6 @@ const de = {
 		languageAuto: 'Automatisch',
 		language: 'Sprache',
 		userCreated: 'Nutzer angelegt.',
-		confirmDeleteUser: 'Nutzer „{name}“ löschen?',
 		userDeleted: 'Nutzer gelöscht.',
 		passwordChanged: 'Passwort geändert.',
 		createUser: 'Nutzer anlegen',
@@ -627,15 +622,13 @@ const de = {
 		patternLabel: 'Suchmuster für Buchungen',
 		patternHint:
 			'Budgie prüft nur Buchungen, deren Empfänger oder Verwendungszweck zu diesem Muster passen (regulärer Ausdruck, Groß- und Kleinschreibung egal). Standard: {pattern}',
-		save: 'Speichern',
 		edit: 'Bearbeiten',
 		deleteConfirm: '„{name}“ mit allen Bestellungen und Zuordnungen löschen? Die Buchungen bleiben erhalten.',
 		deleteYes: 'Endgültig löschen'
 	},
 	merchantImport: {
 		importing: 'Importiere …',
-		toTransactions: 'Zu den Buchungen',
-		upload: 'Datei hochladen'
+		toTransactions: 'Zu den Buchungen'
 	},
 	review: {
 		back: 'Zu prüfen',
@@ -749,7 +742,6 @@ const de = {
 		matchesNot: 'Passt nicht',
 		remove: 'Zuordnung entfernen',
 		refunded: 'Erstattet {amount}',
-		total: 'Summe',
 		noItems: 'Keine Artikel gespeichert',
 		methodNumber: 'Über die Bestellnummer erkannt',
 		methodReference: 'Über Bankreferenz oder Transaktionscode erkannt',
@@ -758,7 +750,6 @@ const de = {
 		searchLabel: 'Bestellung suchen',
 		searchPlaceholder: 'Bestellnummer, Händler oder Artikel',
 		sameAmount: 'Bestellungen mit gleichem Betrag. Tippe, um alle zu durchsuchen.',
-		methodAmount: 'Passt nach Betrag und Datum',
 		searchEmpty: 'Keine Bestellung gefunden',
 		searching: 'Suche …',
 		alreadyLinked: 'schon zugeordnet',

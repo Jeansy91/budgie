@@ -9,11 +9,13 @@ import re
 import tempfile
 import zipfile
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import BinaryIO
+
+from ..text import UMLAUTS
 
 # Zip-bomb guards
 MAX_MEMBER_BYTES = 50 * 1024 * 1024  # per CSV file; larger ones are skipped
@@ -151,12 +153,23 @@ def parse_date(value: str | None, day_first: bool = False) -> date | None:
     return None
 
 
-_UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
-
-
 def compact(header: str) -> str:
     """Header in comparable form: lowercase, umlauts spelled out, only letters and digits."""
-    return re.sub(r"[^a-z0-9]", "", header.strip().lower().translate(_UMLAUTS))
+    return re.sub(r"[^a-z0-9]", "", header.strip().lower().translate(UMLAUTS))
+
+
+def column_index(header: list[str], aliases: Mapping[str, Sequence[str]]) -> dict[str, int]:
+    """Column number per field, found by the first of the field's aliases (compacted names) in the header."""
+    index: dict[str, int] = {}
+    for i, h in enumerate(header):
+        index.setdefault(compact(h), i)
+    found: dict[str, int] = {}
+    for key, names in aliases.items():
+        for alias in names:
+            if alias in index:
+                found[key] = index[alias]
+                break
+    return found
 
 
 # --- ZIP ------------------------------------------------------------------

@@ -23,7 +23,7 @@ from ..models import (
     Transaction,
     TransactionOrderLink,
 )
-from .matching import CENT, booking_window, chargeable_amounts, compile_pattern
+from .matching import CENT, booking_window, chargeable_amounts, compile_pattern, in_booking_window
 
 MAX_OPEN_ORDERS = 200
 MAX_CANDIDATES = 8  # per order, closest booking date first
@@ -141,9 +141,8 @@ def open_orders(db: Session, merchant: MerchantAccount, account_ids: Any) -> tup
         found: dict[int, TransactionRow] = {}
         for amount in amounts[order.id]:
             for t, account in by_amount.get(amount, []):
-                if (t.id, order.id) not in rejected and order.order_date - timedelta(
-                    days=days_before
-                ) <= t.booking_date <= order.order_date + timedelta(days=days_after):
+                in_window = in_booking_window(t.booking_date, order.order_date, merchant.kind)
+                if (t.id, order.id) not in rejected and in_window:
                     found[t.id] = (t, account)
         nearest = sorted(found.values(), key=lambda r: (abs((r[0].booking_date - order.order_date).days), r[0].id))
         result.append(OpenOrder(order, nearest[:MAX_CANDIDATES]))

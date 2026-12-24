@@ -228,4 +228,4 @@ The UI is available in German (default) and English.
 - [x] **Phase 3:** classifier, review list, automatic retraining, optional Ollama fallback, budget month
 - [ ] **Phase 4:** budgets, reports
 - [ ] Documented backup strategy for the database
-- [ ] Scheduled sync (would require storing the PIN and is deliberately left open)
+- [x] Scheduled sync (opt-in per connection; the PIN is then stored encrypted)

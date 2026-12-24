@@ -6,13 +6,15 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Iterable
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from sqlalchemy import delete, event, func, select
 from sqlalchemy.orm import Session
 
+from ..assignment import assign, clear_suggestion, suggest, unassign
 from ..config import get_settings
+from ..db import SessionLocal
 from ..models import (
     Account,
     Category,
@@ -158,7 +160,7 @@ def fit_household(db: Session, household_id: int, with_accuracy: bool = True) ->
     with _cache_lock:
         _cache[household_id] = (row.id, model)
     log.info(
-        "KI-Modell für Haushalt %s trainiert: %s eigene Beispiele, %s Kategorien, %.1fs",
+        "AI model for household %s trained: %s own examples, %s categories, %.1fs",
         household_id,
         own,
         len(model.classes),
@@ -197,7 +199,7 @@ def load_model(db: Session, household_id: int, train_if_missing: bool = True) ->
         model = Classifier.loads(blob)
     except Exception:
         # E.g. after a scikit-learn upgrade: simply retrain
-        log.warning("Gespeichertes KI-Modell nicht lesbar, wird neu trainiert", exc_info=True)
+        log.warning("Stored AI model cannot be read, retraining", exc_info=True)
         row = fit_household(db, household_id, with_accuracy=False)
         return _cache[household_id][1] if row else None
     with _cache_lock:
@@ -247,17 +249,15 @@ def categorize(
         if p.confidence >= settings.ai_auto_threshold:
             if t.category_id != p.category_id or t.category_source != CategorySource.model:
                 result.assigned += 1
-            t.category_id, t.category_source, t.rule_id = p.category_id, CategorySource.model, None
-            t.category_confidence = round(p.confidence, 4)
-            t.suggested_category_id, t.suggestion_confidence = None, None
+            assign(t, p.category_id, CategorySource.model, confidence=round(p.confidence, 4))
             continue
         if t.category_source == CategorySource.model:
-            t.category_id, t.category_source, t.category_confidence = None, None, None
+            unassign(t)
         if p.confidence >= settings.ai_suggest_threshold:
-            t.suggested_category_id, t.suggestion_confidence = p.category_id, round(p.confidence, 4)
+            suggest(t, p.category_id, round(p.confidence, 4))
             result.suggested += 1
         else:
-            t.suggested_category_id, t.suggestion_confidence = None, None
+            clear_suggestion(t)
         if t.id is not None:
             result.unsure_ids.append(t.id)
     return result
@@ -278,7 +278,6 @@ def recategorize(db: Session, household_id: int) -> CategorizeResult:
 _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="budgie-ai")
 _lock = threading.Lock()
 _retrain_pending: set[int] = set()
-_futures: list[Future] = []
 
 
 @dataclass
@@ -297,22 +296,31 @@ def _submit(fn: Callable, *args) -> None:
     if SYNC:
         fn(*args)
         return
-    with _lock:
-        _futures[:] = [f for f in _futures if not f.done()]
-        _futures.append(_executor.submit(fn, *args))
-
-
-def wait_idle(timeout: float = 60) -> None:
-    """Waits until all background tasks are done (for tests)."""
-    with _lock:
-        pending = list(_futures)
-    for f in pending:
-        f.result(timeout=timeout)
+    _executor.submit(fn, *args)
 
 
 def after_commit(db: Session, fn: Callable[[], None]) -> None:
     """Runs `fn` once the current database transaction has been committed."""
     event.listen(db, "after_commit", lambda _session: fn(), once=True)
+
+
+def retrain_after_commit(db: Session, household_id: int) -> None:
+    after_commit(db, lambda: schedule_retrain(household_id))
+
+
+def llm_after_commit(db: Session, household_id: int, transaction_ids: list[int]) -> None:
+    """Sends the transactions to the language model once they are committed. Does nothing without any."""
+    if transaction_ids:
+        after_commit(db, lambda: schedule_llm(household_id, transaction_ids))
+
+
+def categorize_with_follow_up(
+    db: Session, household_id: int, transactions: Iterable[Transaction], redo_model: bool = False
+) -> CategorizeResult:
+    """`categorize`, then what it leaves unsure goes to the language model after the commit."""
+    result = categorize(db, household_id, transactions, redo_model)
+    llm_after_commit(db, household_id, result.unsure_ids)
+    return result
 
 
 def schedule_retrain(household_id: int) -> None:
@@ -324,8 +332,6 @@ def schedule_retrain(household_id: int) -> None:
 
 
 def _retrain_job(household_id: int) -> None:
-    from ..db import SessionLocal
-
     if not SYNC:
         time.sleep(RETRAIN_DELAY)
     with _lock:
@@ -340,7 +346,7 @@ def _retrain_job(household_id: int) -> None:
         if result.unsure_ids:
             schedule_llm(household_id, result.unsure_ids)
     except Exception:
-        log.exception("Training der KI für Haushalt %s fehlgeschlagen", household_id)
+        log.exception("AI training for household %s failed", household_id)
 
 
 def schedule_llm(household_id: int, transaction_ids: list[int]) -> None:
@@ -350,8 +356,6 @@ def schedule_llm(household_id: int, transaction_ids: list[int]) -> None:
 
 
 def _llm_job(household_id: int, transaction_ids: list[int]) -> None:
-    from ..db import SessionLocal
-
     settings = get_settings()
     progress = llm_progress.setdefault(household_id, LlmProgress())
     ids = transaction_ids[: settings.ollama_max_per_run]
@@ -379,7 +383,7 @@ def _llm_job(household_id: int, transaction_ids: list[int]) -> None:
                 except llm.LlmError as exc:
                     progress.failed += 1
                     progress.last_error = str(exc)
-                    log.warning("Sprachmodell konnte Buchung %s nicht einordnen: %s", tid, exc)
+                    log.warning("Language model could not categorize transaction %s: %s", tid, exc)
                     if progress.failed >= 3 and progress.done == 0:
                         break  # Ollama does not respond at all, try again later
                     continue
@@ -388,13 +392,11 @@ def _llm_job(household_id: int, transaction_ids: list[int]) -> None:
                 exists = db.scalar(select(Category.id).where(Category.id == label_to_id[label]))
                 unchanged = t.category_id is None and t.category_source != CategorySource.split
                 if unchanged and exists is not None:
-                    t.category_id, t.category_source, t.rule_id = label_to_id[label], CategorySource.llm, None
-                    t.category_confidence = None
-                    t.suggested_category_id, t.suggestion_confidence = None, None
+                    assign(t, label_to_id[label], CategorySource.llm)
                     db.commit()
                 progress.done += 1
     except Exception as exc:
         progress.last_error = str(exc)
-        log.exception("Sprachmodell-Durchlauf für Haushalt %s fehlgeschlagen", household_id)
+        log.exception("Language model run for household %s failed", household_id)
     finally:
         progress.running = False

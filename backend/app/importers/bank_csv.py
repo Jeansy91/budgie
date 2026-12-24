@@ -26,6 +26,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from ..i18n import t
+from ..text import UMLAUTS
 from . import ing_csv
 from .common import CsvError, ParsedStatement, ParsedTransaction, assign_fingerprints, decode, normalize_iban
 
@@ -70,7 +71,7 @@ IBAN_RE = re.compile(r"\b([A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30})\b")
 def norm(header: str) -> str:
     """Normalized column name: lowercase, umlauts spelled out, single spaces."""
     text = header.strip().strip('"').lower()
-    text = text.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+    text = text.translate(UMLAUTS)
     return " ".join(text.split())
 
 

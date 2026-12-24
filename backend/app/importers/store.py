@@ -120,11 +120,8 @@ def store_transactions(
     match_orders(db, household_id, new)
     # Whatever no rule matches is categorized by the AI. Uncertain cases go to
     # the language model in the background after the commit, if configured.
-    result = ai.categorize(db, household_id, new)
+    result = ai.categorize_with_follow_up(db, household_id, new)
     batch.rows_categorized = by_transfer + by_rules + result.assigned
-    if result.unsure_ids:
-        ids = result.unsure_ids
-        ai.after_commit(db, lambda: ai.schedule_llm(household_id, ids))
     return batch
 
 
