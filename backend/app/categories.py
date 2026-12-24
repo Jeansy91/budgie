@@ -133,4 +133,4 @@ def apply_changes(db: Session, household_id: int) -> None:
     db.expire_all()  # children collections and bulk-updated rows are stale
     recompute(db, household_id)  # kinds and salary categories may have changed
     # Class IDs and labels of the classifier changed
-    ai.after_commit(db, lambda: ai.schedule_retrain(household_id))
+    ai.retrain_after_commit(db, household_id)

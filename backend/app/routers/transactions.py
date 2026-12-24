@@ -204,13 +204,10 @@ def create_transaction(data: TransactionIn, db: DB, user: CurrentUser):
     db.add(t)
     db.flush()
     if category is not None:
-        ai.after_commit(db, lambda: ai.schedule_retrain(household_id))
+        ai.retrain_after_commit(db, household_id)
     else:
         apply_rules(db, household_id, [t])
-        result = ai.categorize(db, household_id, [t])
-        if result.unsure_ids:
-            ids = result.unsure_ids
-            ai.after_commit(db, lambda: ai.schedule_llm(household_id, ids))
+        ai.categorize_with_follow_up(db, household_id, [t])
     db.commit()
     db.refresh(t)
     return TransactionOut.model_validate(t)
@@ -271,12 +268,12 @@ def update_transaction(transaction_id: int, data: TransactionPatch, db: DB, user
         if data.category_id is None:
             t.category_id, t.category_source, t.rule_id = None, None, None
             if was_manual:
-                ai.after_commit(db, lambda: ai.schedule_retrain(household_id))
+                ai.retrain_after_commit(db, household_id)
         else:
             category = get_category(db, user, data.category_id)
             t.category_id, t.category_source, t.rule_id = category.id, CategorySource.manual, None
             # Every correction or confirmation is a training example for the AI
-            ai.after_commit(db, lambda: ai.schedule_retrain(household_id))
+            ai.retrain_after_commit(db, household_id)
 
             if data.create_rule:
                 pattern = (data.rule_pattern or t.payee).strip()
@@ -311,6 +308,6 @@ def delete_transaction(transaction_id: int, db: DB, user: CurrentUser):
         raise http_error(status.HTTP_400_BAD_REQUEST, "transactions.not_manual")
     if t.category_source == CategorySource.manual:
         household_id = user.household_id
-        ai.after_commit(db, lambda: ai.schedule_retrain(household_id))
+        ai.retrain_after_commit(db, household_id)
     db.delete(t)
     db.commit()

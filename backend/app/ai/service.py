@@ -305,6 +305,25 @@ def after_commit(db: Session, fn: Callable[[], None]) -> None:
     event.listen(db, "after_commit", lambda _session: fn(), once=True)
 
 
+def retrain_after_commit(db: Session, household_id: int) -> None:
+    after_commit(db, lambda: schedule_retrain(household_id))
+
+
+def llm_after_commit(db: Session, household_id: int, transaction_ids: list[int]) -> None:
+    """Sends the transactions to the language model once they are committed. Does nothing without any."""
+    if transaction_ids:
+        after_commit(db, lambda: schedule_llm(household_id, transaction_ids))
+
+
+def categorize_with_follow_up(
+    db: Session, household_id: int, transactions: Iterable[Transaction], redo_model: bool = False
+) -> CategorizeResult:
+    """`categorize`, then what it leaves unsure goes to the language model after the commit."""
+    result = categorize(db, household_id, transactions, redo_model)
+    llm_after_commit(db, household_id, result.unsure_ids)
+    return result
+
+
 def schedule_retrain(household_id: int) -> None:
     with _lock:
         if household_id in _retrain_pending:

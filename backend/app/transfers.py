@@ -172,8 +172,5 @@ def redetect(db: Session, household_id: int) -> int:
     if released:
         db.flush()
         apply_rules(db, household_id, released)
-        result = ai.categorize(db, household_id, released)
-        if result.unsure_ids:
-            ids = result.unsure_ids
-            ai.after_commit(db, lambda: ai.schedule_llm(household_id, ids))
+        ai.categorize_with_follow_up(db, household_id, released)
     return changed
