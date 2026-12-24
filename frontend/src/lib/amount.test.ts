@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAmount } from './amount';
+import { parseAmount } from '#lib/amount.ts';
 
 describe('parseAmount', () => {
 	it.each([

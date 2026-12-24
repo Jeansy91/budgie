@@ -1,0 +1,850 @@
+<!--
+	Detail view of a single transaction.
+	Desktop: side panel on the right. Mobile (narrower than 760 px): bottom sheet.
+	Shows every stored field and offers the actions that belong to one
+	transaction: change the category, override the budget month, edit the custom
+	name and the note, and create a rule from it. Entries recorded by hand can
+	also be edited and deleted.
+-->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { api, removeSplits, updateTransaction } from '#lib/api.ts';
+	import CategorySelect from '#lib/categories/CategorySelect.svelte';
+	import { fieldLabel, matchLabel } from '#lib/categories/rules.ts';
+	import ReceiptSection from '#lib/transactions/ReceiptSection.svelte';
+	import OrderSection from '#lib/merchants/OrderSection.svelte';
+	import RuleForm from '#lib/categories/RuleForm.svelte';
+	import TransactionFacts from '#lib/transactions/TransactionFacts.svelte';
+	import SplitEditor from '#lib/transactions/SplitEditor.svelte';
+	import SplitShares from '#lib/transactions/SplitShares.svelte';
+	import ManualTransactionModal from '#lib/transactions/ManualTransactionModal.svelte';
+	import { RadioGroup, type SelectOption } from '#lib/ui/index.ts';
+	import { hasAlias, linkedMerchant, txName } from '#lib/merchants/merchants.ts';
+	import LogoButton from '#lib/payees/LogoButton.svelte';
+	import { categoryLabels, dateFormat, money, monthLabel, percent, shiftMonth } from '#lib/format.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
+	import type { Account, Category, Transaction, TransactionDetail, TransactionOrderLink } from '#lib/types.ts';
+	import X from '@lucide/svelte/icons/x';
+	import Check from '@lucide/svelte/icons/check';
+	import Hand from '@lucide/svelte/icons/hand';
+	import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import Bot from '@lucide/svelte/icons/bot';
+	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
+	import Info from '@lucide/svelte/icons/info';
+	import Split from '@lucide/svelte/icons/split';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+
+	let {
+		id,
+		categories,
+		accounts,
+		onclose,
+		onchange,
+		onreload
+	}: {
+		id: number;
+		categories: Category[];
+		accounts: Account[];
+		onclose: () => void;
+		/** The transaction changed (category, budget month, custom name, note) */
+		onchange?: (tx: Transaction) => void;
+		/** The list may have changed (a rule was applied, a manual entry was edited or deleted) */
+		onreload?: () => void;
+	} = $props();
+
+	let tx = $state<TransactionDetail | null>(null);
+	let error = $state('');
+	let notice = $state('');
+	let note = $state('');
+	let customName = $state('');
+	let panel = $state<HTMLElement>();
+	let labels = $derived(categoryLabels(categories));
+
+	async function load() {
+		try {
+			tx = await api<TransactionDetail>(`/transactions/${id}`);
+			note = tx.note;
+			customName = tx.custom_name ?? '';
+			error = '';
+		} catch (e) {
+			error = (e as Error).message;
+		}
+	}
+
+	$effect(() => {
+		void id;
+		tx = null;
+		notice = '';
+		splitOpen = false;
+		editing = false;
+		confirmingDelete = false;
+		load();
+	});
+
+	onMount(() => {
+		panel?.focus();
+		// The page behind the panel must not scroll on mobile
+		const prev = document.body.style.overflow;
+		document.body.style.overflow = 'hidden';
+		return () => (document.body.style.overflow = prev);
+	});
+
+	function onkeydown(e: KeyboardEvent) {
+		if (e.key !== 'Escape') return;
+		// A dropdown of the panel is open: let it close first
+		if (document.querySelector('body > .layer')) return;
+		// The dialog on top handles Escape itself (it may already be gone when this runs)
+		if (e.defaultPrevented || document.querySelector('body > .modal-overlay')) return;
+		onclose();
+	}
+
+	async function patch(body: Record<string, unknown>) {
+		if (!tx) return;
+		try {
+			const res = await updateTransaction(tx.id, body);
+			Object.assign(tx, res.transaction);
+			if (res.transaction.category_source !== 'rule') tx.rule = null;
+			onchange?.(res.transaction);
+			error = '';
+		} catch (e) {
+			error = (e as Error).message;
+		}
+	}
+
+	// --- Split and receipts ---------------------------------------------------
+	let splitOpen = $state(false);
+
+	/** The server changed the transaction (split, undo, applied receipt) */
+	function applyUpdate(updated: Transaction) {
+		if (!tx || tx.id !== updated.id) return;
+		Object.assign(tx, updated);
+		if (updated.category_source !== 'rule') tx.rule = null;
+		else load(); // the name of the rule is only part of the details
+		onchange?.(updated);
+		error = '';
+	}
+
+	async function undoSplit() {
+		if (!tx) return;
+		try {
+			applyUpdate(await removeSplits(tx.id));
+		} catch (e) {
+			error = (e as Error).message;
+		}
+	}
+
+	function setReceiptCount(count: number) {
+		if (!tx) return;
+		tx.receipt_count = count;
+		onchange?.(tx);
+	}
+
+	// --- Entries recorded by hand ----------------------------------------------
+	let editing = $state(false);
+	let confirmingDelete = $state(false);
+	let deleting = $state(false);
+	// The panel may be closed while a request runs; closing it twice would leave the page
+	let mounted = true;
+	onMount(() => () => (mounted = false));
+
+	async function edited(updated: Transaction) {
+		editing = false;
+		await load();
+		onchange?.(updated);
+		onreload?.();
+	}
+
+	async function remove() {
+		if (!tx) return;
+		deleting = true;
+		try {
+			await api(`/transactions/${tx.id}`, { method: 'DELETE' });
+			onreload?.();
+			if (mounted) onclose();
+		} catch (e) {
+			error = (e as Error).message;
+			confirmingDelete = false;
+		}
+		deleting = false;
+	}
+
+	// --- Category -----------------------------------------------------------
+	const pct = percent;
+	let isAi = $derived(tx?.category_source === 'model' || tx?.category_source === 'llm');
+	// Quick action: assign the transfer category (first subcategory of a transfer main category)
+	let transferTarget = $derived.by(() => {
+		for (const main of categories) {
+			if (main.kind !== 'transfer') continue;
+			return main.children[0] ?? main;
+		}
+		return null;
+	});
+	let inTransferCategory = $derived.by(() => {
+		if (!tx || tx.category_id === null) return false;
+		return categories.some((m) => m.kind === 'transfer' && (m.id === tx!.category_id || m.children.some((c) => c.id === tx!.category_id)));
+	});
+
+	// --- Budget month -------------------------------------------------------
+	let bookingMonth = $derived(tx ? tx.booking_date.slice(0, 7) : '');
+	let budgetMonth = $derived(tx ? tx.budget_date.slice(0, 7) : '');
+	let budgetValue = $derived<'auto' | 'same' | 'next'>(tx?.budget_shift ?? 'auto');
+	let budgetOptions = $derived<SelectOption<'auto' | 'same' | 'next'>[]>(
+		tx
+			? [
+					{ value: 'auto', label: t('budgetMenu.auto') },
+					{ value: 'same', label: `${monthLabel(bookingMonth)} (${t('detail.bookingMonthNote')})` },
+					{ value: 'next', label: `${monthLabel(shiftMonth(bookingMonth, 1))} (${t('detail.nextMonthNote')})` }
+				]
+			: []
+	);
+
+	// --- Custom name --------------------------------------------------------
+	function saveCustomName() {
+		if (!tx) return;
+		const value = customName.trim();
+		customName = value;
+		if (value !== (tx.custom_name ?? '')) patch({ custom_name: value });
+	}
+
+	function clearCustomName() {
+		customName = '';
+		saveCustomName();
+	}
+
+	function nameKeydown(e: KeyboardEvent) {
+		if (e.key === 'Enter') {
+			e.preventDefault();
+			saveCustomName();
+		}
+	}
+
+	// --- Note ---------------------------------------------------------------
+	function saveNote() {
+		if (tx && note !== tx.note) patch({ note });
+	}
+
+	// --- Rule from this transaction ------------------------------------------
+	async function ruleCreated(message: string) {
+		notice = message;
+		error = '';
+		await load();
+		if (tx) onchange?.(tx);
+		onreload?.();
+	}
+
+	// --- Merchant orders ------------------------------------------------------
+	/** The list shows an icon per transaction: keep it in sync with the links */
+	function syncOrderLink(links: TransactionOrderLink[]) {
+		if (!tx) return;
+		tx.order_link = links.some((l) => l.status === 'confirmed') ? 'confirmed' : links.length ? 'suggested' : null;
+		tx.linked_merchant = linkedMerchant(links);
+		onchange?.(tx);
+	}
+
+	// --- Formatting -----------------------------------------------------------
+	let longDay = $derived(dateFormat({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+</script>
+
+<svelte:window {onkeydown} />
+
+<div class="tx-layer">
+	<button class="backdrop" type="button" tabindex="-1" aria-label={t('detail.closeDetails')} onclick={onclose}></button>
+	<div class="panel" role="dialog" aria-modal="true" aria-labelledby="tx-detail-title" tabindex="-1" bind:this={panel}>
+		<div class="grip" aria-hidden="true"></div>
+		<header>
+			{#if tx}
+				<LogoButton {tx} />
+				<div class="title">
+					<h2 id="tx-detail-title">{txName(tx) || t('detail.transaction')}</h2>
+					{#if hasAlias(tx) && (tx.payee || tx.booking_text)}
+						<span class="sub original">{t('detail.originalName', { name: tx.payee || tx.booking_text })}</span>
+					{/if}
+					<span class="sub">{longDay.format(new Date(tx.booking_date + 'T12:00:00'))}</span>
+				</div>
+			{:else}
+				<div class="title"><h2 id="tx-detail-title">{t('detail.transaction')}</h2></div>
+			{/if}
+			<button class="ghost icon close" type="button" onclick={onclose} aria-label={t('common.close')} title={t('detail.closeEsc')}>
+				<X size={20} />
+			</button>
+		</header>
+
+		<div class="body">
+			{#if error}<div class="error">{error}</div>{/if}
+			{#if notice}<div class="ok"><Sparkles size={18} /> {notice}</div>{/if}
+
+			{#if !tx}
+				{#if !error}<div class="loading" aria-busy="true"><span></span><span></span><span></span></div>{/if}
+			{:else}
+				<div class="hero">
+					<span class="big amount" class:pos={Number(tx.amount) > 0}>{money(tx.amount)}</span>
+					{#if tx.booking_text}<span class="chip">{tx.booking_text}</span>{/if}
+				</div>
+
+				{#if tx.is_manual}
+					<div class="entry-actions">
+						{#if confirmingDelete}
+							<p class="delete-question"><CircleAlert size={16} /> {t('manual.deleteConfirm')}</p>
+							<button class="danger" type="button" onclick={remove} disabled={deleting}>{t('manual.deleteYes')}</button>
+							<button class="secondary" type="button" onclick={() => (confirmingDelete = false)} disabled={deleting}>
+								{t('common.cancel')}
+							</button>
+						{:else}
+							<button class="secondary" type="button" onclick={() => (editing = true)}>
+								<Pencil size={15} />
+								{t('manual.edit')}
+							</button>
+							<button class="danger" type="button" onclick={() => (confirmingDelete = true)}>
+								<Trash2 size={15} />
+								{t('common.delete')}
+							</button>
+						{/if}
+					</div>
+				{/if}
+
+				<!-- Category -->
+				<section>
+					<h3>{t('common.category')}</h3>
+					{#if tx.category_source === 'split'}
+						<SplitShares {tx} {categories} onedit={() => (splitOpen = true)} onundo={undoSplit} />
+					{:else}
+						<div class="cat-select">
+							<CategorySelect {categories} value={tx.category_id} onchange={(v) => patch({ category_id: v })} />
+						</div>
+					{/if}
+					<div class="origin" class:ai={isAi}>
+						{#if tx.category_source === 'manual'}
+							<Hand size={16} />
+							<span>{t('detail.manual')}</span>
+						{:else if tx.category_source === 'rule'}
+							<WandSparkles size={16} />
+							<span>
+								{t('detail.byRule')}
+								{#if tx.rule}
+									<span class="rule-text">
+										{fieldLabel(tx.rule.field)}
+										{matchLabel(tx.rule.match_type)}
+										{t('common.quoted', { text: tx.rule.pattern })}
+									</span>
+								{/if}
+								<a href="/categories/rules">{t('detail.manageRules')}</a>
+							</span>
+						{:else if tx.category_source === 'model'}
+							<Sparkles size={16} />
+							<span class="grow">
+								{t('detail.byAi')}
+								{#if tx.category_confidence !== null}
+									<span class="meter" title={t('detail.aiConfidence')}>
+										<span class="bar"><span style:width="{Math.round(tx.category_confidence * 100)}%"></span></span>
+										{t('detail.confident', { confidence: pct(tx.category_confidence) })}
+									</span>
+								{/if}
+							</span>
+						{:else if tx.category_source === 'transfer'}
+							<ArrowLeftRight size={16} />
+							<span class="grow">{t('detail.byTransfer')}</span>
+						{:else if tx.category_source === 'split'}
+							<Split size={16} />
+							<span class="grow">{t('split.byHand')}</span>
+						{:else if tx.category_source === 'llm'}
+							<Bot size={16} />
+							<span class="grow">{t('source.llmTitle')}</span>
+						{:else}
+							<Info size={16} />
+							<span>{t('detail.noCategory')}</span>
+						{/if}
+						{#if isAi}
+							<button class="confirm" type="button" onclick={() => patch({ category_id: tx!.category_id })}>
+								<Check size={15} />
+								{t('detail.looksRight')}
+							</button>
+						{/if}
+					</div>
+					{#if tx.category_source !== 'split'}
+						<div class="quick">
+							{#if transferTarget && !inTransferCategory}
+								<button class="mark-transfer" type="button" onclick={() => patch({ category_id: transferTarget!.id })}>
+									<ArrowLeftRight size={14} />
+									{t('detail.markTransfer')}
+								</button>
+							{/if}
+							{#if Number(tx.amount) !== 0}
+								<button class="mark-transfer" type="button" onclick={() => (splitOpen = true)}>
+									<Split size={14} />
+									{t('split.open')}
+								</button>
+							{/if}
+						</div>
+					{/if}
+					{#if tx.category_source !== 'split' && tx.category_id === null && tx.suggested_category_id !== null}
+						<button class="suggest" type="button" onclick={() => patch({ category_id: tx!.suggested_category_id })}>
+							<WandSparkles size={14} />
+							<span class="txt">{t('transactions.suggestion')} <strong>{labels.get(tx.suggested_category_id)}</strong></span>
+							<span class="conf">{pct(tx.suggestion_confidence)}</span>
+							<span class="take">{t('transactions.accept')}</span>
+						</button>
+					{/if}
+				</section>
+
+				<!-- Budget month -->
+				<section>
+					<h3>{t('budgetMenu.title')}</h3>
+					<RadioGroup
+						options={budgetOptions}
+						value={budgetValue}
+						label={t('detail.budgetMonth')}
+						variant="list"
+						onchange={(v) => patch({ budget_shift: v })}
+					/>
+					<p class="hint">
+						{#if tx.budget_shift === null}
+							{t('detail.autoCountsFor', { month: monthLabel(budgetMonth) })}
+						{/if}
+						{t('detail.budgetHint')}
+					</p>
+				</section>
+
+				<!-- Purpose -->
+				{#if tx.purpose}
+					<section>
+						<h3>{t('detail.purpose')}</h3>
+						<p class="purpose">{tx.purpose}</p>
+					</section>
+				{/if}
+
+				<!-- Loaded again when the amount of a manual entry changed: the signs of its receipts follow it -->
+				{#key tx.amount}
+					<ReceiptSection {tx} {categories} oncount={setReceiptCount} onsaved={applyUpdate} />
+				{/key}
+			{/if}
+
+			<!-- Orders: outside the block above, so it stays mounted while the transaction loads -->
+			<OrderSection {id} {tx} onlinked={syncOrderLink} onerror={(message) => (error = message)} />
+
+			{#if tx}
+				<!-- Details -->
+				<TransactionFacts {tx} {budgetMonth} />
+
+				<!-- Custom name -->
+				{#if !tx.is_manual || tx.custom_name}
+					<section>
+						<h3><label for="tx-custom-name">{t('detail.customName')}</label></h3>
+						<div class="name-field">
+							<input
+								id="tx-custom-name"
+								type="text"
+								maxlength="255"
+								placeholder={t('detail.customNamePlaceholder')}
+								bind:value={customName}
+								onblur={saveCustomName}
+								onkeydown={nameKeydown}
+							/>
+							{#if customName}
+								<button
+									class="ghost icon clear"
+									type="button"
+									onclick={clearCustomName}
+									aria-label={t('detail.clearCustomName')}
+									title={t('detail.clearCustomName')}
+								>
+									<X size={16} />
+								</button>
+							{/if}
+						</div>
+					</section>
+				{/if}
+
+				<!-- Note -->
+				<section>
+					<h3><label for="tx-note">{t('detail.note')}</label></h3>
+					<textarea id="tx-note" rows="2" placeholder={t('detail.notePlaceholder')} bind:value={note} onblur={saveNote}></textarea>
+				</section>
+			{/if}
+
+			<!-- Rule -->
+			<RuleForm {id} {tx} {categories} oncreated={ruleCreated} onerror={(message) => (error = message)} />
+		</div>
+	</div>
+</div>
+
+{#if splitOpen && tx}
+	<SplitEditor {tx} {categories} onclose={() => (splitOpen = false)} onsaved={applyUpdate} />
+{/if}
+
+<ManualTransactionModal
+	open={editing}
+	transaction={editing && tx ? { ...tx, note } : null}
+	{accounts}
+	{categories}
+	onclose={() => (editing = false)}
+	onsaved={edited}
+/>
+
+<style>
+	.tx-layer {
+		position: fixed;
+		inset: 0;
+		z-index: 50;
+	}
+	.backdrop {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		padding: 0;
+		border-radius: 0;
+		background: rgb(15 23 42 / 0.28);
+		box-shadow: none;
+		cursor: default;
+		animation: fade 0.15s ease-out;
+	}
+	.backdrop:hover {
+		filter: none;
+		box-shadow: none;
+	}
+	.panel {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		width: min(460px, 100%);
+		display: flex;
+		flex-direction: column;
+		background: var(--surface);
+		border-left: 1px solid var(--border);
+		box-shadow: var(--shadow-lg);
+		outline: none;
+		animation: slide-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+	}
+	.grip {
+		display: none;
+	}
+	header {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.85rem;
+		padding: 1.25rem 1.25rem 1rem;
+		border-bottom: 1px solid var(--border);
+	}
+	.title {
+		flex: 1;
+		min-width: 0;
+	}
+	h2 {
+		margin: 0;
+		font-size: 1.1rem;
+		line-height: 1.3;
+		overflow-wrap: anywhere;
+	}
+	.sub {
+		font-size: 0.83rem;
+		color: var(--muted);
+	}
+	.original {
+		display: block;
+		overflow-wrap: anywhere;
+	}
+	.close {
+		flex: none;
+		margin: -0.3rem -0.4rem 0 0;
+	}
+	.body {
+		flex: 1;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		padding: 1rem 1.25rem 1.5rem;
+	}
+	.hero {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+		margin-bottom: 0.5rem;
+	}
+	.big {
+		font-size: 1.9rem;
+		font-weight: 750;
+		letter-spacing: -0.02em;
+	}
+	.chip {
+		padding: 0.2rem 0.6rem;
+		border-radius: 999px;
+		background: var(--surface-2);
+		color: var(--muted);
+		font-size: 0.78rem;
+		font-weight: 600;
+	}
+	section {
+		padding: 1rem 0;
+	}
+	/* Also after a section of a child component */
+	:global(section) + section {
+		border-top: 1px solid var(--border);
+	}
+	h3 {
+		margin: 0 0 0.65rem;
+		font-size: 0.72rem;
+		font-weight: 650;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--faint);
+	}
+	h3 label {
+		font: inherit;
+		color: inherit;
+		margin: 0;
+	}
+	.entry-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.25rem;
+	}
+	.delete-question {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		width: 100%;
+		margin: 0;
+		color: var(--expense);
+		font-weight: 600;
+		font-size: 0.9rem;
+	}
+	.cat-select :global(.select-trigger) {
+		width: 100%;
+	}
+	.origin {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-top: 0.6rem;
+		font-size: 0.85rem;
+		color: var(--muted);
+	}
+	.origin > :global(svg) {
+		flex: none;
+	}
+	.origin.ai > :global(svg) {
+		color: var(--accent-strong);
+	}
+	.origin .grow {
+		flex: 1;
+		min-width: 0;
+	}
+	.rule-text {
+		display: block;
+		color: var(--text);
+		font-weight: 550;
+		overflow-wrap: anywhere;
+	}
+	.origin a {
+		font-size: 0.8rem;
+	}
+	.meter {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-top: 0.3rem;
+		color: var(--text);
+		font-weight: 600;
+		font-size: 0.8rem;
+	}
+	.bar {
+		flex: 1;
+		max-width: 9rem;
+		height: 0.4rem;
+		border-radius: 999px;
+		background: var(--surface-3);
+		overflow: hidden;
+	}
+	.bar span {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--gradient);
+	}
+	.confirm {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		padding: 0.35rem 0.75rem;
+		border-radius: 999px;
+		background: var(--accent-soft);
+		color: var(--accent-strong);
+		box-shadow: none;
+		font-size: 0.82rem;
+	}
+	.confirm:hover {
+		background: var(--accent);
+		color: #fff;
+		filter: none;
+	}
+	.quick {
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: 0.5rem;
+	}
+	.mark-transfer {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		margin-top: 0.6rem;
+		padding: 0.35rem 0.75rem;
+		border-radius: 999px;
+		background: var(--surface-2);
+		color: var(--muted);
+		box-shadow: none;
+		font-size: 0.82rem;
+		font-weight: 550;
+	}
+	.mark-transfer:hover {
+		background: var(--surface-3);
+		filter: none;
+	}
+	.suggest {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		width: 100%;
+		margin-top: 0.6rem;
+		padding: 0.45rem 0.45rem 0.45rem 0.75rem;
+		border-radius: var(--radius-sm);
+		background: var(--warn-soft);
+		color: var(--warn);
+		box-shadow: none;
+		font-size: 0.85rem;
+		font-weight: 500;
+		text-align: left;
+	}
+	.suggest .txt {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.suggest strong {
+		font-weight: 650;
+	}
+	.suggest .take {
+		flex: none;
+		padding: 0.2rem 0.65rem;
+		border-radius: 999px;
+		background: var(--surface);
+		color: var(--text);
+		font-weight: 600;
+	}
+	.suggest:hover {
+		filter: none;
+	}
+	.suggest:hover .take {
+		background: var(--accent);
+		color: #fff;
+	}
+	.hint {
+		margin: 0.6rem 0 0;
+		font-size: 0.8rem;
+		color: var(--muted);
+	}
+	.purpose {
+		margin: 0;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		font-size: 0.92rem;
+		line-height: 1.5;
+		user-select: text;
+	}
+	.name-field {
+		position: relative;
+	}
+	.name-field input {
+		width: 100%;
+		padding-right: 2.4rem;
+	}
+	.clear {
+		position: absolute;
+		top: 50%;
+		right: 0.3rem;
+		transform: translateY(-50%);
+		padding: 0.25rem;
+	}
+	textarea {
+		width: 100%;
+		resize: vertical;
+		min-height: 4rem;
+	}
+	.loading {
+		display: grid;
+		gap: 0.8rem;
+		padding-top: 0.5rem;
+	}
+	.loading span {
+		height: 1.1rem;
+		border-radius: 8px;
+		background: var(--surface-2);
+		animation: pulse 1.2s ease-in-out infinite;
+	}
+	.loading span:first-child {
+		width: 45%;
+		height: 2rem;
+	}
+	.loading span:last-child {
+		width: 70%;
+	}
+	@keyframes pulse {
+		50% {
+			opacity: 0.5;
+		}
+	}
+	@keyframes fade {
+		from {
+			opacity: 0;
+		}
+	}
+	@keyframes slide-in {
+		from {
+			transform: translateX(100%);
+		}
+	}
+	@keyframes slide-up {
+		from {
+			transform: translateY(100%);
+		}
+	}
+
+	/* Mobile: bottom sheet above the tab bar */
+	@media (max-width: 760px) {
+		.panel {
+			top: auto;
+			left: 0;
+			width: 100%;
+			max-height: 92dvh;
+			border-left: 0;
+			border-radius: 22px 22px 0 0;
+			animation: slide-up 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
+		}
+		.grip {
+			display: block;
+			width: 2.5rem;
+			height: 0.3rem;
+			border-radius: 999px;
+			background: var(--surface-3);
+			margin: 0.6rem auto 0;
+			flex: none;
+		}
+		header {
+			padding: 0.75rem 1rem 0.85rem;
+		}
+		.body {
+			padding: 0.75rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.panel,
+		.backdrop {
+			animation: none;
+		}
+	}
+</style>

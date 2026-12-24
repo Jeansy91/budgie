@@ -1,18 +1,25 @@
 import { goto } from '$app/navigation';
-import { getLocale, t } from './i18n/index.svelte';
+import { getLocale, t } from '#lib/i18n/index.svelte.ts';
 import type {
+	Account,
+	BankConnection,
+	BudgetSettings,
+	Category,
 	MerchantAccount,
 	MerchantKind,
 	MerchantImportResult,
 	MerchantOrderSummary,
 	MerchantReview,
 	Receipt,
+	Rule,
 	Share,
 	Transaction,
 	PayeeLogo,
 	TransactionBrief,
-	TransactionOrderLink
-} from './types';
+	TransactionOrderLink,
+	TransferSettings,
+	User
+} from '#lib/types.ts';
 
 export class ApiError extends Error {
 	constructor(
@@ -98,6 +105,56 @@ export async function api<T = unknown>(
 	}
 	return body as T;
 }
+
+// --- Transactions --------------------------------------------------------------------------------
+
+export const listTransactions = (params: Record<string, unknown>) =>
+	api<{ items: Transaction[]; total: number; sum_in: string; sum_out: string }>('/transactions', { params });
+
+export const updateTransaction = (id: number, body: Record<string, unknown>) =>
+	api<{ transaction: Transaction }>(`/transactions/${id}`, { method: 'PATCH', body });
+
+// --- Categories and rules ------------------------------------------------------------------------
+
+export const listCategories = () => api<Category[]>('/categories');
+
+export const createCategory = (body: { name: string; kind?: Category['kind']; parent_id?: number }) =>
+	api('/categories', { method: 'POST', body });
+
+export const updateCategory = (id: number, body: { name?: string; kind?: Category['kind']; parent_id?: number | null }) =>
+	api(`/categories/${id}`, { method: 'PATCH', body });
+
+export const listRules = () => api<Rule[]>('/rules');
+
+/** `params.apply: 'false'` saves the rule without applying it to existing transactions */
+export const createRule = (
+	body: Pick<Rule, 'field' | 'match_type' | 'pattern'> & { category_id: number | null; priority?: number },
+	params?: { apply?: 'false' }
+) => api<Rule>('/rules', { method: 'POST', body, params });
+
+// --- Accounts, users and bank connections --------------------------------------------------------
+
+export const listAccounts = () => api<Account[]>('/accounts');
+
+export const listUsers = () => api<User[]>('/users');
+
+export const listConnections = () => api<BankConnection[]>('/fints/connections');
+
+export const updateConnection = (id: number, body: Record<string, unknown>) => api(`/fints/connections/${id}`, { method: 'PATCH', body });
+
+export const logoutUser = () => api('/auth/logout', { method: 'POST' });
+
+// --- Settings ------------------------------------------------------------------------------------
+
+export const getBudgetSettings = () => api<BudgetSettings>('/budget-month/settings');
+
+export const saveBudgetSettings = (body: Omit<BudgetSettings, 'shifted_count'>, options: { keepalive?: boolean } = {}) =>
+	api<BudgetSettings>('/budget-month/settings', { method: 'PUT', body, keepalive: options.keepalive });
+
+export const getTransferSettings = () => api<TransferSettings>('/transfers/settings');
+
+export const saveTransferSettings = (body: Pick<TransferSettings, 'auto_detect' | 'extra_accounts'>) =>
+	api<TransferSettings>('/transfers/settings', { method: 'PUT', body });
 
 // --- Merchant accounts (Amazon orders, PayPal payments) -----------------------------------------
 

@@ -1,5 +1,5 @@
 /** English UI texts. Must provide every key of de.ts. */
-import type { Messages } from './de';
+import type { Messages } from '#lib/i18n/de.ts';
 
 const en: Messages = {
 	common: {

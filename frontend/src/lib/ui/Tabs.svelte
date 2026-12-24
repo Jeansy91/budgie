@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
 	import { page } from '$app/state';
-	import { intlLocale } from '../i18n/index.svelte';
+	import { intlLocale } from '#lib/i18n/index.svelte.ts';
 
 	let {
 		label,

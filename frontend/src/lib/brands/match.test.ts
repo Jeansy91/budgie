@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ICONS, type BrandId } from './icons';
-import { BRAND_RULES, brandFor, normalize, txBrand, withoutCardPrefixes } from './match';
+import { ICONS, type BrandId } from '#lib/brands/icons.ts';
+import { BRAND_RULES, brandFor, normalize, txBrand, withoutCardPrefixes } from '#lib/brands/match.ts';
 
 describe('normalize', () => {
 	it('spells out umlauts, "&" and "+" and drops punctuation and diacritics', () => {

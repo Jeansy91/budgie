@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { listMerchants } from '#lib/api.ts';
-	import MerchantReview from '#lib/MerchantReview.svelte';
+	import MerchantReview from '#lib/merchants/MerchantReview.svelte';
 	import { loadNavCounts } from '#lib/navCounts.svelte.ts';
 	import { PageHeader } from '#lib/ui/index.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';

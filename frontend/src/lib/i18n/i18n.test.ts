@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import de from './de';
-import en from './en';
-import { browserLocale, getLocale, intlLocale, t } from './index.svelte';
+import de from '#lib/i18n/de.ts';
+import en from '#lib/i18n/en.ts';
+import { browserLocale, getLocale, intlLocale, t } from '#lib/i18n/index.svelte.ts';
 
 type Node = string | { [k: string]: Node };
 

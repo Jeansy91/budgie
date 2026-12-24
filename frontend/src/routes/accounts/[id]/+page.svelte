@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { api } from '#lib/api.ts';
+	import { api, listAccounts, listConnections, listUsers } from '#lib/api.ts';
 	import { Checkbox, PageHeader, Switch } from '#lib/ui/index.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { dateTime, iban, money } from '#lib/format.ts';
@@ -24,14 +24,14 @@
 
 	async function load() {
 		try {
-			const [accounts, u] = await Promise.all([api<Account[]>('/accounts'), api<User[]>('/users')]);
+			const [accounts, u] = await Promise.all([listAccounts(), listUsers()]);
 			users = u;
 			account = accounts.find((a) => String(a.id) === page.params.id) ?? null;
 			if (account) {
 				draft = { name: account.name, shared: account.shared, member_ids: [...account.member_ids] };
 				// The connection details are optional: a failure only hides the card
 				connection = account.bank_connection_id
-					? ((await api<BankConnection[]>('/fints/connections').catch(() => [])).find((c) => c.id === account!.bank_connection_id) ?? null)
+					? ((await listConnections().catch(() => [])).find((c) => c.id === account!.bank_connection_id) ?? null)
 					: null;
 			}
 		} catch (e) {

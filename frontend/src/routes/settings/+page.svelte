@@ -5,14 +5,23 @@
 
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { api } from '#lib/api.ts';
+	import {
+		api,
+		getBudgetSettings,
+		getTransferSettings,
+		listCategories,
+		listUsers,
+		logoutUser,
+		saveBudgetSettings,
+		saveTransferSettings
+	} from '#lib/api.ts';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { ActionMenu, Checkbox, Modal, PasswordInput, RadioGroup, Switch, SettingSubRow, type MenuItem } from '#lib/ui/index.ts';
-	import BudgetMonthSettings from '#lib/BudgetMonthSettings.svelte';
-	import TransferSettingsForm from '#lib/TransferSettings.svelte';
+	import BudgetMonthSettings from '#lib/settings/BudgetMonthSettings.svelte';
+	import TransferSettingsForm from '#lib/settings/TransferSettings.svelte';
 	import DayStepper from '#lib/DayStepper.svelte';
-	import { settingsSaver } from '#lib/settingsSaver.ts';
-	import { salarySummary } from '#lib/settingsSummary.ts';
+	import { settingsSaver } from '#lib/settings/settingsSaver.ts';
+	import { salarySummary } from '#lib/settings/settingsSummary.ts';
 	import { initials } from '#lib/colors.ts';
 	import { LOCALES, browserLocale, t, type Locale } from '#lib/i18n/index.svelte.ts';
 	import { loadNavCounts } from '#lib/navCounts.svelte.ts';
@@ -42,7 +51,7 @@
 	let saving = false;
 
 	function putBudget({ shifted_count, ...body }: BudgetSettings, keepalive = false) {
-		return api<BudgetSettings>('/budget-month/settings', { method: 'PUT', body, keepalive });
+		return saveBudgetSettings(body, { keepalive });
 	}
 	// Switch and days save through one queue; every save reassigns transactions,
 	// so clicks on the days are collected first
@@ -65,16 +74,16 @@
 	}
 
 	leaving
-		.then(() => api<BudgetSettings>('/budget-month/settings'))
+		.then(() => getBudgetSettings())
 		.then((s) => {
 			budgetSaver.confirm(s);
 			budget = s;
 		})
 		.catch(fail);
-	api<Category[]>('/categories')
+	listCategories()
 		.then((c) => (categories = c))
 		.catch(() => {});
-	api<TransferSettings>('/transfers/settings')
+	getTransferSettings()
 		.then((s) => (transfers = s))
 		.catch(fail);
 
@@ -120,7 +129,7 @@
 		saving = true;
 		try {
 			const body = { auto_detect: on, extra_accounts: transfers.extra_accounts };
-			transfersChanged(await api<TransferSettings>('/transfers/settings', { method: 'PUT', body }));
+			transfersChanged(await saveTransferSettings(body));
 		} catch (e) {
 			transfers.auto_detect = !on;
 			transfersSaved = '';
@@ -140,7 +149,7 @@
 	let newUser = $state(emptyUser());
 
 	const loadUsers = () =>
-		api<User[]>('/users')
+		listUsers()
 			.then((u) => (users = u))
 			.catch(fail);
 	loadUsers();
@@ -227,7 +236,7 @@
 
 	async function logout() {
 		await budgetSaver.flush();
-		await api('/auth/logout', { method: 'POST' });
+		await logoutUser();
 		await invalidateAll();
 		await goto('/login');
 	}

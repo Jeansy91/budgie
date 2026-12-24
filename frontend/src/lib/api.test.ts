@@ -6,15 +6,31 @@ vi.mock('$app/navigation', () => ({ goto: (...args: unknown[]) => goto(...args) 
 import {
 	ApiError,
 	api,
+	createCategory,
+	createRule,
 	deleteReceipt,
+	getBudgetSettings,
+	getTransferSettings,
+	listAccounts,
+	listCategories,
+	listConnections,
 	listReceipts,
+	listRules,
+	listTransactions,
+	listUsers,
+	logoutUser,
 	readReceipt,
 	receiptFileUrl,
 	removeSplits,
+	saveBudgetSettings,
 	saveReceiptItems,
 	saveSplits,
+	saveTransferSettings,
+	updateCategory,
+	updateConnection,
+	updateTransaction,
 	uploadReceipt
-} from './api';
+} from '#lib/api.ts';
 
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -156,5 +172,61 @@ describe('split and receipt endpoints', () => {
 		]);
 		expect(fetchMock.mock.calls[3][1].body.get('file').name).toBe('a.pdf');
 		expect(receiptFileUrl(3)).toBe('/api/receipts/3/file');
+	});
+});
+
+describe('shared endpoints', () => {
+	it('uses the paths, methods and bodies of the API', async () => {
+		fetchMock.mockImplementation(async () => json({}));
+		await listTransactions({ q: 'rewe', limit: 1 });
+		await updateTransaction(1, { category_id: null });
+		await listCategories();
+		await createCategory({ name: 'a', parent_id: 2 });
+		await updateCategory(2, { parent_id: null });
+		await listRules();
+		await createRule({ field: 'payee', match_type: 'contains', pattern: 'a', category_id: 2 }, { apply: 'false' });
+		await listAccounts();
+		await listUsers();
+		await listConnections();
+		await updateConnection(4, { reset_tan_mechanism: true });
+		await logoutUser();
+		await getBudgetSettings();
+		await getTransferSettings();
+		await saveTransferSettings({ auto_detect: true, extra_accounts: [] });
+		expect(fetchMock.mock.calls.map(([url, init]) => [`${init.method} ${url}`, init.body])).toEqual([
+			['GET /api/transactions?q=rewe&limit=1', undefined],
+			['PATCH /api/transactions/1', '{"category_id":null}'],
+			['GET /api/categories', undefined],
+			['POST /api/categories', '{"name":"a","parent_id":2}'],
+			['PATCH /api/categories/2', '{"parent_id":null}'],
+			['GET /api/rules', undefined],
+			['POST /api/rules?apply=false', '{"field":"payee","match_type":"contains","pattern":"a","category_id":2}'],
+			['GET /api/accounts', undefined],
+			['GET /api/users', undefined],
+			['GET /api/fints/connections', undefined],
+			['PATCH /api/fints/connections/4', '{"reset_tan_mechanism":true}'],
+			['POST /api/auth/logout', undefined],
+			['GET /api/budget-month/settings', undefined],
+			['GET /api/transfers/settings', undefined],
+			['PUT /api/transfers/settings', '{"auto_detect":true,"extra_accounts":[]}']
+		]);
+	});
+
+	it('keeps the budget settings request alive only when asked', async () => {
+		fetchMock.mockImplementation(async () => json({}));
+		const settings = {
+			salary_shift_enabled: true,
+			salary_shift_days: 3,
+			salary_category_ids: [],
+			salary_payees: [],
+			salary_auto_detect: true
+		};
+		await saveBudgetSettings(settings);
+		await saveBudgetSettings(settings, { keepalive: true });
+		expect(fetchMock.mock.calls.map(([url, init]) => [`${init.method} ${url}`, init.keepalive])).toEqual([
+			['PUT /api/budget-month/settings', undefined],
+			['PUT /api/budget-month/settings', true]
+		]);
+		expect(fetchMock.mock.calls[0][1].body).toBe(JSON.stringify(settings));
 	});
 });

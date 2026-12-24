@@ -3,7 +3,7 @@
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
-	import { api } from '#lib/api.ts';
+	import { logoutUser } from '#lib/api.ts';
 	import { initials } from '#lib/colors.ts';
 	import Logo from '#lib/Logo.svelte';
 	import { getLocale, t, type MessageKey } from '#lib/i18n/index.svelte.ts';
@@ -14,8 +14,8 @@
 	import Settings from '@lucide/svelte/icons/settings';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import { loadNavCounts, navCounts } from '#lib/navCounts.svelte.ts';
-	import { clearPayeeLogos, loadPayeeLogos } from '#lib/payeeLogos.svelte.ts';
-	import { isUnder } from '#lib/settingsStatus.ts';
+	import { clearPayeeLogos, loadPayeeLogos } from '#lib/payees/payeeLogos.svelte.ts';
+	import { isUnder } from '#lib/paths.ts';
 
 	let { data, children } = $props();
 
@@ -45,7 +45,7 @@
 	});
 
 	async function logout() {
-		await api('/auth/logout', { method: 'POST' });
+		await logoutUser();
 		await invalidateAll();
 		await goto('/login');
 	}

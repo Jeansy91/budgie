@@ -14,7 +14,7 @@
 </script>
 
 <script lang="ts">
-	import Popover from './Popover.svelte';
+	import Popover from '#lib/ui/Popover.svelte';
 
 	let {
 		anchor,

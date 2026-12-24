@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { api } from '#lib/api.ts';
-	import CategorySelect from '#lib/CategorySelect.svelte';
+	import { api, createRule, listCategories, listRules } from '#lib/api.ts';
+	import CategorySelect from '#lib/categories/CategorySelect.svelte';
+	import { fieldLabel, fieldOptions, matchLabel, matchOptions } from '#lib/categories/rules.ts';
 	import { NumberInput, Select, Switch } from '#lib/ui/index.ts';
 	import { categoryLabels } from '#lib/format.ts';
 	import type { Category, Rule } from '#lib/types.ts';
@@ -29,14 +30,8 @@
 		priority: 0
 	});
 
-	const fieldLabel = (field: Rule['field']) => t(`rules.field.${field}`);
-	const matchLabel = (match: Rule['match_type']) => t(`rules.match.${match}`);
-	let fieldOptions = $derived(
-		(['payee', 'recipient', 'sender', 'purpose', 'any'] as const).map((value) => ({ value, label: fieldLabel(value) }))
-	);
-	let matchOptions = $derived(
-		(['contains', 'equals', 'starts_with', 'regex'] as const).map((value) => ({ value, label: matchLabel(value) }))
-	);
+	let ruleFieldOptions = $derived(fieldOptions());
+	let ruleMatchOptions = $derived(matchOptions());
 
 	async function run(fn: () => Promise<unknown>) {
 		try {
@@ -45,15 +40,15 @@
 		} catch (e) {
 			error = (e as Error).message;
 		}
-		rules = await api<Rule[]>('/rules');
+		rules = await listRules();
 	}
-	api<Category[]>('/categories').then((c) => (categories = c));
+	listCategories().then((c) => (categories = c));
 	run(async () => {});
 
 	const create = (e: SubmitEvent) => {
 		e.preventDefault();
 		run(async () => {
-			const r = await api<Rule>('/rules', { method: 'POST', body: draft });
+			const r = await createRule(draft);
 			notice = t('rules.created', { count: r.match_count });
 			draft.pattern = '';
 		});
@@ -84,8 +79,8 @@
 
 <form class="card row builder" onsubmit={create}>
 	<span class="wand"><WandSparkles size={20} /></span>
-	<div class="field">{t('rules.if')} <Select options={fieldOptions} bind:value={draft.field} label={t('rules.fieldLabel')} /></div>
-	<div class="field">&nbsp;<Select options={matchOptions} bind:value={draft.match_type} label={t('rules.condition')} /></div>
+	<div class="field">{t('rules.if')} <Select options={ruleFieldOptions} bind:value={draft.field} label={t('rules.fieldLabel')} /></div>
+	<div class="field">&nbsp;<Select options={ruleMatchOptions} bind:value={draft.match_type} label={t('rules.condition')} /></div>
 	<label>{t('rules.text')} <input bind:value={draft.pattern} required placeholder={t('rules.textPlaceholder')} /></label>
 	<div class="field">
 		{t('rules.then')}

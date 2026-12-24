@@ -3,7 +3,7 @@
 	All other attributes (required, minlength, autocomplete, inputmode …) are passed through.
 -->
 <script lang="ts">
-	import { t } from '../i18n/index.svelte';
+	import { t } from '#lib/i18n/index.svelte.ts';
 	import type { HTMLInputAttributes } from 'svelte/elements';
 	import Eye from '@lucide/svelte/icons/eye';
 	import EyeOff from '@lucide/svelte/icons/eye-off';

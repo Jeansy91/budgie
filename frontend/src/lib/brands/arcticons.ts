@@ -8,7 +8,7 @@
 //
 // See THIRD_PARTY_NOTICES.md.
 
-import type { BrandIcon } from './icons';
+import type { BrandIcon } from '#lib/brands/icons.ts';
 
 export type ArcticonsId =
 	| 'bauhaus'

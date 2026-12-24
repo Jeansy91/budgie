@@ -5,15 +5,24 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { pushState } from '$app/navigation';
-	import { api, confirmOrderLink, getMerchantReview, listMerchants, removeOrderLink } from '#lib/api.ts';
-	import CategorySelect from '#lib/CategorySelect.svelte';
-	import SplitChip from '#lib/SplitChip.svelte';
-	import TransactionDetail from '#lib/TransactionDetail.svelte';
-	import TransactionTabs from '#lib/TransactionTabs.svelte';
+	import {
+		confirmOrderLink,
+		getMerchantReview,
+		listAccounts,
+		listCategories,
+		listMerchants,
+		listTransactions,
+		removeOrderLink,
+		updateTransaction
+	} from '#lib/api.ts';
+	import CategorySelect from '#lib/categories/CategorySelect.svelte';
+	import SplitChip from '#lib/transactions/SplitChip.svelte';
+	import TransactionDetail from '#lib/transactions/TransactionDetail.svelte';
+	import TransactionTabs from '#lib/transactions/TransactionTabs.svelte';
 	import { loadNavCounts } from '#lib/navCounts.svelte.ts';
-	import { UNCATEGORIZED_FILTER, UNSURE_FILTER } from '#lib/reviewCounts.ts';
+	import { UNCATEGORIZED_FILTER, UNSURE_FILTER } from '#lib/transactions/reviewCounts.ts';
 	import { categoryColors } from '#lib/colors.ts';
-	import { briefName, itemsPreview, orderTitle, txName } from '#lib/merchants.ts';
+	import { briefName, itemsPreview, orderTitle, txName } from '#lib/merchants/merchants.ts';
 	import { categoryLabels, day, money } from '#lib/format.ts';
 	import { getLocale, t } from '#lib/i18n/index.svelte.ts';
 	import type { Account, Category, MerchantAccount, MerchantOrder, ReviewSuggestion, Transaction } from '#lib/types.ts';
@@ -61,9 +70,7 @@
 
 	async function loadSection(section: Section, key: 'unsure' | 'open') {
 		const mine = ++latest[key];
-		const res = await api<{ items: Transaction[]; total: number }>('/transactions', {
-			params: { ...section.filter, limit: Math.min(section.limit, MAX) }
-		});
+		const res = await listTransactions({ ...section.filter, limit: Math.min(section.limit, MAX) });
 		if (mine !== latest[key]) return;
 		section.items = res.items;
 		section.total = res.total;
@@ -95,8 +102,8 @@
 	}
 
 	run(
-		api<Category[]>('/categories').then((c) => (categories = c)),
-		api<Account[]>('/accounts').then((a) => (accounts = a))
+		listCategories().then((c) => (categories = c)),
+		listAccounts().then((a) => (accounts = a))
 	);
 	loadAll().then(() => (loaded = true));
 
@@ -130,7 +137,7 @@
 	async function setCategory(tx: Transaction, category_id: number | null) {
 		// "No category" on a booking that has none changes nothing
 		if (category_id === null && tx.category_id === null && tx.suggested_category_id === null) return;
-		if (!(await act(`t${tx.id}`, () => api(`/transactions/${tx.id}`, { method: 'PATCH', body: { category_id } })))) return;
+		if (!(await act(`t${tx.id}`, () => updateTransaction(tx.id, { category_id })))) return;
 		drop(unsure, tx.id);
 		drop(open, tx.id);
 		loadNavCounts();

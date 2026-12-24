@@ -8,7 +8,7 @@
 //
 // The icons from Arcticons are in arcticons.ts, under their own licence. See THIRD_PARTY_NOTICES.md.
 
-import { ARCTICONS, type ArcticonsId } from './arcticons';
+import { ARCTICONS, type ArcticonsId } from '#lib/brands/arcticons.ts';
 
 export interface BrandIcon {
 	title: string;

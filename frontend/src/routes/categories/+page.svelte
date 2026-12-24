@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { api } from '#lib/api.ts';
-	import { findCategory, mergeOptions, moveOptions } from '#lib/categories.ts';
-	import CategoryDialog from '#lib/CategoryDialog.svelte';
+	import { api, createCategory, listCategories, updateCategory } from '#lib/api.ts';
+	import { findCategory, mergeOptions, moveOptions } from '#lib/categories/categories.ts';
+	import CategoryDialog from '#lib/categories/CategoryDialog.svelte';
 	import type { Category, Kind } from '#lib/types.ts';
 	import { colorFor } from '#lib/colors.ts';
 	import { ActionMenu, RadioGroup, Select, type MenuItem } from '#lib/ui/index.ts';
@@ -27,25 +27,25 @@
 		} catch (e) {
 			error = (e as Error).message;
 		}
-		categories = await api<Category[]>('/categories');
+		categories = await listCategories();
 	}
 	run(async () => {});
 
 	const addMain = () =>
 		run(async () => {
-			await api('/categories', { method: 'POST', body: { name: newMain, kind: newMainKind } });
+			await createCategory({ name: newMain, kind: newMainKind });
 			newMain = '';
 		});
 	const addSub = (parent: Category) =>
 		run(async () => {
-			await api('/categories', { method: 'POST', body: { name: newSub[parent.id], parent_id: parent.id } });
+			await createCategory({ name: newSub[parent.id], parent_id: parent.id });
 			newSub[parent.id] = '';
 		});
 	const rename = (c: Category) => {
 		const name = prompt(t('categories.newName'), c.name);
-		if (name && name !== c.name) run(() => api(`/categories/${c.id}`, { method: 'PATCH', body: { name } }));
+		if (name && name !== c.name) run(() => updateCategory(c.id, { name }));
 	};
-	const setKind = (c: Category, kind: Kind) => run(() => api(`/categories/${c.id}`, { method: 'PATCH', body: { kind } }));
+	const setKind = (c: Category, kind: Kind) => run(() => updateCategory(c.id, { kind }));
 	const remove = (c: Category) => {
 		const key = c.children?.length ? 'categories.confirmDeleteMain' : 'categories.confirmDelete';
 		if (confirm(t(key, { name: c.name }))) run(() => api(`/categories/${c.id}`, { method: 'DELETE' }));

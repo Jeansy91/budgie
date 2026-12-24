@@ -2,22 +2,22 @@
 	import { flushSync } from 'svelte';
 	import { page } from '$app/state';
 	import { goto, pushState } from '$app/navigation';
-	import { api } from '#lib/api.ts';
-	import CategorySelect from '#lib/CategorySelect.svelte';
-	import BudgetMonthMenu from '#lib/BudgetMonthMenu.svelte';
-	import SplitChip from '#lib/SplitChip.svelte';
-	import { countedCents, partIn, signOf } from '#lib/splits.ts';
-	import TransactionDetail from '#lib/TransactionDetail.svelte';
-	import TransactionTabs from '#lib/TransactionTabs.svelte';
+	import { listAccounts, listCategories, listTransactions, updateTransaction } from '#lib/api.ts';
+	import CategorySelect from '#lib/categories/CategorySelect.svelte';
+	import BudgetMonthMenu from '#lib/transactions/BudgetMonthMenu.svelte';
+	import SplitChip from '#lib/transactions/SplitChip.svelte';
+	import { countedCents, partIn, signOf } from '#lib/transactions/splits.ts';
+	import TransactionDetail from '#lib/transactions/TransactionDetail.svelte';
+	import TransactionTabs from '#lib/transactions/TransactionTabs.svelte';
 	import { MonthPicker, Popover, Select, Switch, type SelectOption } from '#lib/ui/index.ts';
 	import { categoryLabels, dateFormat, money, percent, shiftMonth } from '#lib/format.ts';
-	import { ALL_MONTHS, netSum, parseDirection, parseMonth, type Direction } from '#lib/transactionFilters.ts';
-	import ManualTransactionModal from '#lib/ManualTransactionModal.svelte';
+	import { ALL_MONTHS, netSum, parseDirection, parseMonth, type Direction } from '#lib/transactions/transactionFilters.ts';
+	import ManualTransactionModal from '#lib/transactions/ManualTransactionModal.svelte';
 	import { loadNavCounts } from '#lib/navCounts.svelte.ts';
-	import { hasAlias, showsViaMerchant, txName } from '#lib/merchants.ts';
+	import { hasAlias, showsViaMerchant, txName } from '#lib/merchants/merchants.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { colorFor, categoryColors } from '#lib/colors.ts';
-	import PayeeAvatar from '#lib/PayeeAvatar.svelte';
+	import PayeeAvatar from '#lib/payees/PayeeAvatar.svelte';
 	import Search from '@lucide/svelte/icons/search';
 	import Package from '@lucide/svelte/icons/package';
 	import Check from '@lucide/svelte/icons/check';
@@ -86,8 +86,8 @@
 		return out;
 	});
 
-	api<Category[]>('/categories').then((c) => (categories = c));
-	const loadAccounts = () => api<Account[]>('/accounts').then((a) => (accounts = a));
+	listCategories().then((c) => (categories = c));
+	const loadAccounts = () => listAccounts().then((a) => (accounts = a));
 	loadAccounts();
 
 	let accountOptions = $derived<SelectOption<string>[]>([
@@ -171,9 +171,7 @@
 	async function load(append = false) {
 		const request = append ? newestRequest : ++newestRequest;
 		try {
-			const res = await api<{ items: Transaction[]; total: number; sum_in: string; sum_out: string }>('/transactions', {
-				params: { ...filters(), limit: PAGE, offset: append ? items.length : 0 }
-			});
+			const res = await listTransactions({ ...filters(), limit: PAGE, offset: append ? items.length : 0 });
 			if (request !== newestRequest) return;
 			items = append ? [...items, ...res.items] : res.items;
 			total = res.total;
@@ -196,10 +194,7 @@
 
 	async function setCategory(tx: Transaction, category_id: number | null) {
 		try {
-			const res = await api<{ transaction: Transaction }>(`/transactions/${tx.id}`, {
-				method: 'PATCH',
-				body: { category_id }
-			});
+			const res = await updateTransaction(tx.id, { category_id });
 			Object.assign(tx, res.transaction);
 		} catch (e) {
 			error = (e as Error).message;

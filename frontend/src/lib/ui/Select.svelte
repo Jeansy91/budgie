@@ -5,12 +5,12 @@
 	("Wohnen" shows all subcategories of Wohnen).
 -->
 <script lang="ts" generics="T">
-	import { t } from '../i18n/index.svelte';
+	import { t } from '#lib/i18n/index.svelte.ts';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Check from '@lucide/svelte/icons/check';
 	import Search from '@lucide/svelte/icons/search';
-	import Popover from './Popover.svelte';
-	import type { SelectOption } from './types';
+	import Popover from '#lib/ui/Popover.svelte';
+	import type { SelectOption } from '#lib/ui/types.ts';
 
 	let {
 		options,

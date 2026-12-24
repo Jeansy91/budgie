@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, it } from 'vitest';
-import { NONE_COLOR, PALETTE, avatarColor, colorFor, initials } from './colors';
+import { NONE_COLOR, PALETTE, avatarColor, colorFor, initials } from '#lib/colors.ts';
 
 describe('colors (properties)', () => {
 	it('colorFor always returns a palette color or the none color and wraps around', () => {

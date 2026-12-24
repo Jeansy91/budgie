@@ -1,5 +1,5 @@
-import type { Category } from './types';
-import { intlLocale } from './i18n/index.svelte';
+import type { Category } from '#lib/types.ts';
+import { intlLocale } from '#lib/i18n/index.svelte.ts';
 
 // Formatters follow the current UI language (see #lib/i18n)
 const cache = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat>();

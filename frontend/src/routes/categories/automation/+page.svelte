@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { api } from '#lib/api.ts';
+	import { api, listRules } from '#lib/api.ts';
 	import { dateTime, percent } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { loadNavCounts } from '#lib/navCounts.svelte.ts';
-	import type { AiStatus, Rule } from '#lib/types.ts';
+	import type { AiStatus } from '#lib/types.ts';
 	import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
 
 	let error = $state('');
@@ -26,7 +26,7 @@
 		if (ai?.llm.running && !destroyed) poll = setTimeout(loadAi, 4000);
 	}
 	loadAi();
-	api<Rule[]>('/rules')
+	listRules()
 		.then((rules) => (activeRules = rules.filter((r) => r.active).length))
 		.catch((e) => (error = e.message));
 	onDestroy(() => {

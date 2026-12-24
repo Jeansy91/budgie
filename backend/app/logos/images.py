@@ -1,7 +1,7 @@
 """Checks on untrusted image data. The server never decodes images.
 
 The browser turns an upload or a fetched icon into a small PNG (see
-`frontend/src/lib/logoImage.ts`). The server only looks at signatures, to skip fetch
+`frontend/src/lib/payees/logoImage.ts`). The server only looks at signatures, to skip fetch
 candidates that are not images, and validates the structure of the PNG it stores.
 """
 
