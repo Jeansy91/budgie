@@ -1,15 +1,13 @@
-from decimal import Decimal
 from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Query, status
-from sqlalchemy import SQLColumnExpression, case, exists, func, or_, select
-from sqlalchemy.orm import aliased, selectinload
+from sqlalchemy import func, select
+from sqlalchemy.orm import selectinload
 
 from .. import splits
 from ..ai import service as ai
 from ..assignment import assign, clear_suggestion, unassign
-from ..budget_month import month_bounds
 from ..deps import (
     DB,
     CurrentUser,
@@ -23,19 +21,11 @@ from ..deps import (
 from ..i18n import http_error
 from ..models import (
     BudgetShift,
-    Category,
-    CategoryKind,
     CategorySource,
-    MerchantOrder,
-    OrderLinkStatus,
-    Receipt,
-    ReceiptItem,
     Rule,
     RuleField,
     RuleMatch,
     Transaction,
-    TransactionOrderLink,
-    TransactionSplit,
 )
 from ..receipts.service import flip_receipt_signs
 from ..rules import apply_rules
@@ -49,6 +39,7 @@ from ..schemas import (
     TransactionPatchOut,
 )
 from ..serializers import attach_links, rule_out, transaction_out
+from ..transaction_query import TransactionFilters, direction_sums, filtered_query
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
@@ -76,94 +67,20 @@ def list_transactions(
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
 ):
-    query = select(Transaction).where(Transaction.account_id.in_(visible_account_ids(user)))
-    if account_id is not None:
-        query = query.where(Transaction.account_id == account_id)
-    # Which shares of a split transaction the category filters ask for
-    share_filters = []
-    if month:
-        start, end = month_bounds(month)
-        # Filter by budget month so the list matches the overview
-        query = query.where(Transaction.budget_date >= start, Transaction.budget_date < end)
-    if category_id is not None:
-        wanted = select(Category.id).where(or_(Category.id == category_id, Category.parent_id == category_id))
-        share_filters.append(TransactionSplit.category_id.in_(wanted))
-        query = query.where(or_(Transaction.category_id.in_(wanted), splits.has_share(share_filters[-1])))
-    if uncategorized:
-        share_filters.append(TransactionSplit.category_id.is_(None))
-        query = query.where(or_(Transaction.category_id.is_(None), splits.has_share(share_filters[-1])))
-    if ai_review:
-        query = query.where(
-            or_(
-                Transaction.category_source.in_([CategorySource.model, CategorySource.llm]),
-                Transaction.suggested_category_id.is_not(None),
-            )
-        )
-    if no_suggestion:
-        query = query.where(Transaction.suggested_category_id.is_(None))
-    if no_order_suggestion:
-        query = query.where(
-            ~exists().where(
-                TransactionOrderLink.transaction_id == Transaction.id,
-                TransactionOrderLink.status == OrderLinkStatus.suggested,
-            )
-        )
-    if hide_transfers:
-        main = aliased(Category)
-        transfer_ids = (
-            select(Category.id)
-            .outerjoin(main, main.id == Category.parent_id)
-            .where(or_(Category.kind == CategoryKind.transfer, main.kind == CategoryKind.transfer))
-        )
-        # NULL-safe: uncategorized transactions stay visible. Split transactions are never hidden.
-        query = query.where(
-            or_(
-                Transaction.category_id.is_(None),
-                Transaction.category_id.not_in(transfer_ids),
-                Transaction.category_source == CategorySource.split,
-            )
-        )
-    if q:
-        like = f"%{q.strip()}%"
-        query = query.where(
-            or_(
-                Transaction.payee.ilike(like),
-                Transaction.purpose.ilike(like),
-                Transaction.custom_name.ilike(like),
-                Transaction.note.ilike(like),
-                splits.has_share(TransactionSplit.description.ilike(like)),
-                exists().where(
-                    Receipt.transaction_id == Transaction.id,
-                    ReceiptItem.receipt_id == Receipt.id,
-                    ReceiptItem.name.ilike(like),
-                ),
-                exists().where(
-                    TransactionOrderLink.transaction_id == Transaction.id,
-                    TransactionOrderLink.status == OrderLinkStatus.confirmed,
-                    TransactionOrderLink.order_id == MerchantOrder.id,
-                    MerchantOrder.counterparty.ilike(like),
-                ),
-            )
-        )
+    filters = TransactionFilters(
+        account_id=account_id,
+        month=month,
+        category_id=category_id,
+        uncategorized=uncategorized,
+        ai_review=ai_review,
+        no_suggestion=no_suggestion,
+        no_order_suggestion=no_order_suggestion,
+        q=q,
+        hide_transfers=hide_transfers,
+    )
+    query, share_filters = filtered_query(visible_account_ids(user), filters)
     # Summed before the direction filter, so both sums stay available while one direction is selected.
-    # With a category filter, a split transaction counts only with the shares it asks for, like in the
-    # overview. The sign of the whole transaction decides between in and out, like the direction filter.
-    counted: SQLColumnExpression[Decimal] = Transaction.amount
-    if share_filters:
-        part = (
-            select(func.coalesce(func.sum(TransactionSplit.amount), 0))
-            .where(TransactionSplit.transaction_id == Transaction.id, or_(*share_filters))
-            .correlate(Transaction)
-            .scalar_subquery()
-        )
-        counted = case((Transaction.category_source == CategorySource.split, part), else_=Transaction.amount)
-    matches = query.with_only_columns(Transaction.amount, counted.label("counted")).subquery()
-    sum_in, sum_out = db.execute(
-        select(
-            func.coalesce(func.sum(matches.c.counted).filter(matches.c.amount > 0), 0),
-            func.coalesce(func.sum(matches.c.counted).filter(matches.c.amount < 0), 0),
-        )
-    ).one()
+    sum_in, sum_out = direction_sums(db, query, share_filters)
     if direction == "in":
         query = query.where(Transaction.amount > 0)
     elif direction == "out":
