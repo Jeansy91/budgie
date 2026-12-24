@@ -42,10 +42,12 @@ from sqlalchemy import func, select
 from .. import crypto
 from ..config import get_settings
 from ..db import SessionLocal
+from ..deps import visible_accounts_query
 from ..i18n import date_text, get_locale, t, use_locale
 from ..importers.common import normalize_iban
 from ..importers.store import store_transactions
 from ..models import Account, BankConnection, ImportBatch, Transaction, User
+from ..transfers import redetect
 from . import autosync
 from .autosync import AttentionRequired
 from .convert import to_parsed
@@ -453,8 +455,6 @@ def _check_cancel(job: SyncJob) -> None:
 
 
 def _find_or_create_account(db, user: User, connection: BankConnection, iban: str) -> tuple[Account | None, bool]:
-    from ..deps import visible_accounts_query
-
     account = db.scalar(select(Account).where(Account.household_id == user.household_id, Account.iban == iban))
     if account is not None:
         if db.scalar(visible_accounts_query(user).where(Account.id == account.id)) is None:
@@ -472,8 +472,6 @@ def _find_or_create_account(db, user: User, connection: BankConnection, iban: st
     )
     db.add(account)
     db.flush()
-    from ..transfers import redetect
-
     redetect(db, user.household_id)  # earlier transactions may point to the new account
     return account, True
 

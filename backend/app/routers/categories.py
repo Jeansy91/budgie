@@ -6,19 +6,12 @@ from sqlalchemy.orm import selectinload
 from .. import categories as tree
 from .. import splits
 from ..budget_month import recompute
-from ..deps import DB, CurrentUser
+from ..deps import DB, CurrentUser, get_category
 from ..i18n import category_name, http_error
-from ..models import Category, Transaction, User
+from ..models import Category, Transaction
 from ..schemas import CategoryIn, CategoryMerge, CategoryOut, CategoryPatch
 
 router = APIRouter(prefix="/categories", tags=["categories"])
-
-
-def get_category(db: DB, user: User, category_id: int) -> Category:
-    category = db.get(Category, category_id)
-    if category is None or category.household_id != user.household_id:
-        raise http_error(status.HTTP_404_NOT_FOUND, "categories.not_found")
-    return category
 
 
 @router.get("", response_model=list[CategoryOut])

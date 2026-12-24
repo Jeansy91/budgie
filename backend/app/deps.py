@@ -6,8 +6,8 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from .db import get_db
-from .i18n import http_error
-from .models import Account, User, UserSession, account_members
+from .i18n import http_error, t
+from .models import Account, Category, Transaction, User, UserSession, account_members
 from .security import hash_token
 
 SESSION_COOKIE = "budgie_session"
@@ -54,3 +54,38 @@ def get_visible_account(db: Session, user: User, account_id: int) -> Account:
     if account is None:
         raise http_error(status.HTTP_404_NOT_FOUND, "accounts.not_found")
     return account
+
+
+def get_cash_account(db: DB, user: User) -> Account:
+    """The cash account visible to the user, created if there is none. Does not commit."""
+    account = db.scalar(visible_accounts_query(user).where(Account.is_cash.is_(True)).order_by(Account.id).limit(1))
+    if account is None:
+        name = t("accounts.cash_name")
+        account = Account(
+            household_id=user.household_id, name=name, bank=name, shared=True, is_cash=True, members=[user]
+        )
+        db.add(account)
+        db.flush()
+    return account
+
+
+def get_category(db: DB, user: User, category_id: int) -> Category:
+    category = db.get(Category, category_id)
+    if category is None or category.household_id != user.household_id:
+        raise http_error(status.HTTP_404_NOT_FOUND, "categories.not_found")
+    return category
+
+
+def get_transaction(db: DB, user: User, transaction_id: int) -> Transaction:
+    t = db.scalar(
+        select(Transaction).where(
+            Transaction.id == transaction_id, Transaction.account_id.in_(visible_account_ids(user))
+        )
+    )
+    if t is None:
+        raise http_error(status.HTTP_404_NOT_FOUND, "transactions.not_found")
+    return t
+
+
+def household_transactions(db: DB, user: User):
+    return db.scalars(select(Transaction).where(Transaction.account_id.in_(visible_account_ids(user)))).all()

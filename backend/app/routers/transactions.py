@@ -1,15 +1,24 @@
-from datetime import date
 from decimal import Decimal
 from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Query, status
 from sqlalchemy import SQLColumnExpression, case, exists, func, or_, select
-from sqlalchemy.orm import Session, aliased, selectinload
+from sqlalchemy.orm import aliased, selectinload
 
 from .. import splits
 from ..ai import service as ai
-from ..deps import DB, CurrentUser, get_visible_account, visible_account_ids
+from ..budget_month import month_bounds
+from ..deps import (
+    DB,
+    CurrentUser,
+    get_cash_account,
+    get_category,
+    get_transaction,
+    get_visible_account,
+    household_transactions,
+    visible_account_ids,
+)
 from ..i18n import http_error
 from ..models import (
     BudgetShift,
@@ -26,9 +35,8 @@ from ..models import (
     Transaction,
     TransactionOrderLink,
     TransactionSplit,
-    User,
 )
-from ..receipts.service import flip_receipt_signs, receipt_counts
+from ..receipts.service import flip_receipt_signs
 from ..rules import apply_rules
 from ..schemas import (
     RuleOut,
@@ -39,68 +47,9 @@ from ..schemas import (
     TransactionPatch,
     TransactionPatchOut,
 )
-from .accounts import get_cash_account
-from .categories import get_category
-from .rules import household_transactions, rule_out
+from ..serializers import attach_links, rule_out, transaction_out
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
-
-
-def month_bounds(month: str) -> tuple[date, date]:
-    try:
-        year, mon = (int(x) for x in month.split("-"))
-        start = date(year, mon, 1)
-    except ValueError:
-        raise http_error(status.HTTP_400_BAD_REQUEST, "transactions.bad_month") from None
-    end = date(year + (mon == 12), mon % 12 + 1, 1)
-    return start, end
-
-
-def get_transaction(db: DB, user: User, transaction_id: int) -> Transaction:
-    t = db.scalar(
-        select(Transaction).where(
-            Transaction.id == transaction_id, Transaction.account_id.in_(visible_account_ids(user))
-        )
-    )
-    if t is None:
-        raise http_error(status.HTTP_404_NOT_FOUND, "transactions.not_found")
-    return t
-
-
-def order_links(db: Session, transaction_ids: list[int]) -> dict[int, str]:
-    """ "confirmed" or "suggested" per transaction that has a merchant order link (one aggregated query)."""
-    if not transaction_ids:
-        return {}
-    rows = db.execute(
-        select(
-            TransactionOrderLink.transaction_id,
-            func.bool_or(TransactionOrderLink.status == OrderLinkStatus.confirmed),
-        )
-        .where(
-            TransactionOrderLink.transaction_id.in_(transaction_ids),
-            TransactionOrderLink.status != OrderLinkStatus.rejected,
-        )
-        .group_by(TransactionOrderLink.transaction_id)
-    )
-    return {tid: "confirmed" if confirmed else "suggested" for tid, confirmed in rows}
-
-
-def attach_links(db: Session, out: list[TransactionOut]) -> None:
-    """Sets order_link, linked_merchant (the real merchant behind PayPal) and receipt_count, in three queries."""
-    links = order_links(db, [o.id for o in out])
-    confirmed = [tid for tid, state in links.items() if state == "confirmed"]
-    merchants = ai.counterparties(db, confirmed) if confirmed else {}
-    receipts = receipt_counts(db, [o.id for o in out])
-    for o in out:
-        o.receipt_count = receipts.get(o.id, 0)
-        o.order_link = links.get(o.id)  # type: ignore[assignment]
-        o.linked_merchant = merchants.get(o.id)
-
-
-def transaction_out(db: Session, t: Transaction) -> TransactionOut:
-    out = TransactionOut.model_validate(t)
-    attach_links(db, [out])
-    return out
 
 
 @router.get("", response_model=TransactionPage)

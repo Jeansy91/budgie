@@ -1,10 +1,10 @@
 from fastapi import APIRouter
 
 from .. import splits
-from ..deps import DB, CurrentUser
+from ..deps import DB, CurrentUser, get_transaction
 from ..i18n import http_error
 from ..schemas import SplitsIn, TransactionOut
-from .transactions import get_transaction, transaction_out
+from ..serializers import transaction_out
 
 router = APIRouter(prefix="/transactions", tags=["splits"])
 

@@ -13,6 +13,7 @@ from sqlalchemy import delete, event, func, select
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
+from ..db import SessionLocal
 from ..models import (
     Account,
     Category,
@@ -313,8 +314,6 @@ def schedule_retrain(household_id: int) -> None:
 
 
 def _retrain_job(household_id: int) -> None:
-    from ..db import SessionLocal
-
     if not SYNC:
         time.sleep(RETRAIN_DELAY)
     with _lock:
@@ -339,8 +338,6 @@ def schedule_llm(household_id: int, transaction_ids: list[int]) -> None:
 
 
 def _llm_job(household_id: int, transaction_ids: list[int]) -> None:
-    from ..db import SessionLocal
-
     settings = get_settings()
     progress = llm_progress.setdefault(household_id, LlmProgress())
     ids = transaction_ids[: settings.ollama_max_per_run]

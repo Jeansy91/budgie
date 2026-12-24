@@ -8,12 +8,12 @@ from sqlalchemy.orm import Session, selectinload
 
 from .. import splits
 from ..config import get_settings
-from ..deps import DB, CurrentUser, visible_account_ids
+from ..deps import DB, CurrentUser, get_transaction, visible_account_ids
 from ..i18n import http_error, size_text
 from ..models import Receipt, Transaction, User
 from ..receipts import detect, ocr, service
 from ..schemas import ReceiptApplyOut, ReceiptItemsIn, ReceiptOut
-from .transactions import get_transaction, transaction_out
+from ..serializers import transaction_out
 
 router = APIRouter(tags=["receipts"])
 log = logging.getLogger(__name__)

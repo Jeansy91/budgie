@@ -30,9 +30,11 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 
+from fastapi import status
 from sqlalchemy import event, inspect, or_, select
 from sqlalchemy.orm import Session
 
+from .i18n import http_error
 from .models import Account, BudgetSettings, BudgetShift, Category, CategoryKind, Transaction
 
 # Booking texts banks use to label wage and salary payments
@@ -48,6 +50,16 @@ _RELEVANT = ("booking_date", "amount", "payee", "booking_text", "category_id", "
 
 def first_of_next_month(d: date) -> date:
     return date(d.year + (d.month == 12), d.month % 12 + 1, 1)
+
+
+def month_bounds(month: str) -> tuple[date, date]:
+    try:
+        year, mon = (int(x) for x in month.split("-"))
+        start = date(year, mon, 1)
+    except ValueError:
+        raise http_error(status.HTTP_400_BAD_REQUEST, "transactions.bad_month") from None
+    end = date(year + (mon == 12), mon % 12 + 1, 1)
+    return start, end
 
 
 def in_month_end(d: date, days: int) -> bool:

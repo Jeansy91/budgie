@@ -22,6 +22,7 @@ from ..db import SessionLocal
 from ..i18n import DEFAULT_LOCALE, use_locale
 from ..models import BankConnection, User
 from . import autosync, jobs
+from .availability import missing_settings
 
 log = logging.getLogger(__name__)
 
@@ -54,9 +55,7 @@ def due_connection_ids(db, now: datetime) -> list[int]:
 
 def run_due_once(now: datetime | None = None) -> int:
     """Fetches all due connections one after another. Returns how many were started."""
-    from ..routers.fints import _missing
-
-    if _missing():
+    if missing_settings():
         return 0
     now = now or datetime.now(UTC)
     with SessionLocal() as db:

@@ -4,9 +4,9 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
 
 from .. import crypto
-from ..config import get_settings
 from ..deps import DB, CurrentUser
 from ..fints import autosync, directory, jobs
+from ..fints.availability import missing_settings
 from ..i18n import http_error
 from ..models import Account, BankConnection
 from ..schemas import (
@@ -24,18 +24,8 @@ from ..schemas import (
 router = APIRouter(prefix="/fints", tags=["fints"])
 
 
-def _missing() -> list[str]:
-    settings = get_settings()
-    missing = []
-    if not settings.fints_product_id:
-        missing.append("BUDGIE_FINTS_PRODUCT_ID")
-    if len(settings.secret_key) < 16:
-        missing.append("BUDGIE_SECRET_KEY")
-    return missing
-
-
 def _require_enabled() -> None:
-    missing = _missing()
+    missing = missing_settings()
     if missing:
         raise http_error(status.HTTP_503_SERVICE_UNAVAILABLE, "fints.not_configured", missing=", ".join(missing))
 
@@ -73,7 +63,7 @@ def _job_out(job: jobs.SyncJob) -> SyncJobOut:
 
 @router.get("/status", response_model=FintsStatus)
 def fints_status(user: CurrentUser):
-    missing = _missing()
+    missing = missing_settings()
     return FintsStatus(enabled=not missing, missing=missing)
 
 

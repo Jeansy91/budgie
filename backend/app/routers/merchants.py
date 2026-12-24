@@ -9,7 +9,7 @@ from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..config import get_settings
-from ..deps import DB, CurrentUser, visible_account_ids
+from ..deps import DB, CurrentUser, get_transaction, visible_account_ids
 from ..i18n import http_error, size_text
 from ..merchants import amazon, paypal
 from ..merchants.categorize import categorize_linked
@@ -44,7 +44,6 @@ from ..schemas import (
     TransactionOrderIn,
     TransactionOrderLinkOut,
 )
-from .transactions import get_transaction
 
 router = APIRouter(tags=["merchants"])
 

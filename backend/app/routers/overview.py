@@ -5,11 +5,11 @@ from fastapi import APIRouter, Query
 from sqlalchemy import ColumnElement, case, func, literal_column, select
 from sqlalchemy.orm import aliased
 
+from ..budget_month import month_bounds
 from ..deps import DB, CurrentUser, visible_account_ids
 from ..i18n import category_name, t
 from ..models import Category, CategoryKind, Transaction, TransactionSplit
 from ..schemas import CategorySum, MonthTotal, OverviewOut
-from .transactions import month_bounds
 
 router = APIRouter(prefix="/overview", tags=["overview"])
 

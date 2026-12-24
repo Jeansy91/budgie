@@ -15,6 +15,8 @@ from contextvars import ContextVar
 from fastapi import HTTPException
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from .seed import DEFAULT_NAMES
+
 LOCALES = ("de", "en")
 DEFAULT_LOCALE = "de"
 
@@ -458,8 +460,6 @@ class LocaleMiddleware:
 
 def category_name(category) -> str:
     """Display name of a category: default categories in the request language, own names as entered."""
-    from .seed import DEFAULT_NAMES  # avoid an import cycle (seed imports models)
-
     if category.default_key:
         names = DEFAULT_NAMES.get(category.default_key)
         if names:
