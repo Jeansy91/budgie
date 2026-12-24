@@ -60,7 +60,7 @@ def _check_pattern(pattern: str) -> None:
 
 
 def _too_large(limit: int):
-    return http_error(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "import.too_large", limit=size_text(limit))
+    return http_error(status.HTTP_413_CONTENT_TOO_LARGE, "import.too_large", limit=size_text(limit))
 
 
 def _get_merchant(db: Session, user: User, merchant_id: int) -> MerchantAccount:

@@ -30,7 +30,7 @@ async def _read(file: UploadFile) -> bytes:
     limit = get_settings().max_upload_bytes
     raw = await file.read(limit + 1)
     if len(raw) > limit:
-        raise http_error(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "import.too_large", limit=size_text(limit))
+        raise http_error(status.HTTP_413_CONTENT_TOO_LARGE, "import.too_large", limit=size_text(limit))
     return raw
 
 

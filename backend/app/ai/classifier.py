@@ -43,7 +43,7 @@ class Classifier:
         self.word_vec = TfidfVectorizer(analyzer="word", token_pattern=r"[^\s|]{2,}", sublinear_tf=True)  # noqa: S106  # regex, not a password
         self.meta_vec = TfidfVectorizer(analyzer="word", token_pattern=r"\S+", use_idf=False, norm="l2")  # noqa: S106  # regex, not a password
         # saga is much faster than lbfgs with many features, with the same result
-        self.clf = LogisticRegression(C=20.0, solver="saga", max_iter=200, tol=1e-3)
+        self.clf = LogisticRegression(alpha=1 / 20, solver="saga", max_iter=200, tol=1e-3)
         self.classes: list[int] = []
 
     def _matrix(self, txs: Sequence[TxText], fit: bool = False):
