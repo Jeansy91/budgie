@@ -394,7 +394,7 @@ def _ask(job: SyncJob, kind: str, message: str, options: list[dict]) -> str:
     job._choice = None
     job.set(state="need_choice", choice_kind=kind, options=options, message=message)
     if not job._tan_event.wait(get_settings().fints_tan_timeout):
-        raise JobFailed("Keine Auswahl getroffen, der Abruf wurde abgebrochen")
+        raise JobFailed(t("fints.no_choice"))
     _check_cancel(job)
     choice, job._choice = job._choice, None
     if choice is None or choice not in {o["id"] for o in options}:

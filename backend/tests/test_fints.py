@@ -530,3 +530,14 @@ def test_progress_counts_accounts(admin, monkeypatch):
     job = wait(admin, admin.post(f"/api/fints/connections/{conn['id']}/sync", json={"pin": "12345"}).json()["id"])
     assert job["state"] == "done"
     assert job["progress_total"] == 2 and job["progress_done"] == 2
+
+
+def test_no_choice_in_time(admin, monkeypatch):
+    monkeypatch.setattr(get_settings(), "fints_tan_timeout", 0.2)
+    FakeBank.mechanisms = SPARKASSE_MECHANISMS
+    conn = connect(admin, bank_code="37050198")
+    english = {"Accept-Language": "en"}
+    job = admin.post(f"/api/fints/connections/{conn['id']}/sync", json={"pin": "12345"}, headers=english).json()
+    job = wait(admin, job["id"])
+    assert job["state"] == "error"
+    assert job["error"] == "No choice was made, the sync was cancelled"
