@@ -19,6 +19,7 @@
 		transactionOrders
 	} from '#lib/api.ts';
 	import CategorySelect from '#lib/categories/CategorySelect.svelte';
+	import { fieldLabel, fieldOptions, matchLabel, matchOptions, ruleMatches } from '#lib/categories/rules.ts';
 	import ReceiptSection from '#lib/transactions/ReceiptSection.svelte';
 	import SplitEditor from '#lib/transactions/SplitEditor.svelte';
 	import SplitShares from '#lib/transactions/SplitShares.svelte';
@@ -215,8 +216,6 @@
 		if (!tx || tx.category_id === null) return false;
 		return categories.some((m) => m.kind === 'transfer' && (m.id === tx!.category_id || m.children.some((c) => c.id === tx!.category_id)));
 	});
-	const fieldLabel = (field: Rule['field']) => t(`rules.field.${field}`);
-	const matchLabel = (match: Rule['match_type']) => t(`rules.match.${match}`);
 
 	// --- Budget month -------------------------------------------------------
 	let bookingMonth = $derived(tx ? tx.booking_date.slice(0, 7) : '');
@@ -266,12 +265,8 @@
 		category_id: null as number | null,
 		apply: true
 	});
-	let fieldOptions = $derived<SelectOption<Rule['field']>[]>(
-		(['payee', 'recipient', 'sender', 'purpose', 'any'] as const).map((value) => ({ value, label: fieldLabel(value) }))
-	);
-	let matchOptions = $derived<SelectOption<Rule['match_type']>[]>(
-		(['contains', 'equals', 'starts_with', 'regex'] as const).map((value) => ({ value, label: matchLabel(value) }))
-	);
+	let ruleFieldOptions = $derived(fieldOptions());
+	let ruleMatchOptions = $derived(matchOptions());
 	const defaultPattern = (field: Rule['field']) => (!tx ? '' : field === 'purpose' ? tx.purpose : tx.payee || tx.purpose);
 
 	function openRule() {
@@ -295,42 +290,7 @@
 		previousField = field;
 	}
 
-	/** Same matching as the backend (app/rules.py), for a live hint. */
-	let ruleMatchesThis = $derived.by(() => {
-		if (!tx) return false;
-		const pattern = rule.pattern.trim();
-		if (!pattern) return false;
-		const amount = Number(tx.amount);
-		const texts =
-			rule.field === 'recipient'
-				? amount < 0
-					? [tx.payee]
-					: []
-				: rule.field === 'sender'
-					? amount > 0
-						? [tx.payee]
-						: []
-					: rule.field === 'payee'
-						? [tx.payee]
-						: rule.field === 'purpose'
-							? [tx.purpose]
-							: [tx.payee, tx.purpose];
-		const norm = (s: string) => s.split(/\s+/).filter(Boolean).join(' ').toLocaleLowerCase('de');
-		return texts.some((text) => {
-			if (rule.match_type === 'regex') {
-				try {
-					return new RegExp(pattern, 'i').test(text);
-				} catch {
-					return false;
-				}
-			}
-			const a = norm(text);
-			const b = norm(pattern);
-			if (rule.match_type === 'contains') return a.includes(b);
-			if (rule.match_type === 'equals') return a === b;
-			return a.startsWith(b);
-		});
-	});
+	let ruleMatchesThis = $derived(tx ? ruleMatches(rule, tx) : false);
 
 	async function createRule(e: SubmitEvent) {
 		e.preventDefault();
@@ -868,11 +828,11 @@
 							<div class="rule-row">
 								<div class="field">
 									{t('rules.fieldLabel')}
-									<Select options={fieldOptions} bind:value={rule.field} label={t('rules.fieldLabel')} onchange={changeField} />
+									<Select options={ruleFieldOptions} bind:value={rule.field} label={t('rules.fieldLabel')} onchange={changeField} />
 								</div>
 								<div class="field">
 									{t('rules.condition')}
-									<Select options={matchOptions} bind:value={rule.match_type} label={t('rules.condition')} />
+									<Select options={ruleMatchOptions} bind:value={rule.match_type} label={t('rules.condition')} />
 								</div>
 							</div>
 							<label>
