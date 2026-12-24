@@ -9,8 +9,8 @@
  * - Preference order: the user's saved choice, then (before login) the choice
  *   remembered in this browser, then the browser language, then German.
  */
-import de, { type Messages, type Plural } from './de';
-import en from './en';
+import de, { type Messages, type Plural } from '#lib/i18n/de.ts';
+import en from '#lib/i18n/en.ts';
 
 export type Locale = 'de' | 'en';
 

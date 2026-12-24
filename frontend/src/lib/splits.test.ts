@@ -20,7 +20,7 @@ import {
 	type Row,
 	countedCents,
 	editableCategory
-} from './splits';
+} from '#lib/splits.ts';
 
 const row = (amount: string, category_id: number | null = 1, name = 'x', key = 0): Row => ({
 	...emptyRow(key, category_id),

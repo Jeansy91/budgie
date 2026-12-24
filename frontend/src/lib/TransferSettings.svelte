@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { api } from './api';
-	import { Modal } from './ui';
-	import { iban as formatIban } from './format';
-	import type { TransferSettings } from './types';
-	import { t } from './i18n/index.svelte';
+	import { api } from '#lib/api.ts';
+	import { Modal } from '#lib/ui/index.ts';
+	import { iban as formatIban } from '#lib/format.ts';
+	import type { TransferSettings } from '#lib/types.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
 

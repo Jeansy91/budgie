@@ -1,4 +1,4 @@
-import { withoutCardPrefixes } from './brands/match';
+import { withoutCardPrefixes } from '#lib/brands/match.ts';
 import type {
 	MerchantImportResult,
 	MerchantOrder,
@@ -7,7 +7,7 @@ import type {
 	Transaction,
 	TransactionBrief,
 	TransactionOrderLink
-} from './types';
+} from '#lib/types.ts';
 
 type Named = Pick<Transaction, 'custom_name' | 'linked_merchant' | 'payee' | 'booking_text'>;
 

@@ -3,12 +3,12 @@
 	Mount it for one action; it stays open on API errors.
 -->
 <script lang="ts">
-	import { api } from './api';
-	import { findCategory, findNameConflict, kindChange, mergeOptions, mergeOverlap, moveOptions } from './categories';
-	import { t } from './i18n/index.svelte';
-	import Modal from './ui/Modal.svelte';
-	import Select from './ui/Select.svelte';
-	import type { Category } from './types';
+	import { api } from '#lib/api.ts';
+	import { findCategory, findNameConflict, kindChange, mergeOptions, mergeOverlap, moveOptions } from '#lib/categories.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
+	import Modal from '#lib/ui/Modal.svelte';
+	import Select from '#lib/ui/Select.svelte';
+	import type { Category } from '#lib/types.ts';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 
 	let {

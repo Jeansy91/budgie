@@ -3,7 +3,7 @@
  * The three parts do not overlap: a booking with a suggested order is asked about the order first,
  * and one with a category suggestion belongs to "AI is unsure", not to "without category".
  */
-import type { MerchantAccount } from './types';
+import type { MerchantAccount } from '#lib/types.ts';
 
 /** GET /transactions filter of "AI is unsure": AI assignments and suggestions nobody confirmed. */
 export const UNSURE_FILTER = { ai_review: true, no_order_suggestion: true } as const;

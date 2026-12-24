@@ -1,5 +1,5 @@
 import { goto } from '$app/navigation';
-import { getLocale, t } from './i18n/index.svelte';
+import { getLocale, t } from '#lib/i18n/index.svelte.ts';
 import type {
 	MerchantAccount,
 	MerchantKind,
@@ -12,7 +12,7 @@ import type {
 	PayeeLogo,
 	TransactionBrief,
 	TransactionOrderLink
-} from './types';
+} from '#lib/types.ts';
 
 export class ApiError extends Error {
 	constructor(

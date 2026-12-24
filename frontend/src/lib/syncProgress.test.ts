@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { syncProgress } from './syncProgress';
+import { syncProgress } from '#lib/syncProgress.ts';
 
 describe('syncProgress', () => {
 	it('is indeterminate while the total is unknown', () => {

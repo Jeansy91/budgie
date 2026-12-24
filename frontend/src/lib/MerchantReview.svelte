@@ -11,7 +11,7 @@
 		linkOrder,
 		removeOrderLink,
 		searchOrderTransactions
-	} from './api';
+	} from '#lib/api.ts';
 	import {
 		briefName,
 		itemsPreview,
@@ -21,11 +21,11 @@
 		unambiguousCount,
 		withLinkedOrder,
 		withoutSuggestions
-	} from './merchants';
-	import { day, money } from './format';
-	import { t } from './i18n/index.svelte';
-	import { Popover } from './ui';
-	import type { MerchantKind, MerchantOrder, MerchantReview, ReviewSuggestion, TransactionBrief } from './types';
+	} from '#lib/merchants.ts';
+	import { day, money } from '#lib/format.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
+	import { Popover } from '#lib/ui/index.ts';
+	import type { MerchantKind, MerchantOrder, MerchantReview, ReviewSuggestion, TransactionBrief } from '#lib/types.ts';
 	import Check from '@lucide/svelte/icons/check';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';

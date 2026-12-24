@@ -5,11 +5,11 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { receiptFileUrl, saveReceiptItems, saveSplits } from './api';
-	import CategorySelect from './CategorySelect.svelte';
-	import { Modal } from './ui';
-	import { day, money } from './format';
-	import { getLocale, t } from './i18n/index.svelte';
+	import { receiptFileUrl, saveReceiptItems, saveSplits } from '#lib/api.ts';
+	import CategorySelect from '#lib/CategorySelect.svelte';
+	import { Modal } from '#lib/ui/index.ts';
+	import { day, money } from '#lib/format.ts';
+	import { getLocale, t } from '#lib/i18n/index.svelte.ts';
 	import {
 		assignRest,
 		emptyRow,
@@ -27,8 +27,8 @@
 		toShares,
 		type Problem,
 		type Row
-	} from './splits';
-	import type { Category, Receipt, Transaction } from './types';
+	} from '#lib/splits.ts';
+	import type { Category, Receipt, Transaction } from '#lib/types.ts';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';

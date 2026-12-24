@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { findCategory, findNameConflict, kindChange, mergeOptions, mergeOverlap, moveOptions, sameName } from './categories';
-import { colorFor } from './colors';
-import type { Category, Kind } from './types';
+import { findCategory, findNameConflict, kindChange, mergeOptions, mergeOverlap, moveOptions, sameName } from '#lib/categories.ts';
+import { colorFor } from '#lib/colors.ts';
+import type { Category, Kind } from '#lib/types.ts';
 
 const sub = (id: number, name: string, parent_id: number, kind: Kind = 'expense'): Category => ({
 	id,

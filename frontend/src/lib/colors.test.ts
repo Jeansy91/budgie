@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NONE_COLOR, PALETTE, avatarColor, colorFor, initials, onColor, categoryColors } from './colors';
+import { NONE_COLOR, PALETTE, avatarColor, colorFor, initials, onColor, categoryColors } from '#lib/colors.ts';
 
 describe('colorFor', () => {
 	it('returns the neutral color for missing or negative indexes', () => {

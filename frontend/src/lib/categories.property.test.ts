@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, it } from 'vitest';
-import { findCategory, findNameConflict, kindChange, mergeOptions, mergeOverlap, moveOptions, sameName } from './categories';
-import type { Category, Kind } from './types';
+import { findCategory, findNameConflict, kindChange, mergeOptions, mergeOverlap, moveOptions, sameName } from '#lib/categories.ts';
+import type { Category, Kind } from '#lib/types.ts';
 
 const kind = fc.constantFrom<Kind>('expense', 'income', 'transfer');
 // Few distinct names in mixed case, so that collisions are common

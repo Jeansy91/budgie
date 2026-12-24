@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { categoryLabels, currentMonth, day, iban, money, monthLabel, number, percent, shiftMonth, timeOrDateTime } from './format';
-import type { Category } from './types';
+import { categoryLabels, currentMonth, day, iban, money, monthLabel, number, percent, shiftMonth, timeOrDateTime } from '#lib/format.ts';
+import type { Category } from '#lib/types.ts';
 
 // Intl uses non-breaking spaces; normalize them for readable assertions
 const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');

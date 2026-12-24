@@ -7,14 +7,14 @@
 	import Check from '@lucide/svelte/icons/check';
 	import Info from '@lucide/svelte/icons/info';
 	import Upload from '@lucide/svelte/icons/upload';
-	import { deletePayeeLogo, fetchPayeeLogo, savePayeeLogo } from './api';
-	import { t } from './i18n/index.svelte';
-	import { LogoImageError, toLogoPng } from './logoImage';
-	import PayeeAvatar from './PayeeAvatar.svelte';
-	import { checkPattern, initialPattern, matchLogo } from './payeeLogos';
-	import { payeeLogos, reloadPayeeLogos } from './payeeLogos.svelte';
-	import type { Transaction } from './types';
-	import { Modal } from './ui';
+	import { deletePayeeLogo, fetchPayeeLogo, savePayeeLogo } from '#lib/api.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
+	import { LogoImageError, toLogoPng } from '#lib/logoImage.ts';
+	import PayeeAvatar from '#lib/PayeeAvatar.svelte';
+	import { checkPattern, initialPattern, matchLogo } from '#lib/payeeLogos.ts';
+	import { payeeLogos, reloadPayeeLogos } from '#lib/payeeLogos.svelte.ts';
+	import type { Transaction } from '#lib/types.ts';
+	import { Modal } from '#lib/ui/index.ts';
 
 	let {
 		tx,

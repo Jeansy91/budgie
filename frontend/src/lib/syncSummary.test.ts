@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { summarizeSync } from './syncSummary';
-import type { SyncResult } from './types';
+import { summarizeSync } from '#lib/syncSummary.ts';
+import type { SyncResult } from '#lib/types.ts';
 
 const res = (o: Partial<SyncResult>): SyncResult => ({
 	iban: 'DE00',

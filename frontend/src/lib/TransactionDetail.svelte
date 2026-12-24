@@ -17,18 +17,26 @@
 		removeSplits,
 		searchMerchantOrders,
 		transactionOrders
-	} from './api';
-	import CategorySelect from './CategorySelect.svelte';
-	import ReceiptSection from './ReceiptSection.svelte';
-	import SplitEditor from './SplitEditor.svelte';
-	import SplitShares from './SplitShares.svelte';
-	import ManualTransactionModal from './ManualTransactionModal.svelte';
-	import { Popover, RadioGroup, Select, Switch, type SelectOption } from './ui';
-	import { hasAlias, linkedMerchant, orderSearchAmount, orderSectionTitleKey, showOrderSection, sortLinks, txName } from './merchants';
-	import LogoButton from './LogoButton.svelte';
-	import { categoryLabels, dateFormat, dateTime, day, money, monthLabel, percent, shiftMonth } from './format';
-	import { t } from './i18n/index.svelte';
-	import type { Account, Category, MerchantOrderSummary, Rule, Transaction, TransactionDetail, TransactionOrderLink } from './types';
+	} from '#lib/api.ts';
+	import CategorySelect from '#lib/CategorySelect.svelte';
+	import ReceiptSection from '#lib/ReceiptSection.svelte';
+	import SplitEditor from '#lib/SplitEditor.svelte';
+	import SplitShares from '#lib/SplitShares.svelte';
+	import ManualTransactionModal from '#lib/ManualTransactionModal.svelte';
+	import { Popover, RadioGroup, Select, Switch, type SelectOption } from '#lib/ui/index.ts';
+	import {
+		hasAlias,
+		linkedMerchant,
+		orderSearchAmount,
+		orderSectionTitleKey,
+		showOrderSection,
+		sortLinks,
+		txName
+	} from '#lib/merchants.ts';
+	import LogoButton from '#lib/LogoButton.svelte';
+	import { categoryLabels, dateFormat, dateTime, day, money, monthLabel, percent, shiftMonth } from '#lib/format.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
+	import type { Account, Category, MerchantOrderSummary, Rule, Transaction, TransactionDetail, TransactionOrderLink } from '#lib/types.ts';
 	import X from '@lucide/svelte/icons/x';
 	import Check from '@lucide/svelte/icons/check';
 	import Hand from '@lucide/svelte/icons/hand';

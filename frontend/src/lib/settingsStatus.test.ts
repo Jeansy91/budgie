@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isUnder } from './settingsStatus';
+import { isUnder } from '#lib/settingsStatus.ts';
 
 describe('isUnder', () => {
 	it('matches the path itself and children, not siblings with the same prefix', () => {

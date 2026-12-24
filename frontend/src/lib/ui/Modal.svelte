@@ -12,7 +12,7 @@
 
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { t } from '../i18n/index.svelte';
+	import { t } from '#lib/i18n/index.svelte.ts';
 	import X from '@lucide/svelte/icons/x';
 
 	let {

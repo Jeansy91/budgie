@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { settingsSaver } from './settingsSaver';
+import { settingsSaver } from '#lib/settingsSaver.ts';
 
 type S = { days: number; on: boolean; count: number };
 

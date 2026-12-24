@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LogoImageError, MAX_SOURCE_BYTES, sizedSvg, targetSize, toLogoPng } from './logoImage';
+import { LogoImageError, MAX_SOURCE_BYTES, sizedSvg, targetSize, toLogoPng } from '#lib/logoImage.ts';
 
 describe('targetSize', () => {
 	it.each([

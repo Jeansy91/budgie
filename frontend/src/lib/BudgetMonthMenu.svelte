@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { api } from './api';
-	import { monthLabel, shiftMonth } from './format';
-	import type { Transaction } from './types';
-	import { t } from './i18n/index.svelte';
+	import { api } from '#lib/api.ts';
+	import { monthLabel, shiftMonth } from '#lib/format.ts';
+	import type { Transaction } from '#lib/types.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
 	import CalendarArrowDown from '@lucide/svelte/icons/calendar-arrow-down';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Check from '@lucide/svelte/icons/check';

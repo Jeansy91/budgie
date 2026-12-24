@@ -1,5 +1,5 @@
-import { api } from './api';
-import type { PayeeLogo } from './types';
+import { api } from '#lib/api.ts';
+import type { PayeeLogo } from '#lib/types.ts';
 
 /** Own payee logos of the signed-in user's household, loaded once and shared by all avatars. */
 export const payeeLogos = $state<{ list: PayeeLogo[] }>({ list: [] });

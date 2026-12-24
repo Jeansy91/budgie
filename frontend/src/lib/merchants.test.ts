@@ -18,7 +18,7 @@ import {
 	unambiguousCount,
 	withLinkedOrder,
 	withoutSuggestions
-} from './merchants';
+} from '#lib/merchants.ts';
 import type {
 	MerchantReview,
 	MerchantImportResult,
@@ -27,7 +27,7 @@ import type {
 	Transaction,
 	TransactionBrief,
 	TransactionOrderLink
-} from './types';
+} from '#lib/types.ts';
 
 const result = (o: Partial<MerchantImportResult> = {}): MerchantImportResult => ({
 	orders_total: 5,

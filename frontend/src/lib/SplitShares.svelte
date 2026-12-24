@@ -1,9 +1,9 @@
 <!-- The shares of a split transaction in the detail panel, with edit and undo. -->
 <script lang="ts">
-	import { colorFor, NONE_COLOR } from './colors';
-	import { categoryLabels, money } from './format';
-	import { t } from './i18n/index.svelte';
-	import type { Category, Transaction } from './types';
+	import { colorFor, NONE_COLOR } from '#lib/colors.ts';
+	import { categoryLabels, money } from '#lib/format.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
+	import type { Category, Transaction } from '#lib/types.ts';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Undo from '@lucide/svelte/icons/undo-2';
 

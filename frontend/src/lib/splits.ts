@@ -5,7 +5,7 @@
  * positive numbers are what was paid (or received), "-" is only needed for discounts and returned
  * deposits. `signOf` converts between both.
  */
-import type { ReceiptItem, Share } from './types';
+import type { ReceiptItem, Share } from '#lib/types.ts';
 
 /** Largest accepted number of integer digits; keeps every sum a safe integer. */
 const MAX_DIGITS = 10;

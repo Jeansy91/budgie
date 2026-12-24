@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, it } from 'vitest';
-import { day, fileSize, iban, money, monthLabel, number, percent, shiftMonth } from './format';
+import { day, fileSize, iban, money, monthLabel, number, percent, shiftMonth } from '#lib/format.ts';
 
 const strip = (s: string) => s.replace(/\s+/g, '');
 

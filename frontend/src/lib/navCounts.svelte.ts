@@ -1,6 +1,6 @@
-import { api } from './api';
-import { UNCATEGORIZED_FILTER, UNSURE_FILTER, orderSuggestionCount, reviewTotal } from './reviewCounts';
-import type { MerchantAccount } from './types';
+import { api } from '#lib/api.ts';
+import { UNCATEGORIZED_FILTER, UNSURE_FILTER, orderSuggestionCount, reviewTotal } from '#lib/reviewCounts.ts';
+import type { MerchantAccount } from '#lib/types.ts';
 
 /** Counters shown as badges in the navigation; 0 = hidden. */
 export const navCounts = $state({ review: 0 });

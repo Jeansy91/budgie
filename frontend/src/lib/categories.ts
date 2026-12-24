@@ -1,7 +1,7 @@
 /** Pure helpers for moving and merging categories. */
-import { colorFor } from './colors';
-import type { Category, Kind } from './types';
-import type { SelectOption } from './ui/types';
+import { colorFor } from '#lib/colors.ts';
+import type { Category, Kind } from '#lib/types.ts';
+import type { SelectOption } from '#lib/ui/types.ts';
 
 /** Case-insensitive comparison of displayed names (upper-casing first folds e.g. "ß" to "ss"). */
 const fold = (name: string) => name.toUpperCase().toLowerCase();

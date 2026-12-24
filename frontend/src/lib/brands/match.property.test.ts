@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, it } from 'vitest';
-import { ICONS } from './icons';
-import { BRAND_RULES, brandFor } from './match';
+import { ICONS } from '#lib/brands/icons.ts';
+import { BRAND_RULES, brandFor } from '#lib/brands/match.ts';
 
 const words = Object.values(BRAND_RULES).flatMap((rule) => [...(rule.phrases ?? []), ...(rule.strict ?? [])]);
 

@@ -7,9 +7,9 @@
 	import Calendar from '@lucide/svelte/icons/calendar';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import Popover from './Popover.svelte';
-	import { t } from '../i18n/index.svelte';
-	import { dateFormat } from '../format';
+	import Popover from '#lib/ui/Popover.svelte';
+	import { t } from '#lib/i18n/index.svelte.ts';
+	import { dateFormat } from '#lib/format.ts';
 
 	let {
 		value = $bindable(''),

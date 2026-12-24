@@ -1,8 +1,8 @@
 <!-- Stands in for the category select of a split transaction in the list; opens the details. -->
 <script lang="ts">
-	import { NONE_COLOR } from './colors';
-	import { t } from './i18n/index.svelte';
-	import type { Share } from './types';
+	import { NONE_COLOR } from '#lib/colors.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
+	import type { Share } from '#lib/types.ts';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
 	let {

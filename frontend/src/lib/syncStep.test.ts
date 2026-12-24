@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSyncActive, syncStepIndex } from './syncStep';
+import { isSyncActive, syncStepIndex } from '#lib/syncStep.ts';
 
 describe('syncStepIndex', () => {
 	it('starts with the PIN form while there is no job', () => {

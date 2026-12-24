@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { parseAmount } from './amount';
+import { parseAmount } from '#lib/amount.ts';
 
 const cents = fc.integer({ min: 1, max: 999_999_999_999 });
 

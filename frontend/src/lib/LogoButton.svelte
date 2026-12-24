@@ -3,10 +3,10 @@
 -->
 <script lang="ts">
 	import Pencil from '@lucide/svelte/icons/pencil';
-	import { t } from './i18n/index.svelte';
-	import LogoEditor from './LogoEditor.svelte';
-	import PayeeAvatar from './PayeeAvatar.svelte';
-	import type { Transaction } from './types';
+	import { t } from '#lib/i18n/index.svelte.ts';
+	import LogoEditor from '#lib/LogoEditor.svelte';
+	import PayeeAvatar from '#lib/PayeeAvatar.svelte';
+	import type { Transaction } from '#lib/types.ts';
 
 	let { tx }: { tx: Pick<Transaction, 'custom_name' | 'linked_merchant' | 'payee' | 'booking_text' | 'purpose'> } = $props();
 

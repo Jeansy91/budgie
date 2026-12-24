@@ -1,5 +1,5 @@
-import { t } from './i18n/index.svelte';
-import type { BudgetSettings, Category } from './types';
+import { t } from '#lib/i18n/index.svelte.ts';
+import type { BudgetSettings, Category } from '#lib/types.ts';
 
 /** What counts as salary in one line, e.g. "Gehalt · 1 Auftraggeber" */
 export function salarySummary(settings: BudgetSettings, categories: Category[]) {

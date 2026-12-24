@@ -1,4 +1,4 @@
-import type { SyncJob } from './types';
+import type { SyncJob } from '#lib/types.ts';
 
 export interface SyncProgress {
 	/** Values for the "Account {done} of {total}" text, or null while the account list is unknown */

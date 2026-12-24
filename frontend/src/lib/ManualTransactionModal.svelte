@@ -4,13 +4,13 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { api } from './api';
-	import { parseAmount } from './amount';
-	import { editableCategory } from './splits';
-	import CategorySelect from './CategorySelect.svelte';
-	import { DatePicker, Modal, RadioGroup, Select, type SelectOption } from './ui';
-	import { intlLocale, t } from './i18n/index.svelte';
-	import type { Account, Category, Transaction } from './types';
+	import { api } from '#lib/api.ts';
+	import { parseAmount } from '#lib/amount.ts';
+	import { editableCategory } from '#lib/splits.ts';
+	import CategorySelect from '#lib/CategorySelect.svelte';
+	import { DatePicker, Modal, RadioGroup, Select, type SelectOption } from '#lib/ui/index.ts';
+	import { intlLocale, t } from '#lib/i18n/index.svelte.ts';
+	import type { Account, Category, Transaction } from '#lib/types.ts';
 
 	let {
 		open,

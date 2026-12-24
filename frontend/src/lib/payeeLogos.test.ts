@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { normalize } from './brands/match';
-import { checkPattern, initialPattern, logoImageUrl, matchLogo, suggestPattern } from './payeeLogos';
+import { normalize } from '#lib/brands/match.ts';
+import { checkPattern, initialPattern, logoImageUrl, matchLogo, suggestPattern } from '#lib/payeeLogos.ts';
 
 // The same cases run in the backend (tests/test_payee_logos.py)
 const cases: [string, string][] = JSON.parse(

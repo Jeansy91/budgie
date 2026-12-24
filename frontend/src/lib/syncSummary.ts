@@ -1,4 +1,4 @@
-import type { SyncResult } from './types';
+import type { SyncResult } from '#lib/types.ts';
 
 export interface SyncSummary {
 	/** Accounts with new transactions or newly created accounts */

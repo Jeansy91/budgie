@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { t } from './i18n/index.svelte';
-	import Select from './ui/Select.svelte';
-	import type { SelectOption } from './ui/types';
-	import { colorFor } from './colors';
-	import type { Category } from './types';
+	import { t } from '#lib/i18n/index.svelte.ts';
+	import Select from '#lib/ui/Select.svelte';
+	import type { SelectOption } from '#lib/ui/types.ts';
+	import { colorFor } from '#lib/colors.ts';
+	import type { Category } from '#lib/types.ts';
 
 	let {
 		categories,

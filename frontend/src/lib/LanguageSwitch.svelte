@@ -4,8 +4,8 @@
 	language in the settings.
 -->
 <script lang="ts">
-	import { RadioGroup } from './ui';
-	import { LOCALES, getLocale, setLocale, t, type Locale } from './i18n/index.svelte';
+	import { RadioGroup } from '#lib/ui/index.ts';
+	import { LOCALES, getLocale, setLocale, t, type Locale } from '#lib/i18n/index.svelte.ts';
 
 	let value = $state<Locale>(getLocale());
 	const options = LOCALES.map((l) => ({ value: l.code, label: l.code.toUpperCase() }));

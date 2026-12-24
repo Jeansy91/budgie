@@ -13,7 +13,7 @@ import {
 	toggleSign,
 	toCents,
 	toShares
-} from './splits';
+} from '#lib/splits.ts';
 
 const cents = fc.integer({ min: -999_999_999, max: 999_999_999 });
 const decimal = fc.constantFrom(',' as const, '.' as const);

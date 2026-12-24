@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { salarySummary } from './settingsSummary';
-import type { BudgetSettings, Category } from './types';
+import { salarySummary } from '#lib/settingsSummary.ts';
+import type { BudgetSettings, Category } from '#lib/types.ts';
 
 const settings = (ids: number[], payees: string[] = []) => ({ salary_category_ids: ids, salary_payees: payees }) as BudgetSettings;
 const categories = [

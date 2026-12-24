@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { netSum, parseDirection, parseMonth } from './transactionFilters';
+import { netSum, parseDirection, parseMonth } from '#lib/transactionFilters.ts';
 
 const month = (query: string) => parseMonth(new URLSearchParams(query), '2026-12');
 

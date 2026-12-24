@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, it } from 'vitest';
-import { syncProgress } from './syncProgress';
+import { syncProgress } from '#lib/syncProgress.ts';
 
 const job = (progress_done: number, progress_total: number) => ({ progress_done, progress_total });
 const count = fc.integer({ min: -1000, max: 100000 });

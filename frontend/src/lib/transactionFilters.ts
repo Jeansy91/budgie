@@ -1,5 +1,5 @@
 /** Filters of the transaction list: reading them from the page URL, and the sums of the direction tiles. */
-import { currentMonth } from './format';
+import { currentMonth } from '#lib/format.ts';
 
 /** Money in, money out, or both ('') */
 export type Direction = '' | 'in' | 'out';

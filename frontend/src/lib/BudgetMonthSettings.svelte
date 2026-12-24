@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { api } from './api';
-	import type { BudgetSettings, Category } from './types';
-	import { t } from './i18n/index.svelte';
-	import { Modal } from './ui';
-	import DayStepper from './DayStepper.svelte';
+	import { api } from '#lib/api.ts';
+	import type { BudgetSettings, Category } from '#lib/types.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
+	import { Modal } from '#lib/ui/index.ts';
+	import DayStepper from '#lib/DayStepper.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Check from '@lucide/svelte/icons/check';
 	import X from '@lucide/svelte/icons/x';

@@ -15,8 +15,8 @@
  * 3. payment services (PayPal, Klarna), so that "PAYPAL *SPOTIFY" is Spotify
  * Within a tier the brand named first wins, then the longer match.
  */
-import type { Transaction } from '../types';
-import type { BrandId } from './icons';
+import type { Transaction } from '#lib/types.ts';
+import type { BrandId } from '#lib/brands/icons.ts';
 
 export interface BrandRule {
 	phrases?: string[];

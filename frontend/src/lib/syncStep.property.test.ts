@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, it } from 'vitest';
-import { SYNC_STEPS, isSyncActive, syncStepIndex } from './syncStep';
+import { SYNC_STEPS, isSyncActive, syncStepIndex } from '#lib/syncStep.ts';
 
 const state = fc.constantFrom('running', 'need_choice', 'need_tan', 'done', 'error', 'cancelled' as const);
 const job = fc.option(fc.record({ state }), { nil: null });

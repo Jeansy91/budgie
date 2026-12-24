@@ -3,9 +3,9 @@
  * for a new one. A pattern is a normalized phrase (see normalize() in brands/match.ts) that has to
  * occur in the name as whole words.
  */
-import { normalize, withoutCardPrefixes } from './brands/match';
-import { txName } from './merchants';
-import type { PayeeLogo, Transaction } from './types';
+import { normalize, withoutCardPrefixes } from '#lib/brands/match.ts';
+import { txName } from '#lib/merchants.ts';
+import type { PayeeLogo, Transaction } from '#lib/types.ts';
 
 type Named = Pick<Transaction, 'custom_name' | 'linked_merchant' | 'payee' | 'booking_text'>;
 

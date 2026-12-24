@@ -1,4 +1,4 @@
-import type { Account, MerchantAccount, MerchantKind, User } from './types.ts';
+import type { Account, MerchantAccount, MerchantKind, User } from '#lib/types.ts';
 
 export const MERCHANT_KINDS: MerchantKind[] = ['amazon', 'paypal'];
 /** Brand names, the same in every language (the backend uses them as default names) */

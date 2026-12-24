@@ -4,7 +4,7 @@
 	variant="list": round option buttons stacked vertically
 -->
 <script lang="ts" generics="T">
-	import type { SelectOption } from './types';
+	import type { SelectOption } from '#lib/ui/types.ts';
 
 	let {
 		options,

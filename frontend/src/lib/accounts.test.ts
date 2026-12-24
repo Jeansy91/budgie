@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { groupAccountsByBank, memberNames, merchantRows, nextMerchantName, splitByConnection } from './accounts';
-import type { Account, MerchantAccount, MerchantKind } from './types';
+import { groupAccountsByBank, memberNames, merchantRows, nextMerchantName, splitByConnection } from '#lib/accounts.ts';
+import type { Account, MerchantAccount, MerchantKind } from '#lib/types.ts';
 
 const acc = (id: number, name: string, bank: string): Account => ({
 	id,

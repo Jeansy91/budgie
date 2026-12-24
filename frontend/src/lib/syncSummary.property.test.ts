@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, it } from 'vitest';
-import { summarizeSync } from './syncSummary';
-import type { SyncResult } from './types';
+import { summarizeSync } from '#lib/syncSummary.ts';
+import type { SyncResult } from '#lib/types.ts';
 
 const result: fc.Arbitrary<SyncResult> = fc.record({
 	iban: fc.string(),

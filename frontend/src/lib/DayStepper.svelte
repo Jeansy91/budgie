@@ -3,7 +3,7 @@
 	class="large" gives touch-sized buttons.
 -->
 <script lang="ts">
-	import { t } from './i18n/index.svelte';
+	import { t } from '#lib/i18n/index.svelte.ts';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
 

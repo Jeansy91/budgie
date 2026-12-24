@@ -4,12 +4,12 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { deleteReceipt, listReceipts, readReceipt, receiptFileUrl, uploadReceipt } from './api';
-	import SplitEditor from './SplitEditor.svelte';
-	import { MiddleTruncate } from './ui';
-	import { fileSize } from './format';
-	import { t } from './i18n/index.svelte';
-	import type { Category, Receipt, Transaction } from './types';
+	import { deleteReceipt, listReceipts, readReceipt, receiptFileUrl, uploadReceipt } from '#lib/api.ts';
+	import SplitEditor from '#lib/SplitEditor.svelte';
+	import { MiddleTruncate } from '#lib/ui/index.ts';
+	import { fileSize } from '#lib/format.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
+	import type { Category, Receipt, Transaction } from '#lib/types.ts';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import ListChecks from '@lucide/svelte/icons/list-checks';

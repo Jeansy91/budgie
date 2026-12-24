@@ -1,4 +1,4 @@
-import type { SyncJob } from './types';
+import type { SyncJob } from '#lib/types.ts';
 
 /** Steps of the sync dialog, in order */
 export const SYNC_STEPS = ['pin', 'approval', 'result'] as const;

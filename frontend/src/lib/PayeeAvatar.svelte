@@ -3,13 +3,13 @@
 	well-known company, else the initials of the payee.
 -->
 <script lang="ts">
-	import { ICONS } from './brands/icons';
-	import { txBrand } from './brands/match';
-	import { avatarColor, initials, onColor } from './colors';
-	import { avatarName } from './merchants';
-	import { logoImageUrl, matchLogo } from './payeeLogos';
-	import { payeeLogos } from './payeeLogos.svelte';
-	import type { Transaction } from './types';
+	import { ICONS } from '#lib/brands/icons.ts';
+	import { txBrand } from '#lib/brands/match.ts';
+	import { avatarColor, initials, onColor } from '#lib/colors.ts';
+	import { avatarName } from '#lib/merchants.ts';
+	import { logoImageUrl, matchLogo } from '#lib/payeeLogos.ts';
+	import { payeeLogos } from '#lib/payeeLogos.svelte.ts';
+	import type { Transaction } from '#lib/types.ts';
 
 	let {
 		tx,

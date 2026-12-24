@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UNCATEGORIZED_FILTER, UNSURE_FILTER, orderSuggestionCount, reviewTotal } from './reviewCounts';
+import { UNCATEGORIZED_FILTER, UNSURE_FILTER, orderSuggestionCount, reviewTotal } from '#lib/reviewCounts.ts';
 
 describe('review counts', () => {
 	it('sums the order suggestions of all merchants', () => {
