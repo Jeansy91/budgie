@@ -4,7 +4,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { createMerchant, updateMerchant } from '#lib/api.ts';
-	import { DEFAULT_PATTERNS } from '#lib/merchants/merchants.ts';
+	import { MERCHANT_KIND_INFO } from '#lib/merchants/kinds.ts';
 	import { Modal } from '#lib/ui/index.ts';
 	import { dateTime, day } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
@@ -27,7 +27,7 @@
 	} = $props();
 
 	let name = $state(untrack(() => merchant?.name ?? suggestedName));
-	let pattern = $state(untrack(() => merchant?.match_pattern ?? DEFAULT_PATTERNS[kind]));
+	let pattern = $state(untrack(() => merchant?.match_pattern ?? MERCHANT_KIND_INFO[kind].defaultPattern));
 	let busy = $state(false);
 	let error = $state('');
 
@@ -84,7 +84,7 @@
 				{t('merchants.patternLabel')}
 				<input bind:value={pattern} maxlength="255" spellcheck="false" autocomplete="off" class="mono" />
 			</label>
-			<p class="muted small">{t('merchants.patternHint', { pattern: DEFAULT_PATTERNS[kind] })}</p>
+			<p class="muted small">{t('merchants.patternHint', { pattern: MERCHANT_KIND_INFO[kind].defaultPattern })}</p>
 		</details>
 	</form>
 	{#snippet footer()}

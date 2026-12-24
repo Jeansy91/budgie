@@ -158,9 +158,6 @@ export const saveTransferSettings = (body: Pick<TransferSettings, 'auto_detect' 
 
 // --- Merchant accounts (Amazon orders, PayPal payments) -----------------------------------------
 
-export const AMAZON_EXPORT_URL = 'https://www.amazon.de/hz/privacy-central/data-requests/preview.html';
-export const PAYPAL_ACTIVITY_URL = 'https://www.paypal.com/myaccount/transactions/';
-
 export const listMerchants = () => api<MerchantAccount[]>('/merchants');
 
 export const createMerchant = (body: { kind: MerchantKind; name?: string; match_pattern?: string }) =>

@@ -4,7 +4,8 @@
 -->
 <script lang="ts">
 	import { deleteMerchant, getMerchantReview } from '#lib/api.ts';
-	import { MERCHANT_NAMES, merchantRows, nextMerchantName, type MerchantRow } from '#lib/accounts/accounts.ts';
+	import { MERCHANT_KIND_INFO } from '#lib/merchants/kinds.ts';
+	import { merchantRows, nextMerchantName, type MerchantRow } from '#lib/merchants/merchants.ts';
 	import MerchantEdit from '#lib/merchants/MerchantEdit.svelte';
 	import MerchantUpload from '#lib/merchants/MerchantUpload.svelte';
 	import { ActionMenu, Modal } from '#lib/ui/index.ts';
@@ -25,6 +26,8 @@
 		loaded: boolean;
 		onchanged: () => void;
 	} = $props();
+
+	const ICONS: Record<MerchantKind, typeof Wallet> = { amazon: ShoppingBag, paypal: Wallet };
 
 	const rows = $derived(merchantRows(merchants));
 
@@ -107,10 +110,11 @@
 		<ul class="card">
 			{#each rows as row (row.merchant?.id ?? row.kind)}
 				{@const m = row.merchant}
-				{@const name = m?.name ?? MERCHANT_NAMES[row.kind]}
+				{@const name = m?.name ?? MERCHANT_KIND_INFO[row.kind].name}
+				{@const Icon = ICONS[row.kind]}
 				<li>
 					<span class="icon">
-						{#if row.kind === 'paypal'}<Wallet size={20} />{:else}<ShoppingBag size={20} />{/if}
+						<Icon size={20} />
 					</span>
 					<span class="who">
 						<strong>{name}</strong>

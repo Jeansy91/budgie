@@ -1,8 +1,4 @@
-import type { Account, MerchantAccount, MerchantKind, User } from '#lib/types.ts';
-
-export const MERCHANT_KINDS: MerchantKind[] = ['amazon', 'paypal'];
-/** Brand names, the same in every language (the backend uses them as default names) */
-export const MERCHANT_NAMES: Record<MerchantKind, string> = { amazon: 'Amazon', paypal: 'PayPal' };
+import type { Account, User } from '#lib/types.ts';
 
 export interface AccountGroup {
 	bank: string;
@@ -46,28 +42,4 @@ export function splitByConnection(accounts: Account[], connectionIds: number[]):
 /** Display names of the users a private account is visible to. */
 export function memberNames(account: Pick<Account, 'member_ids'>, users: Pick<User, 'id' | 'display_name'>[]): string[] {
 	return users.filter((u) => account.member_ids.includes(u.id)).map((u) => u.display_name);
-}
-
-export interface MerchantRow {
-	kind: MerchantKind;
-	/** null: no account of this kind yet, it is created with the first upload */
-	merchant: MerchantAccount | null;
-}
-
-/** One row per merchant account and one for every kind without an account, grouped by kind. */
-export function merchantRows(merchants: MerchantAccount[]): MerchantRow[] {
-	return MERCHANT_KINDS.flatMap((kind): MerchantRow[] => {
-		const mine = merchants.filter((m) => m.kind === kind);
-		return mine.length ? mine.map((merchant) => ({ kind, merchant })) : [{ kind, merchant: null }];
-	});
-}
-
-/** Proposed name for a further account of a kind, e.g. "Amazon 2". */
-export function nextMerchantName(kind: MerchantKind, merchants: MerchantAccount[]): string {
-	const base = MERCHANT_NAMES[kind];
-	const taken = new Set(merchants.map((m) => m.name.toLowerCase()));
-	for (let n = 1; ; n++) {
-		const name = n === 1 ? base : `${base} ${n}`;
-		if (!taken.has(name.toLowerCase())) return name;
-	}
 }

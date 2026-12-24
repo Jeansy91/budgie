@@ -1,6 +1,10 @@
 import { withoutCardPrefixes } from '#lib/brands/match.ts';
+import type { MessageKey } from '#lib/i18n/index.svelte.ts';
+import { MERCHANT_KIND_INFO, MERCHANT_KINDS } from '#lib/merchants/kinds.ts';
 import type {
+	MerchantAccount,
 	MerchantImportResult,
+	MerchantKind,
 	MerchantOrder,
 	MerchantReview,
 	ReviewOpenOrder,
@@ -10,9 +14,6 @@ import type {
 } from '#lib/types.ts';
 
 type Named = Pick<Transaction, 'custom_name' | 'linked_merchant' | 'payee' | 'booking_text'>;
-
-/** Default match pattern of a new merchant account (the backend applies the same defaults). */
-export const DEFAULT_PATTERNS = { amazon: 'amazon|amzn', paypal: 'paypal' } as const;
 
 export type ImportStatKey = 'ordersNew' | 'ordersUpdated' | 'items' | 'refunds' | 'linked' | 'suggested';
 
@@ -76,8 +77,35 @@ export function linkedMerchant(links: TransactionOrderLink[]): string | null {
 }
 
 /** Headline of the order section: PayPal payments are not "orders". */
-export function orderSectionTitleKey(links: TransactionOrderLink[]): 'orders.title' | 'orders.titlePaypal' {
-	return links.length > 0 && links.every((l) => l.order.merchant_kind === 'paypal') ? 'orders.titlePaypal' : 'orders.title';
+export function orderSectionTitleKey(links: TransactionOrderLink[]): MessageKey {
+	const [kind, ...others] = new Set(links.map((l) => l.order.merchant_kind));
+	return kind && !others.length ? MERCHANT_KIND_INFO[kind].sectionTitleKey : 'orders.title';
+}
+
+// --- Merchant accounts ------------------------------------------------------------------------
+
+export interface MerchantRow {
+	kind: MerchantKind;
+	/** null: no account of this kind yet, it is created with the first upload */
+	merchant: MerchantAccount | null;
+}
+
+/** One row per merchant account and one for every kind without an account, grouped by kind. */
+export function merchantRows(merchants: MerchantAccount[]): MerchantRow[] {
+	return MERCHANT_KINDS.flatMap((kind): MerchantRow[] => {
+		const mine = merchants.filter((m) => m.kind === kind);
+		return mine.length ? mine.map((merchant) => ({ kind, merchant })) : [{ kind, merchant: null }];
+	});
+}
+
+/** Proposed name for a further account of a kind, e.g. "Amazon 2". */
+export function nextMerchantName(kind: MerchantKind, merchants: MerchantAccount[]): string {
+	const base = MERCHANT_KIND_INFO[kind].name;
+	const taken = new Set(merchants.map((m) => m.name.toLowerCase()));
+	for (let n = 1; ; n++) {
+		const name = n === 1 ? base : `${base} ${n}`;
+		if (!taken.has(name.toLowerCase())) return name;
+	}
 }
 
 // --- Review after an import ---------------------------------------------------------------------
