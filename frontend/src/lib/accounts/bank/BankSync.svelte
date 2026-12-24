@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { ActionMenu, Modal, PasswordInput, RadioGroup, Switch } from '#lib/ui/index.ts';
+	import { ActionMenu, Modal } from '#lib/ui/index.ts';
 	import BankCard from '#lib/accounts/bank/BankCard.svelte';
 	import BankPicker from '#lib/accounts/bank/BankPicker.svelte';
 	import SyncDialog from '#lib/accounts/bank/SyncDialog.svelte';
+	import AutoSyncDialog, { pausedText } from '#lib/accounts/bank/AutoSyncDialog.svelte';
 	import { groupAccountsByBank, splitByConnection } from '#lib/accounts/accounts.ts';
 	import { api, listConnections, updateConnection } from '#lib/api.ts';
 	import { timeOrDateTime } from '#lib/format.ts';
@@ -12,8 +13,6 @@
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import Clock from '@lucide/svelte/icons/clock';
-	import Lock from '@lucide/svelte/icons/lock';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Upload from '@lucide/svelte/icons/upload';
@@ -65,6 +64,7 @@
 	});
 
 	let syncDialog = $state<SyncDialog>();
+	let autoDialog = $state<AutoSyncDialog>();
 
 	// Row menu, remove and TAN dialogs
 	let menuFor = $state<number | null>(null);
@@ -161,68 +161,6 @@
 		}
 	}
 
-	// Automatic fetch
-	const INTERVALS = [6, 12, 24];
-	const intervalOptions = INTERVALS.map((h) => ({ value: h, label: t('bank.auto.every', { hours: h }) }));
-	const pausedText = {
-		tan_required: 'bank.auto.paused.tan_required',
-		pin_rejected: 'bank.auto.paused.pin_rejected',
-		locked: 'bank.auto.paused.locked',
-		manual_sync_required: 'bank.auto.paused.manual_sync_required'
-	} as const;
-	// Connection whose automatic fetch dialog is open
-	let autoId = $state<number | null>(null);
-	const autoConn = $derived(connections.find((c) => c.id === autoId) ?? null);
-	// Connection for which the "turn on" form is open
-	let autoFor = $state<number | null>(null);
-	let autoPin = $state('');
-	let autoInterval = $state(12);
-
-	function openAuto(c: BankConnection) {
-		modalError = '';
-		autoFor = null;
-		autoPin = '';
-		autoId = c.id;
-	}
-
-	function closeAuto() {
-		autoId = null;
-		autoFor = null;
-		autoPin = '';
-	}
-
-	async function patchAuto(c: BankConnection, body: Record<string, unknown>) {
-		modalError = '';
-		try {
-			await updateConnection(c.id, body);
-			autoFor = null;
-			await load();
-		} catch (err) {
-			modalError = (err as Error).message;
-		} finally {
-			// Do not keep the PIN in the browser
-			autoPin = '';
-		}
-	}
-
-	function toggleAuto(c: BankConnection, on: boolean) {
-		if (on) {
-			autoFor = c.id;
-			autoPin = '';
-			autoInterval = c.auto_sync_interval_hours;
-		} else if (autoFor === c.id && !c.auto_sync_enabled) {
-			autoFor = null;
-		} else {
-			// Turning off also deletes the stored PIN on the server
-			patchAuto(c, { auto_sync_enabled: false });
-		}
-	}
-
-	function enableAuto(e: SubmitEvent, c: BankConnection) {
-		e.preventDefault();
-		patchAuto(c, { auto_sync_enabled: true, auto_sync_interval_hours: autoInterval, pin: autoPin });
-	}
-
 	// "More actions" menu of a connection row
 	function toggleMenu(e: MouseEvent, c: BankConnection) {
 		menuAnchor = menuFor === c.id ? null : (e.currentTarget as HTMLElement);
@@ -240,7 +178,7 @@
 		const c = menuConn;
 		if (!c) return [];
 		return [
-			...(status?.enabled ? [{ label: t('bank.auto.menu'), onselect: () => openAuto(c) }] : []),
+			...(status?.enabled ? [{ label: t('bank.auto.menu'), onselect: () => autoDialog?.openAuto(c) }] : []),
 			...(c.tan_mechanism_name
 				? [
 						{
@@ -376,71 +314,7 @@
 />
 
 <!-- Automatic fetch -->
-<Modal
-	open={autoConn !== null}
-	title={t('bank.auto.modalTitle', { name: autoConn?.name ?? '' })}
-	subtitle={t('bank.auto.intro')}
-	onclose={closeAuto}
->
-	{#if autoConn}
-		{@const c = autoConn}
-		{@const needsPin = c.auto_sync_enabled && !c.has_stored_pin}
-		{@const formOpen = autoFor === c.id || needsPin}
-		<div class="auto">
-			{@render errorBox()}
-			<div class="auto-head">
-				<Switch checked={c.auto_sync_enabled || autoFor === c.id} label={t('bank.auto.title')} onchange={(on) => toggleAuto(c, on)}>
-					<strong>{t('bank.auto.title')}</strong>
-				</Switch>
-				{#if c.auto_sync_enabled && c.has_stored_pin && !c.auto_sync_paused_reason && c.next_auto_sync_at}
-					<span class="muted small stamp">
-						<Clock size={14} />
-						{t('bank.auto.nextShort', { when: timeOrDateTime(c.next_auto_sync_at) })}
-					</span>
-				{/if}
-			</div>
-			{#if c.auto_sync_enabled && c.auto_sync_paused_reason}
-				<div class="warn">
-					<CircleAlert size={18} />
-					<span>{t(pausedText[c.auto_sync_paused_reason])}</span>
-				</div>
-			{/if}
-			{#if c.auto_sync_enabled && c.has_stored_pin}
-				<RadioGroup
-					options={intervalOptions}
-					value={c.auto_sync_interval_hours}
-					label={t('bank.auto.interval')}
-					onchange={(h) => patchAuto(c, { auto_sync_interval_hours: h })}
-				/>
-			{/if}
-			{#if formOpen}
-				<form class="auto-form" onsubmit={(e) => enableAuto(e, c)}>
-					{#if !c.auto_sync_ready}<p class="muted small">{t('bank.auto.enableFirstHint')}</p>{/if}
-					<label>
-						{t('bank.auto.pin')}
-						<PasswordInput bind:value={autoPin} required autocomplete="off" inputmode="numeric" />
-					</label>
-					{#if !needsPin}
-						<div class="field">
-							<span>{t('bank.auto.interval')}</span>
-							<RadioGroup options={intervalOptions} bind:value={autoInterval} label={t('bank.auto.interval')} />
-						</div>
-					{/if}
-					<div class="row">
-						<button>{needsPin ? t('bank.auto.savePin') : t('bank.auto.enable')}</button>
-						{#if !needsPin}
-							<button type="button" class="ghost" onclick={() => (autoFor = null)}>{t('common.cancel')}</button>
-						{/if}
-					</div>
-					<p class="muted small note"><Lock size={14} /> {t('bank.auto.pinNote')}</p>
-				</form>
-			{/if}
-		</div>
-	{/if}
-	{#snippet footer()}
-		<button class="secondary" onclick={closeAuto}>{t('common.close')}</button>
-	{/snippet}
-</Modal>
+<AutoSyncDialog bind:this={autoDialog} {connections} bind:modalError onreload={load} />
 
 <!-- Change the TAN mechanism -->
 <Modal open={tanFor !== null} title={t('bank.changeTan')} width="26rem" onclose={() => (tanFor = null)}>
@@ -522,11 +396,6 @@
 	.err {
 		color: var(--expense);
 	}
-	.stamp {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-	}
 	.hint-warn {
 		display: inline-flex;
 		align-items: flex-start;
@@ -541,18 +410,13 @@
 	.plain {
 		margin: 0;
 	}
-	.auto-form,
 	.add {
 		display: flex;
 		flex-direction: column;
 		gap: 0.85rem;
 	}
-	.auto-form p,
 	.add p {
 		margin: 0;
-	}
-	.auto-form :global(.pw) {
-		width: 100%;
 	}
 	.add .row {
 		align-items: end;
@@ -569,36 +433,6 @@
 	button.danger-solid {
 		background: var(--expense);
 		box-shadow: none;
-	}
-	.auto {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.85rem;
-	}
-	.auto > :global(.error),
-	.auto > :global(.warn),
-	.auto-form {
-		align-self: stretch;
-	}
-	.auto :global(.warn),
-	.auto :global(.error) {
-		margin: 0;
-	}
-	.auto-head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.4rem 1rem;
-	}
-	.note {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.35rem;
-	}
-	.note :global(svg) {
-		flex: none;
-		margin-top: 0.15rem;
 	}
 	.toggle {
 		display: inline-flex;
