@@ -24,6 +24,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from ..config import get_settings
+from ..text import UMLAUTS
 
 log = logging.getLogger(__name__)
 
@@ -57,7 +58,7 @@ class Bank:
 
 def _fold(text: str) -> str:
     """Lowercase without accents, so "Muenchen", "München" and "munchen" match."""
-    text = text.lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+    text = text.lower().translate(UMLAUTS)
     return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
 
 

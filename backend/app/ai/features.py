@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
+from ..text import UMLAUTS
+
 # Mandate references, card numbers, dates etc. carry no meaning
 _WITH_DIGITS = re.compile(r"\S*\d\S*")
 _NON_WORD = re.compile(r"[^\w&+]+")
@@ -22,12 +24,9 @@ class TxText:
     booking_date: date | None = None
 
 
-_UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
-
-
 def clean(text: str) -> str:
     # Banks sometimes spell out umlauts and sometimes don't: treat "Bäckerei" and "Baeckerei" the same
-    text = _WITH_DIGITS.sub(" ", (text or "").casefold().translate(_UMLAUTS))
+    text = _WITH_DIGITS.sub(" ", (text or "").casefold().translate(UMLAUTS))
     return " ".join(_NON_WORD.sub(" ", text).split())
 
 

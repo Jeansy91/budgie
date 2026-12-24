@@ -30,6 +30,7 @@ from .common import (
     ParsedOrder,
     UnknownFormatError,
     clean,
+    column_index,
     compact,
     parse_date,
     parse_number,
@@ -100,19 +101,6 @@ class _Row:
         return "payment"
 
 
-def _column_index(header: list[str]) -> dict[str, int]:
-    index: dict[str, int] = {}
-    for i, h in enumerate(header):
-        index.setdefault(compact(h), i)
-    found: dict[str, int] = {}
-    for key, aliases in ALIASES.items():
-        for alias in aliases:
-            if alias in index:
-                found[key] = index[alias]
-                break
-    return found
-
-
 def _impact(value: str | None) -> str | None:
     text = compact(value or "")
     if text.startswith(("soll", "debit")):
@@ -127,7 +115,7 @@ def _impact(value: str | None) -> str | None:
 def _rows_of(raw: bytes) -> list[_Row] | None:
     """Rows of one CSV file; None if it is not a PayPal activity report."""
     header, rows = read_rows(raw, ",;\t")
-    columns = _column_index(header)
+    columns = column_index(header, ALIASES)
     if not all(k in columns for k in REQUIRED):
         return None
     german = bool(GERMAN_HEADERS & {compact(h) for h in header})

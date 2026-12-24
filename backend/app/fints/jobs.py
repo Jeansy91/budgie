@@ -40,6 +40,7 @@ from fints.exceptions import (
 from sqlalchemy import func, select
 
 from .. import crypto
+from ..accounts import create_with_iban, find_by_iban
 from ..config import get_settings
 from ..db import SessionLocal
 from ..deps import visible_accounts_query
@@ -455,23 +456,21 @@ def _check_cancel(job: SyncJob) -> None:
 
 
 def _find_or_create_account(db, user: User, connection: BankConnection, iban: str) -> tuple[Account | None, bool]:
-    account = db.scalar(select(Account).where(Account.household_id == user.household_id, Account.iban == iban))
+    account = find_by_iban(db, user.household_id, iban)
     if account is not None:
         if db.scalar(visible_accounts_query(user).where(Account.id == account.id)) is None:
             return None, False
         if account.bank_connection_id is None:
             account.bank_connection_id = connection.id
         return account, False
-    account = Account(
-        household_id=user.household_id,
-        name=f"{connection.name} {iban[-4:]}",
+    account = create_with_iban(
+        db,
+        user,
         iban=iban,
+        name=f"{connection.name} {iban[-4:]}",
         bank=connection.name,
         bank_connection_id=connection.id,
-        members=[user],
     )
-    db.add(account)
-    db.flush()
     redetect(db, user.household_id)  # earlier transactions may point to the new account
     return account, True
 

@@ -23,6 +23,7 @@ from .common import (
     ParsedOrder,
     UnknownFormatError,
     clean,
+    column_index,
     compact,
     parse_date,
     parse_number,
@@ -63,26 +64,13 @@ REFUND_AMOUNT = ("refundamount", "amountrefunded", "refundedamount", "totalrefun
 # --- CSV ------------------------------------------------------------------
 
 
-def _column_index(header: list[str]) -> dict[str, int]:
-    index: dict[str, int] = {}
-    for i, h in enumerate(header):
-        index.setdefault(compact(h), i)
-    found: dict[str, int] = {}
-    for key, aliases in ALIASES.items():
-        for alias in aliases:
-            if alias in index:
-                found[key] = index[alias]
-                break
-    return found
-
-
 def _is_history(columns: dict[str, int]) -> bool:
     return {"order", "date", "total"} <= columns.keys()
 
 
 def parse_history_rows(header: list[str], rows: list[list[str]]) -> list[tuple[str, date, dict[str, str | None]]]:
     """Line rows of an order-history file as (order number, order date, raw fields)."""
-    columns = _column_index(header)
+    columns = column_index(header, ALIASES)
     if not _is_history(columns):
         return []
     out = []
@@ -150,7 +138,7 @@ def parse_export(upload: bytes | BinaryIO) -> ParsedExport:
     recognized = False
     for data in history_files:
         header, rows = read_rows(data)
-        if _is_history(_column_index(header)):
+        if _is_history(column_index(header, ALIASES)):
             recognized = True
             lines += parse_history_rows(header, rows)
     if not recognized:

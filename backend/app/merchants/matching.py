@@ -23,7 +23,7 @@ import re
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -38,13 +38,13 @@ from ..models import (
     Transaction,
     TransactionOrderLink,
 )
+from ..text import UMLAUTS
 
 ORDER_NUMBER = re.compile(r"(?<!\d)\d{3}-\d{7}-\d{7}(?!\d)")
 # Booking window around the order date per merchant kind: (days before, days after)
 # Amazon: booked before the order date (time zones, pre-authorization); billing happens at shipment (can take a while)
 # PayPal: direct debits follow the payment within days
 WINDOWS = {"amazon": (2, 30), "paypal": (1, 10)}
-_UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 # An order with one of these words in its status was never charged
 SKIPPED_STATUS = {
     "amazon": ("cancel",),
@@ -80,7 +80,7 @@ def order_numbers_in(transaction: Transaction) -> list[str]:
 
 def _normalized(text: str) -> str:
     """Lowercase words only, umlauts spelled out: for comparing merchant names with bank texts."""
-    return " ".join(re.sub(r"[^a-z0-9]+", " ", text.casefold().translate(_UMLAUTS)).split())
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", text.casefold().translate(UMLAUTS)).split())
 
 
 def counterparty_in(counterparty: str | None, text: str) -> bool:
@@ -105,19 +105,25 @@ def paypal_orders_in(
 
 def _candidate_amounts(order: MerchantOrder) -> set[Decimal]:
     """Total and, for orders shipped in several parts, the subtotal of each shipment."""
-    amounts = {order.total.quantize(Decimal("0.01"))}
+    amounts = {order.total.quantize(CENT)}
     shipments: dict[object, Decimal] = defaultdict(Decimal)
     for item in order.items:
         if item.ship_date is not None and item.amount is not None:
             shipments[item.ship_date] += item.amount
     if len(shipments) >= 2:
-        amounts |= {s.quantize(Decimal("0.01")) for s in shipments.values() if s > 0}
+        amounts |= {s.quantize(CENT) for s in shipments.values() if s > 0}
     return amounts
 
 
 def booking_window(kind: str) -> tuple[int, int]:
     """Days before and after the order date in which a charge is booked."""
     return WINDOWS.get(kind, WINDOWS["amazon"])
+
+
+def in_booking_window(booked: date, order_date: date, kind: str) -> bool:
+    """Whether a charge booked on that day can belong to an order of that date."""
+    days_before, days_after = booking_window(kind)
+    return order_date - timedelta(days=days_before) <= booked <= order_date + timedelta(days=days_after)
 
 
 def chargeable_amounts(order: MerchantOrder, kind: str) -> set[Decimal]:
@@ -235,7 +241,6 @@ def _match_merchant(db: Session, merchant: MerchantAccount, candidates: list[Tra
     ):
         paid[order_id] = amount
 
-    days_before, days_after = booking_window(merchant.kind)
     by_amount: dict[Decimal, list[MerchantOrder]] = defaultdict(list)
     for order in orders:
         if paid[order.id] >= order.total > 0:
@@ -248,11 +253,7 @@ def _match_merchant(db: Session, merchant: MerchantAccount, candidates: list[Tra
         for order in by_amount.get(-t.amount.quantize(CENT), []):
             if (t.id, order.id) in links:  # rejected (others cannot exist here)
                 continue
-            if (
-                order.order_date - timedelta(days=days_before)
-                <= t.booking_date
-                <= order.order_date + timedelta(days=days_after)
-            ):
+            if in_booking_window(t.booking_date, order.order_date, merchant.kind):
                 fits.append((abs((t.booking_date - order.order_date).days), order))
         if paypal and len(fits) > 1:
             # The merchant name in the bank text decides between payments of the same amount

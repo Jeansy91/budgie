@@ -5,6 +5,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from pydantic import ValidationError
 from sqlalchemy import select
 
+from ..accounts import create_with_iban, find_by_iban
 from ..config import get_settings
 from ..deps import DB, CurrentUser, get_visible_account, visible_accounts_query
 from ..i18n import http_error, size_text, t
@@ -46,20 +47,16 @@ def _target_account(db: DB, user: User, statement: ParsedStatement, account_id: 
         return account, False
     if not statement.iban:
         raise http_error(status.HTTP_400_BAD_REQUEST, "import.no_iban")
-    existing = db.scalar(
-        select(Account).where(Account.household_id == user.household_id, Account.iban == statement.iban)
-    )
+    existing = find_by_iban(db, user.household_id, statement.iban)
     if existing is not None:
         return get_visible_account(db, user, existing.id), False
-    account = Account(
-        household_id=user.household_id,
-        name=statement.account_name or f"{bank} {statement.iban[-4:]}",
+    account = create_with_iban(
+        db,
+        user,
         iban=statement.iban,
+        name=statement.account_name or f"{bank} {statement.iban[-4:]}",
         bank=statement.bank or bank,
-        members=[user],
     )
-    db.add(account)
-    db.flush()
     return account, True
 
 
