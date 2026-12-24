@@ -23,6 +23,7 @@ from ..models import (
     Transaction,
     TransactionOrderLink,
 )
+from ..text import like_pattern
 from .kinds import CENT
 from .matching import booking_window, chargeable_amounts, compile_pattern, in_booking_window
 
@@ -161,7 +162,7 @@ def search_transactions(
         .where(Transaction.account_id.in_(account_ids), Transaction.amount < 0)
     )
     if q and q.strip():
-        like = f"%{q.strip()}%"
+        like = like_pattern(q)
         rows = db.execute(
             query.where(
                 or_(Transaction.payee.ilike(like), Transaction.purpose.ilike(like), Transaction.custom_name.ilike(like))

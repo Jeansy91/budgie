@@ -23,6 +23,7 @@ from .models import (
     TransactionOrderLink,
     TransactionSplit,
 )
+from .text import like_pattern
 
 
 @dataclass
@@ -97,7 +98,7 @@ def filtered_query(
             )
         )
     if filters.q:
-        like = f"%{filters.q.strip()}%"
+        like = like_pattern(filters.q)
         query = query.where(
             or_(
                 Transaction.payee.ilike(like),

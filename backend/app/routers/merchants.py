@@ -44,6 +44,7 @@ from ..schemas import (
     TransactionOrderIn,
     TransactionOrderLinkOut,
 )
+from ..text import like_pattern
 
 router = APIRouter(tags=["merchants"])
 
@@ -207,7 +208,7 @@ def list_orders(
     _get_merchant(db, user, merchant_id)
     query = select(MerchantOrder).where(MerchantOrder.merchant_account_id == merchant_id)
     if q and q.strip():
-        like = f"%{q.strip()}%"
+        like = like_pattern(q)
         query = query.where(
             or_(
                 MerchantOrder.order_number.ilike(like),

@@ -987,3 +987,21 @@ def test_transaction_with_two_suggestions_is_a_conflict(admin, account_id, merch
     assert link["status"] == "suggested"
     assert [s["conflict"] for s in review(admin, merchant)["suggestions"]] == [True, True]
     assert admin.post(f"/api/merchants/{merchant}/review/confirm", json={}).json() == {"confirmed": 0, "skipped": 2}
+
+
+@pytest.mark.parametrize("q", ["%", "_", "\\"])
+def test_search_wildcards_are_literal(admin, account_id, merchant, q):
+    add_orders(
+        merchant,
+        {"number": "111", "date": date(2025, 3, 4), "total": "1.00", "items": [("Plain", "1.00", None)]},
+        {"number": "222", "date": date(2025, 3, 5), "total": "2.00", "items": [(f"With {q} sign", "2.00", None)]},
+    )
+    store(
+        account_id,
+        parsed_tx("Plain", "-1.00", date(2025, 3, 5), "plain"),
+        parsed_tx("Shop", "-2.00", date(2025, 3, 6), f"with {q} sign"),
+    )
+    orders = admin.get(f"/api/merchants/{merchant}/orders", params={"q": q}).json()
+    assert [o["order_number"] for o in orders] == ["222"]
+    url = f"/api/merchants/{merchant}/orders/{orders[0]['id']}/transactions"
+    assert [t["purpose"] for t in admin.get(url, params={"q": q}).json()] == [f"with {q} sign"]
