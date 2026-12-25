@@ -89,7 +89,7 @@ def save_logo(
     file: Annotated[UploadFile, File()],
     source_host: Annotated[str | None, Form(max_length=300)] = None,
 ):
-    """Creates the logo for a pattern or replaces the one that has it. Takes a PNG of at most 128×128."""
+    """Creates the logo for a pattern or replaces the one that has it. Takes a PNG of at most 256×256."""
     pattern = normalize(pattern)
     column_length = PayeeLogo.__table__.c.pattern.type.length  # type: ignore[attr-defined]
     if not 2 <= len(pattern) <= column_length:

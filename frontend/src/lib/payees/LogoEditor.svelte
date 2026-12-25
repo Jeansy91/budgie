@@ -10,6 +10,7 @@
 	import { deletePayeeLogo, fetchPayeeLogo, savePayeeLogo } from '#lib/api.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { dataUrl, LogoImageError, toLogoPng } from '#lib/payees/logoImage.ts';
+	import LogoTile from '#lib/payees/LogoTile.svelte';
 	import PayeeAvatar from '#lib/payees/PayeeAvatar.svelte';
 	import { checkPattern, initialPattern, matchLogo } from '#lib/payees/payeeLogos.ts';
 	import { payeeLogos, reloadPayeeLogos } from '#lib/payees/payeeLogos.svelte.ts';
@@ -94,10 +95,10 @@
 	<div class="content">
 		<div class="preview">
 			{#if picked}
-				<span class="tile"><img src={picked.url} alt={t('payeeLogo.preview')} /></span>
+				<span class="tile"><LogoTile src={picked.url} alt={t('payeeLogo.preview')} /></span>
 				<span class="muted small">{t('payeeLogo.unsaved')}</span>
 			{:else}
-				<span class="shown"><PayeeAvatar {tx} large /></span>
+				<PayeeAvatar {tx} preview />
 			{/if}
 		</div>
 
@@ -175,25 +176,11 @@
 		align-items: center;
 		gap: 0.35rem;
 	}
-	/* The same look as in PayeeAvatar, bigger */
+	/* The size of the preview tile of PayeeAvatar */
 	.tile {
-		display: grid;
-		place-items: center;
 		width: 4.5rem;
 		height: 4.5rem;
-		border-radius: 20px;
-		background: #fff;
-		box-shadow: inset 0 0 0 1px rgb(15 23 42 / 0.16);
-	}
-	.tile img {
-		width: 80%;
-		height: 80%;
-		object-fit: contain;
-	}
-	.shown {
-		display: flex;
-		margin: 0.875rem;
-		transform: scale(1.64);
+		border-radius: 23px;
 	}
 	.error {
 		margin: 0;

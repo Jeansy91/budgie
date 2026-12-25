@@ -103,7 +103,7 @@ def test_sniff_rejects_everything_else(data):
 def test_clean_png_keeps_the_image_and_drops_metadata():
     extra = png_chunk(b"tEXt", b"Comment\x00secret") + png_chunk(b"eXIf", b"secret")
     assert images.clean_png(picture(extra=extra)) == picture()
-    assert images.clean_png(picture(128, 128)) == picture(128, 128)
+    assert images.clean_png(picture(256, 256)) == picture(256, 256)
 
 
 def test_clean_png_accepts_a_palette_image():
@@ -132,8 +132,8 @@ BODY = header() + idat(RAW)
         SIGNATURE + BODY + png_chunk(b"IEND", b"x"),
         SIGNATURE + header() + idat(RAW)[:-1] + b"\x00" + END,  # wrong CRC
         SIGNATURE + header() + struct.pack(">I", 2**31) + b"IDAT" + END,  # wrong length
-        picture(129, 4),
-        picture(4, 129),
+        picture(257, 4),
+        picture(4, 257),
         SIGNATURE + header(width=0) + idat(b"\x00" * 4) + END,
         SIGNATURE + header(depth=4) + idat(RAW) + END,
         SIGNATURE + header(colour=5) + idat(RAW) + END,
@@ -287,7 +287,7 @@ class Web:
         return asyncio.run(fetch.fetch_icon(website, resolver=self.resolve, transport=httpx.MockTransport(self.handle)))
 
 
-ICON = picture(128, 128)
+ICON = picture(256, 256)
 SVG = b"<svg xmlns='http://www.w3.org/2000/svg'/>"
 ICO = b"\x00\x00\x01\x00\x01\x00rest"
 
@@ -348,6 +348,18 @@ def test_ranks_svg_after_large_icons_and_before_small_ones():
     )
     names = [url.rsplit("/", 1)[1] for url in fetch.icon_urls(links, page)]
     assert names == ["touch.png", "big.png", "logo.svg", "small.png"]
+
+
+def test_small_apple_icons_do_not_beat_larger_icons():
+    page = fetch.Target("shop.example")
+    links = (
+        b'<link rel="icon" href="/favicon.png" sizes="32x32">'
+        b'<link rel="apple-touch-icon" href="/touch57.png" sizes="57x57"><link rel="icon" href="/logo.svg">'
+        b'<link rel="icon" href="/big.png" sizes="192x192">'
+        b'<link rel="apple-touch-icon" href="/touch120.png" sizes="120x120">'
+    )
+    names = [url.rsplit("/", 1)[1] for url in fetch.icon_urls(links, page)]
+    assert names == ["touch120.png", "big.png", "logo.svg", "touch57.png", "favicon.png"]
 
 
 def test_skips_error_pages_and_returns_svg():
@@ -559,9 +571,9 @@ def test_create_replace_list_and_delete(admin):
         ("!!", None, 400, "The name needs 2 to 200 letters or digits"),
         ("a", None, 400, "The name needs 2 to 200 letters or digits"),
         ("&" * 60, None, 400, "The name needs 2 to 200 letters or digits"),
-        ("shop", b"<svg/>", 400, "A PNG of at most 128 × 128 pixels is expected"),
-        ("shop", picture(200, 200), 400, "A PNG of at most 128 × 128 pixels is expected"),
-        ("shop", b"\x00" * (images.MAX_PNG_BYTES + 1), 413, "The image is larger than 200 KB"),
+        ("shop", b"<svg/>", 400, "A PNG of at most 256 × 256 pixels is expected"),
+        ("shop", picture(300, 300), 400, "A PNG of at most 256 × 256 pixels is expected"),
+        ("shop", b"\x00" * (images.MAX_PNG_BYTES + 1), 413, "The image is larger than 300 KB"),
     ],
 )
 def test_rejected_uploads(admin, pattern, data, status, message):

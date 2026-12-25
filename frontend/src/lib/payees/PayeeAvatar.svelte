@@ -7,17 +7,21 @@
 	import { txBrand } from '#lib/brands/match.ts';
 	import { avatarColor, initials, onColor } from '#lib/colors.ts';
 	import { avatarName } from '#lib/merchants/merchants.ts';
+	import LogoTile from '#lib/payees/LogoTile.svelte';
 	import { logoImageUrl, matchLogo } from '#lib/payees/payeeLogos.ts';
 	import { payeeLogos } from '#lib/payees/payeeLogos.svelte.ts';
 	import type { Transaction } from '#lib/types.ts';
 
 	let {
 		tx,
-		large = false
+		large = false,
+		preview = false
 	}: {
 		tx: Pick<Transaction, 'custom_name' | 'linked_merchant' | 'payee' | 'booking_text' | 'purpose'>;
 		/** Slightly bigger tile of the detail panel */
 		large?: boolean;
+		/** The big tile of the logo editor */
+		preview?: boolean;
 	} = $props();
 
 	let brand = $derived(txBrand(tx));
@@ -30,11 +34,11 @@
 </script>
 
 {#if logoUrl && logoUrl !== failed}
-	<span class="avatar own" class:large>
-		<img src={logoUrl} alt="" loading="lazy" onerror={() => (failed = logoUrl)} />
+	<span class="avatar" class:large class:preview>
+		<LogoTile src={logoUrl} onerror={() => (failed = logoUrl)} />
 	</span>
 {:else if icon}
-	<span class="avatar logo" class:large style:background={icon.color} style:color={onColor(icon.color)}>
+	<span class="avatar logo" class:large class:preview style:background={icon.color} style:color={onColor(icon.color)}>
 		{#if icon.stroke}
 			<svg
 				class="line"
@@ -54,7 +58,7 @@
 		{/if}
 	</span>
 {:else}
-	<span class="avatar" class:large style:background={avatarColor(name)}>{initials(name)}</span>
+	<span class="avatar" class:large class:preview style:background={avatarColor(name)}>{initials(name)}</span>
 {/if}
 
 <style>
@@ -74,19 +78,15 @@
 		height: 2.75rem;
 		font-size: 0.9rem;
 	}
+	.preview {
+		width: 4.5rem;
+		height: 4.5rem;
+		border-radius: 23px;
+		font-size: 1.45rem;
+	}
 	/* The thin ring keeps very dark tiles visible in dark mode and very light ones in light mode */
 	.logo {
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent);
-	}
-	/* Website icons are drawn for light backgrounds, so the tile stays white in dark mode */
-	.own {
-		background: #fff;
-		box-shadow: inset 0 0 0 1px rgb(15 23 42 / 0.14);
-	}
-	img {
-		width: 80%;
-		height: 80%;
-		object-fit: contain;
 	}
 	svg {
 		width: 66%;

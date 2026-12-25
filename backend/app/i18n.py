@@ -175,10 +175,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "de": "Der Name muss 2 bis 200 Buchstaben oder Ziffern enthalten",
         "en": "The name needs 2 to 200 letters or digits",
     },
-    "logos.too_large": {"de": "Das Bild ist größer als 200 KB", "en": "The image is larger than 200 KB"},
+    "logos.too_large": {"de": "Das Bild ist größer als 300 KB", "en": "The image is larger than 300 KB"},
     "logos.not_png": {
-        "de": "Erwartet wird ein PNG mit höchstens 128 × 128 Pixeln",
-        "en": "A PNG of at most 128 × 128 pixels is expected",
+        "de": "Erwartet wird ein PNG mit höchstens 256 × 256 Pixeln",
+        "en": "A PNG of at most 256 × 256 pixels is expected",
     },
     "logos.invalid_address": {
         "de": "Ungültige Adresse. Bitte eine Website wie beispiel.de oder eine https-Adresse angeben.",

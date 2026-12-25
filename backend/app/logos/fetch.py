@@ -34,7 +34,7 @@ PAGE_TIMEOUT = 6.0
 ICON_TIMEOUT = 4.0
 MAX_HTML_BYTES = 512 * 1024
 MAX_ICON_BYTES = 1024 * 1024
-# Raster icons from this size on are preferred over SVG icons, smaller ones are not
+# Icons from this size on are large enough for a sharp logo
 LARGE_ICON = 96
 MAX_REDIRECTS = 5
 MAX_CANDIDATES = 5
@@ -142,7 +142,8 @@ class _IconLinks(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.base: str | None = None
-        # (rank, size in pixels, href): apple touch icons, large raster icons, SVG, other icons
+        # (rank, size in pixels, href): large apple touch icons, large raster icons, SVG, small apple
+        # touch icons, other icons
         self.links: list[tuple[int, int, str]] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -162,12 +163,19 @@ class _IconLinks(HTMLParser):
         # An apple touch icon without sizes is usually 180 pixels
         size = max(sizes, default=180 if apple else 0)
         svg = "svg" in values.get("type", "").lower() or href.split("?")[0].lower().endswith(".svg")
-        rank = 0 if apple else 2 if svg else 1 if size >= LARGE_ICON else 3
+        if apple:
+            rank = 0 if size >= LARGE_ICON else 3
+        elif svg:
+            rank = 2
+        else:
+            rank = 1 if size >= LARGE_ICON else 4
         self.links.append((rank, size, href))
 
 
 def icon_urls(html: bytes, page: Target) -> list[str]:
-    """The icons a page names, best first: apple touch icons, large ones, SVG, the rest by size."""
+    """The icons a page names, best first: large apple touch icons (or without a size), large raster
+    icons, SVG, small apple touch icons, the rest; each group by size.
+    """
     parser = _IconLinks()
     parser.feed(html.decode("utf-8", errors="replace"))
     base = urljoin(page.url, parser.base) if parser.base else page.url
