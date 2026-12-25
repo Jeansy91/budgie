@@ -6,7 +6,7 @@
  * Content-Security-Policy such as "img-src 'self' data:", which blocks the latter.
  */
 
-export const LOGO_SIZE = 128;
+export const LOGO_SIZE = 256;
 export const MAX_SOURCE_BYTES = 5 * 1024 * 1024;
 
 export class LogoImageError extends Error {
@@ -124,7 +124,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 	});
 }
 
-/** A PNG of at most 128×128 pixels made from the given image; rejects with LogoImageError. */
+/** A PNG of at most 256×256 pixels made from the given image; rejects with LogoImageError. */
 export async function toLogoPng(source: Blob): Promise<Blob> {
 	if (source.size > MAX_SOURCE_BYTES) throw new LogoImageError('tooLarge');
 	const name = source instanceof File ? source.name : '';

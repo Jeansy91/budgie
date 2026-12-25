@@ -8,8 +8,9 @@ candidates that are not images, and validates the structure of the PNG it stores
 import struct
 import zlib
 
-MAX_PNG_BYTES = 200 * 1024
-MAX_SIDE = 128
+# Above what a 256×256 RGBA image without any compression needs
+MAX_PNG_BYTES = 300 * 1024
+MAX_SIDE = 256
 
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _KEPT_CHUNKS = (b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND")
@@ -109,7 +110,7 @@ def _check_pixels(header: bytes, compressed: bytes) -> None:
 
 
 def clean_png(data: bytes) -> bytes:
-    """The given PNG (at most 128×128) without metadata; anything invalid raises LogoImageError."""
+    """The given PNG (at most 256×256) without metadata; anything invalid raises LogoImageError."""
     if len(data) > MAX_PNG_BYTES:
         raise LogoImageError("logos.too_large")
     chunks = _chunks(data)

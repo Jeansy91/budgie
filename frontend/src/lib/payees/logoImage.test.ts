@@ -3,13 +3,13 @@ import { dataUrl, LogoImageError, MAX_SOURCE_BYTES, sizedSvg, targetSize, toLogo
 
 describe('targetSize', () => {
 	it.each([
-		[600, 300, false, 128, 64],
-		[300, 600, false, 64, 128],
+		[600, 300, false, 256, 128],
+		[300, 600, false, 128, 256],
 		[20, 10, false, 20, 10],
-		[20, 10, true, 128, 64],
-		[5000, 1, false, 128, 1],
-		[0, 0, true, 128, 128],
-		[NaN, 10, false, 128, 128]
+		[20, 10, true, 256, 128],
+		[5000, 1, false, 256, 1],
+		[0, 0, true, 256, 256],
+		[NaN, 10, false, 256, 256]
 	])('%i × %i (vector: %s) becomes %i × %i', (width, height, vector, w, h) => {
 		expect(targetSize(width, height, vector)).toEqual({ width: w, height: h });
 	});
@@ -31,22 +31,22 @@ describe('sizedSvg', () => {
 
 	it('sizes the root from the viewBox', () => {
 		expect(sizedSvg('<svg viewBox="0 0 20 10"><rect width="5"/></svg>')).toBe(
-			'<svg width="128" height="64" viewBox="0 0 20 10"><rect width="5"/></svg>'
+			'<svg width="256" height="128" viewBox="0 0 20 10"><rect width="5"/></svg>'
 		);
-		expect(sizedSvg("<svg width='100%' height='100%' viewBox='0,0,10,10'/>")).toBe('<svg width="128" height="128" viewBox=\'0,0,10,10\'/>');
+		expect(sizedSvg("<svg width='100%' height='100%' viewBox='0,0,10,10'/>")).toBe('<svg width="256" height="256" viewBox=\'0,0,10,10\'/>');
 	});
 
 	it('adds a viewBox so that a sized drawing scales', () => {
-		expect(sizedSvg('<svg width="32px" height="16px"></svg>')).toBe('<svg width="128" height="64" viewBox="0 0 32 16"></svg>');
+		expect(sizedSvg('<svg width="32px" height="16px"></svg>')).toBe('<svg width="256" height="128" viewBox="0 0 32 16"></svg>');
 	});
 
 	it('uses a square without any size', () => {
-		expect(sizedSvg('<svg xmlns="x"></svg>')).toBe('<svg width="128" height="128" xmlns="x"></svg>');
+		expect(sizedSvg('<svg xmlns="x"></svg>')).toBe('<svg width="256" height="256" xmlns="x"></svg>');
 	});
 
 	it('skips the prolog and leaves other texts alone', () => {
 		const prolog = '\ufeff<?xml version="1.0"?>\n<!-- <svg> --><!DOCTYPE svg [<!ENTITY a "b">]>\n';
-		expect(sizedSvg(`${prolog}<svg data-a=">"/>`)).toBe(`${prolog}<svg width="128" height="128" data-a=">"/>`);
+		expect(sizedSvg(`${prolog}<svg data-a=">"/>`)).toBe(`${prolog}<svg width="256" height="256" data-a=">"/>`);
 		expect(sizedSvg('<html><svg/></html>')).toBe('<html><svg/></html>');
 		expect(sizedSvg('not an image')).toBe('not an image');
 	});
