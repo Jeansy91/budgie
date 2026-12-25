@@ -3,13 +3,13 @@
 	or uploaded, and the words a payee name must contain for it.
 -->
 <script lang="ts">
-	import { onDestroy, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import Info from '@lucide/svelte/icons/info';
 	import Upload from '@lucide/svelte/icons/upload';
 	import { deletePayeeLogo, fetchPayeeLogo, savePayeeLogo } from '#lib/api.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import { LogoImageError, toLogoPng } from '#lib/payees/logoImage.ts';
+	import { dataUrl, LogoImageError, toLogoPng } from '#lib/payees/logoImage.ts';
 	import PayeeAvatar from '#lib/payees/PayeeAvatar.svelte';
 	import { checkPattern, initialPattern, matchLogo } from '#lib/payees/payeeLogos.ts';
 	import { payeeLogos, reloadPayeeLogos } from '#lib/payees/payeeLogos.svelte.ts';
@@ -34,20 +34,12 @@
 	let picked = $state<{ file: Blob; url: string; host: string | null } | null>(null);
 	let busy = $state<'fetch' | 'read' | 'save' | null>(null);
 	let error = $state('');
-	let alive = true;
 
 	/** Converts the image in the browser; what is previewed is what gets saved */
 	async function pick(source: Blob, host: string | null) {
 		const file = await toLogoPng(source);
-		if (!alive) return;
-		if (picked) URL.revokeObjectURL(picked.url);
-		picked = { file, url: URL.createObjectURL(file), host };
+		picked = { file, url: await dataUrl(file), host };
 	}
-
-	onDestroy(() => {
-		alive = false;
-		if (picked) URL.revokeObjectURL(picked.url);
-	});
 
 	async function run(kind: 'fetch' | 'read' | 'save', action: () => Promise<void>) {
 		busy = kind;
