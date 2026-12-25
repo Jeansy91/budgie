@@ -61,6 +61,9 @@ describe('suggestPattern', () => {
 		['EC-Karte Beispiel GmbH', 'beispiel'],
 		['VISA X', 'visa x'],
 		['1und1 Mustertarif', '1und1 mustertarif'],
+		['Steampowered.com via Nuvei Limited', 'steampowered com'],
+		['Beispielshop via Muster Zahlungen', 'beispielshop'],
+		['Via Beispiel', 'via beispiel'],
 		['X GmbH', 'x gmbh'],
 		['', '']
 	])('suggests for %j: %j', (name, expected) => {
@@ -68,7 +71,7 @@ describe('suggestPattern', () => {
 	});
 
 	it('always matches the name it came from', () => {
-		for (const [name] of [...cases, ['VISA & Beispiel'], ['V-PAY Mu\u0308ller']]) {
+		for (const [name] of [...cases, ['Steampowered.com via Nuvei Limited'], ['VISA & Beispiel'], ['V-PAY Mu\u0308ller']]) {
 			const pattern = suggestPattern(name);
 			if (pattern.length >= 2) expect(checkPattern(tx(name), pattern, []).matches, name).toBe(true);
 		}

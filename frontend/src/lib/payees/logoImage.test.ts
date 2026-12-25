@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { LogoImageError, MAX_SOURCE_BYTES, sizedSvg, targetSize, toLogoPng } from '#lib/payees/logoImage.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { dataUrl, LogoImageError, MAX_SOURCE_BYTES, sizedSvg, targetSize, toLogoPng } from '#lib/payees/logoImage.ts';
 
 describe('targetSize', () => {
 	it.each([
@@ -49,6 +49,33 @@ describe('sizedSvg', () => {
 		expect(sizedSvg(`${prolog}<svg data-a=">"/>`)).toBe(`${prolog}<svg width="128" height="128" data-a=">"/>`);
 		expect(sizedSvg('<html><svg/></html>')).toBe('<html><svg/></html>');
 		expect(sizedSvg('not an image')).toBe('not an image');
+	});
+});
+
+describe('dataUrl', () => {
+	// Node has no FileReader
+	class Reader {
+		result = '';
+		onload = () => {};
+		readAsDataURL(blob: Blob) {
+			void blob.arrayBuffer().then((bytes) => {
+				this.result = `data:${blob.type};base64,${Buffer.from(bytes).toString('base64')}`;
+				this.onload();
+			});
+		}
+	}
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it.each([
+		['logo.bin', 'image/webp', 'image/webp'],
+		['logo.ICO', '', 'image/x-icon'],
+		['logo.svg', 'application/octet-stream', 'image/svg+xml'],
+		['logo', '', 'image/png']
+	])('gives %s of type "%s" the type %s', async (name, type, expected) => {
+		vi.stubGlobal('FileReader', Reader);
+		await expect(dataUrl(new File(['abc'], name, { type }))).resolves.toBe(`data:${expected};base64,YWJj`);
 	});
 });
 

@@ -75,6 +75,18 @@ describe('brandFor', () => {
 		['ANTHROPIC', 'claude'],
 		['Sony Interactive Entertainment', 'playstation'],
 		['Booking.com BV', 'booking'],
+		['Booking Holdings', 'booking'],
+		['Steampowered.com via Nuvei Limited', 'steam'],
+		['Opel Bank GmbH', 'opel'],
+		['Opel Automobile GmbH', 'opel'],
+		['OPEL LEASING', 'opel'],
+		['Opel', 'opel'],
+		['Digitec Galaxus AG', 'galaxus'],
+		['Galaxus Deutschland GmbH', 'galaxus'],
+		['PayPal *Alza.cz', 'alza'],
+		['Alza.de', 'alza'],
+		['Alza', 'alza'],
+		['Eneba Beispiel', 'eneba'],
 		['Lieferando.de', 'justeat'],
 		['TAKEAWAY.COM', 'justeat'],
 		['BAUHAUS 123 BERLIN', 'bauhaus'],
@@ -204,7 +216,10 @@ describe('brandFor', () => {
 		'Seat Meyer',
 		'Wow Kebab',
 		'Li Xing',
-		'Audi Müller'
+		'Audi Müller',
+		'Opel, Anna',
+		'Anna Opel',
+		'Alza Meyer'
 	])('leaves "%s" alone', (name) => {
 		expect(brandFor(name)).toBeNull();
 	});
@@ -213,6 +228,7 @@ describe('brandFor', () => {
 		['VISA DM DROGERIE SAGT DANKE', 'dm'],
 		['VISA DM Beispielstadt', 'dm'],
 		['VISA ZARA BERLIN', 'zara'],
+		['VISA OPEL BEISPIELSTADT', 'opel'],
 		['VISA NETTO MARKEN-DISCOU', 'netto'],
 		['VISA NETTO BEISPIELSTADT', 'netto'],
 		['Mastercard PENNY BEISPIELSTADT', 'penny'],

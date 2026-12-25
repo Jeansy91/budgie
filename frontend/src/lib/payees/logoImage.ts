@@ -1,8 +1,9 @@
 /**
  * Turns an uploaded or fetched image into the small PNG the server stores. The server never decodes
- * images; this happens in the browser, which only ever loads them through <img> from a blob URL.
+ * images; this happens in the browser, which only ever loads them through <img> from a data URL.
  * SVG markup is therefore never inserted into the page or opened as a document: it cannot run
- * scripts or load anything.
+ * scripts or load anything. Data URLs, not blob URLs: a reverse proxy may send a
+ * Content-Security-Policy such as "img-src 'self' data:", which blocks the latter.
  */
 
 export const LOGO_SIZE = 128;
@@ -88,6 +89,32 @@ export function sizedSvg(svg: string): string {
 	return svg.slice(0, start) + tag + svg.slice(start + root.length);
 }
 
+/** For files the system gives no type, for example .ico on some */
+const TYPES: Record<string, string> = {
+	gif: 'image/gif',
+	ico: 'image/x-icon',
+	jpeg: 'image/jpeg',
+	jpg: 'image/jpeg',
+	png: 'image/png',
+	svg: 'image/svg+xml',
+	webp: 'image/webp'
+};
+
+/**
+ * The blob as a data URL with an image type: its own, else the one of the file extension. Without
+ * either it says PNG; browsers recognize raster images by their content anyway.
+ */
+export function dataUrl(source: Blob): Promise<string> {
+	const extension = source instanceof File ? source.name.split('.').pop()!.toLowerCase() : '';
+	const type = source.type.startsWith('image/') ? source.type : (TYPES[extension] ?? 'image/png');
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onload = () => resolve(reader.result as string);
+		reader.onerror = () => reject(new LogoImageError('unreadable'));
+		reader.readAsDataURL(source.slice(0, source.size, type));
+	});
+}
+
 function loadImage(url: string): Promise<HTMLImageElement> {
 	return new Promise((resolve, reject) => {
 		const image = new Image();
@@ -103,9 +130,8 @@ export async function toLogoPng(source: Blob): Promise<Blob> {
 	const name = source instanceof File ? source.name : '';
 	const vector = source.type === 'image/svg+xml' || /\.svg$/i.test(name);
 	const input = vector ? new Blob([sizedSvg(await source.text())], { type: 'image/svg+xml' }) : source;
-	const url = URL.createObjectURL(input);
 	try {
-		const image = await loadImage(url);
+		const image = await loadImage(await dataUrl(input));
 		if (!vector && !(image.naturalWidth && image.naturalHeight)) throw new LogoImageError('unreadable');
 		const size = targetSize(image.naturalWidth, image.naturalHeight, vector);
 		const canvas = document.createElement('canvas');
@@ -121,7 +147,5 @@ export async function toLogoPng(source: Blob): Promise<Blob> {
 	} catch (e) {
 		// For example a canvas the browser refuses to export
 		throw e instanceof LogoImageError ? e : new LogoImageError('unreadable');
-	} finally {
-		URL.revokeObjectURL(url);
 	}
 }
