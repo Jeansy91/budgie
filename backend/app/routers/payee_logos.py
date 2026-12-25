@@ -64,6 +64,8 @@ async def fetch_logo(data: PayeeLogoFetchIn, user: CurrentUser):
         icon = await fetch.fetch_icon(data.website)
     except fetch.InvalidAddress:
         raise http_error(status.HTTP_400_BAD_REQUEST, "logos.invalid_address") from None
+    except fetch.Blocked:  # before NoIcon, its base class
+        raise http_error(status.HTTP_404_NOT_FOUND, "logos.blocked") from None
     except fetch.NoIcon:
         raise http_error(status.HTTP_404_NOT_FOUND, "logos.no_icon") from None
     except fetch.Busy:

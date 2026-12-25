@@ -188,6 +188,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "de": "Kein Logo gefunden. Du kannst stattdessen ein Bild hochladen.",
         "en": "No logo found. You can upload an image instead.",
     },
+    "logos.blocked": {
+        "de": "Diese Website erlaubt keinen automatischen Abruf. Du kannst stattdessen ein Bild hochladen.",
+        "en": "This website does not allow automatic access. You can upload an image instead.",
+    },
     "logos.busy": {
         "de": "Gerade werden schon Logos geholt. Bitte gleich noch einmal versuchen.",
         "en": "Logos are already being fetched. Please try again in a moment.",
