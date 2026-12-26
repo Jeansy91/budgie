@@ -39,7 +39,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         scheduler.stop()
 
 
-app = FastAPI(title="Budgie", version="0.4.0", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
+app = FastAPI(title="Budgie", version="0.5.0", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
 app.add_middleware(LocaleMiddleware)
 
 api = APIRouter(prefix="/api")

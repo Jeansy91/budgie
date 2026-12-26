@@ -102,7 +102,7 @@ docker compose pull && docker compose up -d
 | --- | --- |
 | `latest` | The newest [release](https://github.com/Jeansy91/budgie/releases) (default). |
 | `edge` | The current `main` branch, rebuilt on every push once all tests pass. |
-| `0.4.0`, `0.4` | A specific release, or the newest patch release of a minor version. |
+| `0.5.0`, `0.5` | A specific release, or the newest patch release of a minor version. |
 | `sha-89f1785` | A specific commit. |
 
 What changed between versions is listed in the [changelog](CHANGELOG.md).

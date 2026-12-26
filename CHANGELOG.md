@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-26
+
 ### Added
 
 - Split transactions: one transaction can be divided into shares with their own categories and descriptions. The overview, history, category filters and search count every share under its own category. Rules, the AI and transfer detection leave split transactions alone, and merging or deleting categories carries over to the shares.
@@ -130,7 +132,8 @@ First public release.
 - German and English user interface, light and dark mode, mobile layout.
 - Prebuilt `linux/amd64` images on GHCR (`budgie-api`, `budgie-web`) and a Docker Compose setup for Traefik.
 
-[Unreleased]: https://github.com/Jeansy91/budgie/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Jeansy91/budgie/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Jeansy91/budgie/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Jeansy91/budgie/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Jeansy91/budgie/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Jeansy91/budgie/compare/v0.1.0...v0.2.0
