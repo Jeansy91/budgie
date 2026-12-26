@@ -8,6 +8,7 @@ import base64
 import gzip
 import json
 import struct
+import time
 import zlib
 
 import httpx
@@ -523,6 +524,130 @@ def test_only_two_fetches_at_a_time():
     assert [type(r) for r in results] == [fetch.NoIcon, fetch.NoIcon]
 
 
+@pytest.mark.parametrize("status", [401, 403, 429])
+def test_refused_page_and_fallbacks_are_blocked(status):
+    web = Web(
+        {
+            f"https://shop.example{path}": lambda: reply(status=status)
+            for path in ["/", "/apple-touch-icon.png", "/favicon.ico"]
+        }
+    )
+    with pytest.raises(fetch.Blocked):
+        web.fetch()
+
+
+@pytest.mark.parametrize(
+    "pages",
+    [
+        # refused page, no well-known icons
+        {"https://shop.example/": lambda: reply(status=403)},
+        # page failed otherwise, well-known paths refused
+        {
+            "https://shop.example/": lambda: reply(status=500),
+            "https://shop.example/apple-touch-icon.png": lambda: reply(status=403),
+            "https://shop.example/favicon.ico": lambda: reply(status=429),
+        },
+        # refused behind a redirect
+        {
+            "https://shop.example/": lambda: redirect("/denied"),
+            "https://shop.example/denied": lambda: reply(status=403),
+        },
+    ],
+)
+def test_blocked_by_page_or_without_page_by_all_fallbacks(pages):
+    with pytest.raises(fetch.Blocked):
+        Web(pages).fetch()
+
+
+@pytest.mark.parametrize(
+    "pages",
+    [
+        {},  # 404 for everything
+        {"https://shop.example/": html("")},
+        {"https://shop.example/favicon.ico": lambda: reply(status=403)},  # only one of the fallbacks refused
+        {"https://shop.example/": lambda: reply(status=500)},
+        # a readable page: refused well-known paths are only missing files
+        {
+            "https://shop.example/": html(""),
+            "https://shop.example/apple-touch-icon.png": lambda: reply(status=403),
+            "https://shop.example/favicon.ico": lambda: reply(status=403),
+        },
+    ],
+)
+def test_missing_icons_are_not_blocked(pages):
+    with pytest.raises(fetch.NoIcon) as exc:
+        Web(pages).fetch()
+    assert exc.type is fetch.NoIcon
+
+
+@pytest.mark.parametrize("location", [None, "https://internal.example/"])
+def test_private_addresses_are_never_blocked(location):
+    pages = {"https://internal.example/": lambda: reply(status=403)}
+    dns = {"internal.example": ["10.0.0.1"]}
+    if location:
+        pages["https://shop.example/"] = lambda: redirect(location)
+    else:
+        dns["shop.example"] = ["10.0.0.1"]
+    web = Web(pages, dns)
+    with pytest.raises(fetch.NoIcon) as exc:
+        web.fetch()
+    assert exc.type is fetch.NoIcon
+    assert "internal.example" not in {r.headers["host"] for r in web.requests}
+
+
+def delayed(web: Web, delays: dict[str, float]) -> Web:
+    """Makes the answers for these paths take that many seconds."""
+    answer = web.handle
+
+    async def handle(request):
+        await asyncio.sleep(delays.get(request.url.path, 0))
+        return answer(request)
+
+    web.handle = handle
+    return web
+
+
+def both_fallbacks(apple=icon) -> Web:
+    return Web(
+        {"https://shop.example/apple-touch-icon.png": apple, "https://shop.example/favicon.ico": lambda: reply(ICO)}
+    )
+
+
+@pytest.mark.parametrize("delay", [0, 0.05])
+def test_apple_icon_wins_over_an_earlier_favicon(delay):
+    web = delayed(both_fallbacks(), {"/apple-touch-icon.png": delay})
+    assert web.fetch().media_type == "image/png"
+
+
+def test_does_not_wait_for_the_favicon():
+    web = delayed(both_fallbacks(), {"/favicon.ico": 60})
+    assert web.fetch().media_type == "image/png"
+
+
+@pytest.mark.parametrize("apple", [icon, lambda: reply(status=404)])
+def test_favicon_after_a_grace_period_for_the_apple_icon(monkeypatch, apple):
+    monkeypatch.setattr(fetch, "FALLBACK_GRACE", 0.05)
+    # Both limits stay far longer than the test may take: only the grace period ends the wait
+    monkeypatch.setattr(fetch, "ICON_TIMEOUT", 60)
+    monkeypatch.setattr(fetch, "TOTAL_TIMEOUT", 60)
+    web = delayed(both_fallbacks(apple), {"/apple-touch-icon.png": 30})
+    started = time.monotonic()
+    assert web.fetch().media_type == "image/x-icon"
+    assert time.monotonic() - started < 5
+
+
+def test_no_grace_period_without_an_icon(monkeypatch):
+    monkeypatch.setattr(fetch, "FALLBACK_GRACE", 0.01)
+    web = delayed(Web({"https://shop.example/apple-touch-icon.png": icon}), {"/apple-touch-icon.png": 0.1})
+    assert web.fetch().media_type == "image/png"
+
+
+def test_total_deadline_returns_an_arrived_favicon(monkeypatch):
+    monkeypatch.setattr(fetch, "TOTAL_TIMEOUT", 0.1)
+    web = delayed(both_fallbacks(), {"/apple-touch-icon.png": 60})
+    assert web.fetch().media_type == "image/x-icon"
+
+
 # --- API ------------------------------------------------------------------
 
 
@@ -649,6 +774,22 @@ def test_fetch_errors(admin, monkeypatch, error, status):
     monkeypatch.setattr(fetch, "fetch_icon", fail)
     response = admin.post("/api/payee-logos/fetch", json={"website": "shop.example"})
     assert response.status_code == status
+
+
+@pytest.mark.parametrize(
+    ("language", "message"),
+    [
+        ("de", "Diese Website erlaubt keinen automatischen Abruf. Du kannst stattdessen ein Bild hochladen."),
+        ("en", "This website does not allow automatic access. You can upload an image instead."),
+    ],
+)
+def test_fetch_blocked(admin, monkeypatch, language, message):
+    async def fail(website):
+        raise fetch.Blocked
+
+    monkeypatch.setattr(fetch, "fetch_icon", fail)
+    r = admin.post("/api/payee-logos/fetch", json={"website": "shop.example"}, headers={"Accept-Language": language})
+    assert (r.status_code, r.json()["detail"]) == (404, message)
 
 
 def test_fetch_invalid_address(admin):

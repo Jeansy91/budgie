@@ -222,7 +222,8 @@ A household can set its own logo for a payee (table `payee_logos`, router `/api/
 - For every request (the page, each of at most 5 redirects, each icon URL named by the page) the name is resolved, **all** addresses must be globally routable (IPv6 wrappers such as IPv4-mapped, 6to4, Teredo or NAT64 around private addresses are refused), and the connection goes to exactly the checked address, with the host name in the `Host` header and as TLS server name. A second DNS answer therefore cannot redirect it (DNS rebinding), and the certificate is still verified against the name.
 - Proxy settings of the environment are ignored, no cookies, `User-Agent: Budgie`.
 - Limits: 10 s in total, 512 KB of HTML, 1 MB per icon (also after decompression); an answer is only accepted if its first bytes are those of an image, 5 icon candidates, 2 fetches at a time per process.
-- The answer only tells "invalid address" (the text itself) or "no logo found", not why a host was not reached.
+- Icons named by the page are tried first, one after the other; then `/apple-touch-icon.png` and `/favicon.ico` are requested together (the apple touch icon is preferred, but gets only 1 s more once the favicon has arrived).
+- The answer only tells "invalid address" (the text itself), "no logo found" or "the website does not allow automatic access", not why a host was not reached. The last one requires a 401, 403 or 429 from a host with public addresses, for the page, or for both well-known paths when the page could not be read. Such a refusal is respected, not worked around.
 
 A deployment that can reach the internet only through an HTTP proxy cannot fetch logos; uploading still works.
 
