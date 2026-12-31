@@ -47,44 +47,93 @@
 
 <table>
 <tr>
-<td valign="top" width="50%">
-
-**Transactions from everywhere** ([guide](docs/user/bank-sync.md))
-- FinTS sync with about 2,000 German bank codes, approval in the banking app or TAN
-- Automatic fetch every 6, 12 or 24 hours, if you want it
-- [CSV files](docs/user/csv-import.md) from eight banks are recognized, any other can be mapped once
-- [Cash](docs/user/transactions.md#enter-cash-by-hand) by hand
-- No duplicates, even when you mix sources
-
-**Sorting** ([guide](docs/user/categorization.md))
-- An AI on your server that learns from every correction
-- Rules for everything that should always be the same
-- One page that collects what needs you
-- Optional [language model](docs/admin/language-model.md) through Ollama, on a CPU or a GPU
-- 14 main categories to start with, all of them editable
-
+<td align="center" valign="top" width="33%">
+<br>
+<img src="docs/badges/feature-sources.svg" width="48" height="48" alt="">
+<br><br>
+<b>Straight from your bank</b>
+<br><br>
+Fetches from German banks via FinTS. CSV files and cash work too, without duplicates.
+<br><br>
+<a href="docs/user/bank-sync.md">Bank sync</a>
+<br><br>
 </td>
-<td valign="top" width="50%">
-
-**What was that payment?** ([guide](docs/user/amazon-and-paypal.md))
-- Amazon orders and their items, from your data export
-- The real merchant behind PayPal, from your activity report
-- [Receipts](docs/user/receipts.md) as PDF or photo, read locally and split by category
-- Logos of known companies, bundled, and your own
-
-**The month** ([guide](docs/user/overview.md))
-- Income, expenses, what is left, and twelve months of history
-- [Budget month](docs/user/settings.md#salary-and-the-budget-month): salary from the end of a month counts for the next
-- Transfers between your own accounts are not counted
-
-**Household and privacy** ([guide](docs/admin/users.md))
-- A login for everyone, shared and private accounts
-- No cloud and no telemetry, see [Privacy](#privacy)
-- Light and dark, on phones and computers
-
+<td align="center" valign="top" width="33%">
+<br>
+<img src="docs/badges/feature-sorting.svg" width="48" height="48" alt="">
+<br><br>
+<b>Sorts itself</b>
+<br><br>
+An AI on your server learns from every correction. Your own rules always come first.
+<br><br>
+<a href="docs/user/categorization.md">Categories, rules and AI</a>
+<br><br>
+</td>
+<td align="center" valign="top" width="33%">
+<br>
+<img src="docs/badges/feature-payments.svg" width="48" height="48" alt="">
+<br><br>
+<b>Knows what you bought</b>
+<br><br>
+Shows the items behind Amazon, the merchant behind PayPal and the lines of a receipt.
+<br><br>
+<a href="docs/user/amazon-and-paypal.md">Amazon and PayPal</a>
+<br><br>
+</td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%">
+<br>
+<img src="docs/badges/feature-month.svg" width="48" height="48" alt="">
+<br><br>
+<b>The month at a glance</b>
+<br><br>
+Income, expenses and what is left. Salary paid at the end of a month counts for the next.
+<br><br>
+<a href="docs/user/overview.md">Monthly overview</a>
+<br><br>
+</td>
+<td align="center" valign="top" width="33%">
+<br>
+<img src="docs/badges/feature-household.svg" width="48" height="48" alt="">
+<br><br>
+<b>For the whole household</b>
+<br><br>
+Everyone has a login. Accounts are shared, or visible only to the people you choose.
+<br><br>
+<a href="docs/admin/users.md">Household and users</a>
+<br><br>
+</td>
+<td align="center" valign="top" width="33%">
+<br>
+<img src="docs/badges/feature-privacy.svg" width="48" height="48" alt="">
+<br><br>
+<b>Stays at home</b>
+<br><br>
+No cloud, no telemetry. Even the optional language model runs on your own hardware.
+<br><br>
+<a href="docs/admin/privacy.md">Privacy and security</a>
+<br><br>
 </td>
 </tr>
 </table>
+
+<details>
+<summary><b>Everything it can do</b></summary>
+<br>
+
+| | |
+|---|---|
+| **Banks** | About 2,000 German bank codes, approval in the banking app or by TAN, [automatic fetch](docs/user/bank-sync.md#automatic-fetch) every 6, 12 or 24 hours |
+| **Files** | [CSV exports](docs/user/csv-import.md) of eight banks are recognized, any other is mapped once |
+| **Categories** | 14 main categories to start with, all of them editable, and one page that collects what needs you |
+| **Language model** | [Optional](docs/admin/language-model.md), through Ollama, on a CPU or a GPU |
+| **Receipts** | [PDF or photo](docs/user/receipts.md), read on your server and split by category |
+| **Logos** | Known companies come with their logo, and you can add your own |
+| **Transfers** | Money moved between your own accounts is not counted |
+| **Display** | English and German, light and dark, on phones and computers |
+
+</details>
 
 ## Screenshots
 
