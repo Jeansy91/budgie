@@ -63,7 +63,7 @@
 	let filtered = $derived.by(() => {
 		const q = norm(query.trim());
 		if (!q) return options;
-		return options.filter((o) => norm(o.label).includes(q) || (o.group && norm(o.group).includes(q)));
+		return options.filter((o) => [o.label, o.group, o.keywords].some((text) => text && norm(text).includes(q)));
 	});
 
 	const optId = (i: number) => `${uid}-o${i}`;

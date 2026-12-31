@@ -1,0 +1,358 @@
+"""Monthly budgets per category."""
+
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.db import SessionLocal
+from app.importers.ing_csv import ParsedTransaction
+from app.main import app
+from app.models import Budget, Category, CategoryKind, Household
+
+from .conftest import find_category
+from .test_categories import assign, create, merge, move
+from .test_transfers import IBAN_A, IBAN_B, parsed, store
+
+
+def on(payee: str, amount: str, year: int, month: int, day: int = 5) -> ParsedTransaction:
+    """A transaction in another month than the November 2026 of `parsed`."""
+    row = parsed(payee, amount, None, day=day, purpose=f"{year}-{month}")
+    row.booking_date = date(year, month, day)
+    return row
+
+
+@pytest.fixture
+def account(admin, no_ai) -> int:
+    return admin.post("/api/accounts", json={"name": "Giro", "iban": IBAN_A}).json()["id"]
+
+
+@pytest.fixture
+def food(admin) -> int:
+    return find_category(admin, "Lebensmittel")
+
+
+@pytest.fixture
+def market(admin) -> int:
+    return find_category(admin, "Lebensmittel", "Supermarkt")
+
+
+@pytest.fixture
+def drinks(admin) -> int:
+    return find_category(admin, "Lebensmittel", "Getränke")
+
+
+def put(client, category_id: int, amount: str | None, month: str = "2026-11"):
+    return client.put(f"/api/budgets/{category_id}", json={"month": month, "amount": amount})
+
+
+def set_budget(client, category_id: int, amount: str | None, month: str = "2026-11") -> None:
+    r = put(client, category_id, amount, month)
+    assert r.status_code == 204, r.text
+
+
+def report(client, month: str = "2026-11") -> dict:
+    r = client.get("/api/budgets", params={"month": month})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def rows(client, month: str = "2026-11") -> dict[int, dict]:
+    return {b["category_id"]: b for b in report(client, month)["budgets"]}
+
+
+def amounts(client, month: str) -> dict[int, str]:
+    return {category_id: b["amount"] for category_id, b in rows(client, month).items()}
+
+
+def history(category_id: int) -> list[tuple[str, str | None]]:
+    with SessionLocal() as db:
+        found = db.scalars(select(Budget).where(Budget.category_id == category_id).order_by(Budget.valid_from))
+        return [(b.valid_from.isoformat()[:7], None if b.amount is None else str(b.amount)) for b in found]
+
+
+def average(client, category_id: int, month: str = "2026-12") -> str | None:
+    r = client.get(f"/api/budgets/{category_id}/average", params={"month": month})
+    assert r.status_code == 200, r.text
+    return r.json()["average"]
+
+
+def categorize(client, account_id: int, category_id: int, *transactions: ParsedTransaction) -> None:
+    store(account_id, *transactions)
+    for row in transactions:
+        items = client.get("/api/transactions", params={"q": row.purpose, "limit": 100}).json()["items"]
+        found = [t for t in items if t["payee"] == row.payee and t["booking_date"] == row.booking_date.isoformat()]
+        assert len(found) == 1
+        r = client.patch(f"/api/transactions/{found[0]['id']}", json={"category_id": category_id})
+        assert r.status_code == 200, r.text
+
+
+# --- Setting budgets -------------------------------------------------------
+
+
+def test_history(admin, food):
+    set_budget(admin, food, "500", "2026-03")
+    set_budget(admin, food, "600", "2026-06")
+    assert amounts(admin, "2026-02") == {}
+    assert amounts(admin, "2026-03") == {food: "500.00"}
+    assert amounts(admin, "2026-05") == {food: "500.00"}
+    assert amounts(admin, "2027-05") == {food: "600.00"}
+
+    # Ending keeps the earlier months
+    set_budget(admin, food, None, "2026-09")
+    assert amounts(admin, "2026-08") == {food: "600.00"}
+    assert amounts(admin, "2026-09") == {}
+    set_budget(admin, food, None, "2026-09")
+    assert history(food) == [("2026-03", "500.00"), ("2026-06", "600.00"), ("2026-09", None)]
+
+    # A change replaces the entry of the month and everything after it
+    set_budget(admin, food, "550", "2026-06")
+    assert history(food) == [("2026-03", "500.00"), ("2026-06", "550.00")]
+    assert amounts(admin, "2026-12") == {food: "550.00"}
+
+
+def test_invalid(admin, food):
+    assert put(admin, food, "0").status_code == 422
+    assert put(admin, food, "-5").status_code == 422
+    assert put(admin, food, "1.234").status_code == 422
+    assert put(admin, food, "10000000000").status_code == 422
+    assert admin.put(f"/api/budgets/{food}", json={"month": "2026-11"}).status_code == 422
+    assert put(admin, food, "10", "2026-13").status_code == 400
+    assert admin.get("/api/budgets", params={"month": "x"}).status_code == 400
+    assert admin.get("/api/budgets").status_code == 200
+    r = put(admin, find_category(admin, "Einnahmen"), "10")
+    assert (r.status_code, r.json()["detail"]) == (400, "Ein Budget gibt es nur für Ausgabenkategorien")
+    salary = find_category(admin, "Einnahmen", "Gehalt")
+    assert put(admin, salary, "10").status_code == 400
+    assert admin.get(f"/api/budgets/{salary}/average").status_code == 400
+
+
+def test_foreign_household(admin):
+    with SessionLocal() as db:
+        household = Household(name="Andere Familie")
+        db.add(household)
+        db.flush()
+        category = Category(household_id=household.id, name="Fremd", kind=CategoryKind.expense)
+        db.add(category)
+        db.flush()
+        db.add(Budget(category_id=category.id, valid_from=date(2026, 1, 1), amount=10))
+        db.commit()
+        foreign = category.id
+    assert put(admin, foreign, "5").status_code == 404
+    assert put(admin, foreign, None).status_code == 404
+    assert admin.get(f"/api/budgets/{foreign}/average").status_code == 404
+    assert report(admin)["budgets"] == []
+    assert history(foreign) == [("2026-01", "10.00")]
+
+
+def test_signed_out(client):
+    assert client.get("/api/budgets").status_code == 401
+    assert client.put("/api/budgets/1", json={"month": "2026-11", "amount": "1"}).status_code == 401
+
+
+# --- Spending --------------------------------------------------------------
+
+
+def test_spending_and_totals(admin, account, food, market, drinks):
+    housing = find_category(admin, "Wohnen")
+    rent = admin.get("/api/categories").json()
+    rent = next(c for c in rent if c["id"] == housing)["children"][0]["id"]
+    categorize(admin, account, market, on("REWE", "-100.00", 2026, 11), on("REWE Gutschrift", "15.00", 2026, 11))
+    categorize(admin, account, drinks, on("Getraenkemarkt", "-20.00", 2026, 11))
+    categorize(admin, account, food, on("Wochenmarkt", "-5.00", 2026, 11))
+    categorize(admin, account, rent, on("Vermieter", "-800.00", 2026, 11))
+    categorize(admin, account, market, on("REWE Oktober", "-999.00", 2026, 10))
+    categorize(admin, account, find_category(admin, "Einnahmen", "Gehalt"), on("Firma", "3000.00", 2026, 11))
+    store(account, on("Unbekannt", "-7.00", 2026, 11))
+
+    empty = report(admin)
+    assert (empty["total_amount"], empty["total_spent"]) == ("0.00", "0.00")
+    assert (empty["unbudgeted"], empty["uncategorized"]) == ("917.00", "7.00")
+
+    # Only subcategory budgets: they are added up
+    set_budget(admin, market, "80")
+    set_budget(admin, drinks, "30")
+    data = report(admin)
+    assert rows(admin)[market] == {
+        "category_id": market,
+        "name": "Supermarkt",
+        "parent_id": food,
+        "amount": "80.00",
+        "spent": "85.00",
+        "private_spent": "0.00",
+    }
+    assert (data["total_amount"], data["total_spent"], data["unbudgeted"]) == ("110.00", "105.00", "812.00")
+
+    # The main category covers all of them and counts once
+    set_budget(admin, food, "100")
+    data = report(admin)
+    assert [b["category_id"] for b in data["budgets"]] == [food, market, drinks]
+    assert rows(admin)[food]["spent"] == "110.00"
+    assert (data["total_amount"], data["total_spent"], data["unbudgeted"]) == ("100.00", "110.00", "807.00")
+    assert data["uncategorized"] == "7.00"
+
+
+def test_splits_and_transfers(admin, account, market, drinks):
+    set_budget(admin, market, "100")
+    set_budget(admin, drinks, "50")
+    store(account, on("Kaufland", "-30.00", 2026, 11), on("Tagesgeld", "-500.00", 2026, 11))
+    items = {t["payee"]: t for t in admin.get("/api/transactions").json()["items"]}
+    r = admin.put(
+        f"/api/transactions/{items['Kaufland']['id']}/splits",
+        json={"splits": [{"category_id": market, "amount": "-18.00"}, {"category_id": drinks, "amount": "-12.00"}]},
+    )
+    assert r.status_code == 200, r.text
+    transfer = next(c for c in admin.get("/api/categories").json() if c["kind"] == "transfer")["children"][0]["id"]
+    assign(admin, "Tagesgeld", transfer)
+    assert (rows(admin)[market]["spent"], rows(admin)[drinks]["spent"]) == ("18.00", "12.00")
+    data = report(admin)
+    assert (data["unbudgeted"], data["uncategorized"]) == ("0.00", "0.00")
+
+
+def test_private_accounts(admin, account, food, market):
+    r = admin.post("/api/users", json={"username": "kim", "display_name": "Kim", "password": "geheim123"})
+    assert r.status_code == 201, r.text
+    kim = TestClient(app)
+    assert kim.post("/api/auth/login", json={"username": "kim", "password": "geheim123"}).status_code == 200
+    r = admin.post("/api/accounts", json={"name": "Privat", "iban": IBAN_B, "shared": False})
+    assert r.status_code == 201, r.text
+    private = r.json()["id"]
+    set_budget(admin, market, "100")
+    categorize(admin, account, market, on("REWE", "-40.00", 2026, 11))
+    before = report(kim)
+    averages = average(kim, market)
+    categorize(
+        admin,
+        private,
+        market,
+        on("Delikatessen", "-25.00", 2026, 11),
+        on("Frueher", "-600.00", 2026, 5),
+    )
+    store(private, on("Geheim", "-9.00", 2026, 11))
+
+    own = report(admin)
+    assert rows(admin)[market]["private_spent"] == "25.00"
+    assert rows(admin)[market]["spent"] == "40.00"
+    assert (own["total_spent"], own["unbudgeted"], own["uncategorized"]) == ("40.00", "0.00", "0.00")
+    # The other user sees nothing of the private account, also not in the average
+    assert report(kim) == before
+    assert rows(kim)[market]["private_spent"] == "0.00"
+    assert (average(kim, market), average(admin, market)) == (averages, averages)
+    assert averages == "40.00"
+    # Every user may change budgets
+    set_budget(kim, food, "300")
+    assert rows(admin)[food]["spent"] == "40.00"
+
+
+def test_average(admin, account, market, drinks):
+    assert average(admin, market) is None
+    categorize(
+        admin,
+        account,
+        market,
+        on("Zu alt", "-999.00", 2026, 4),
+        on("Juli", "-100.00", 2026, 7),
+        on("November", "-50.00", 2026, 11),
+    )
+    # April to November would be eight months; June to November count
+    assert average(admin, market) == "25.00"
+    assert average(admin, drinks) == "0.00"
+    # Nothing before the first transaction on a shared account
+    assert average(admin, market, "2026-04") is None
+    assert average(admin, market, "2026-06") == "499.50"
+
+
+def test_average_rounds(admin, account, market):
+    categorize(admin, account, market, on("September", "-100.00", 2026, 9))
+    assert average(admin, market) == "33.33"
+
+
+# --- Changing categories ---------------------------------------------------
+
+
+def test_kind_change_and_back(admin, account):
+    main = create(admin, "Verein")
+    sub = create(admin, "Beitrag", main)
+    set_budget(admin, main, "40")
+    set_budget(admin, sub, "20")
+    assert admin.patch(f"/api/categories/{main}", json={"kind": "income"}).status_code == 200
+    data = report(admin)
+    assert (data["budgets"], data["total_amount"]) == ([], "0.00")
+    assert put(admin, sub, "30").status_code == 400
+    assert admin.patch(f"/api/categories/{main}", json={"kind": "expense"}).status_code == 200
+    assert amounts(admin, "2026-11") == {main: "40.00", sub: "20.00"}
+
+
+def test_move(admin, food, drinks):
+    set_budget(admin, drinks, "30")
+    assert move(admin, drinks, find_category(admin, "Freizeit")).status_code == 200
+    assert amounts(admin, "2026-11") == {drinks: "30.00"}
+    assert move(admin, drinks, find_category(admin, "Einnahmen")).status_code == 200
+    assert amounts(admin, "2026-11") == {}
+    assert move(admin, drinks, food).status_code == 200
+    assert amounts(admin, "2026-11") == {drinks: "30.00"}
+
+
+def test_merge_subcategories(admin, market, drinks):
+    set_budget(admin, market, "500", "2026-01")
+    set_budget(admin, market, "550", "2026-06")
+    set_budget(admin, market, None, "2026-10")
+    set_budget(admin, drinks, "50", "2026-03")
+    set_budget(admin, drinks, None, "2026-08")
+    set_budget(admin, drinks, "60", "2026-10")
+    assert merge(admin, drinks, market).status_code == 200
+    assert history(market) == [
+        ("2026-01", "500.00"),
+        ("2026-03", "550.00"),
+        ("2026-06", "600.00"),
+        ("2026-08", "550.00"),
+        ("2026-10", "60.00"),
+    ]
+    assert history(drinks) == []
+
+
+def test_merge_ends_only_if_both_ended(admin, market, drinks):
+    set_budget(admin, market, "10", "2026-01")
+    set_budget(admin, market, None, "2026-05")
+    set_budget(admin, drinks, None, "2026-05")
+    assert merge(admin, drinks, market).status_code == 200
+    assert history(market) == [("2026-01", "10.00"), ("2026-05", None)]
+
+
+def test_merge_into_category_without_budget(admin, market, drinks):
+    set_budget(admin, drinks, "50", "2026-03")
+    assert merge(admin, drinks, market).status_code == 200
+    assert history(market) == [("2026-03", "50.00")]
+
+
+def test_merge_does_not_revive_ignored_budget(admin, market):
+    main = create(admin, "Verein")
+    sub = create(admin, "Beitrag", main)
+    set_budget(admin, sub, "20")
+    set_budget(admin, market, "100")
+    assert admin.patch(f"/api/categories/{main}", json={"kind": "income"}).status_code == 200
+    assert merge(admin, sub, market).status_code == 200
+    assert history(market) == [("2026-11", "100.00")]
+
+
+def test_merge_main_categories(admin, food, market, drinks):
+    target = create(admin, "Essen")
+    same = create(admin, "Supermarkt", target)
+    set_budget(admin, food, "600")
+    set_budget(admin, target, "100", "2026-05")
+    set_budget(admin, market, "500")
+    set_budget(admin, same, "70")
+    set_budget(admin, drinks, "30")
+    assert merge(admin, food, target).status_code == 200
+    assert history(target) == [("2026-05", "100.00"), ("2026-11", "700.00")]
+    assert history(same) == [("2026-11", "570.00")]
+    assert amounts(admin, "2026-11") == {target: "700.00", same: "570.00", drinks: "30.00"}
+
+
+def test_delete(admin, food, market):
+    set_budget(admin, food, "600")
+    set_budget(admin, market, "500")
+    assert admin.delete(f"/api/categories/{food}").status_code == 204
+    with SessionLocal() as db:
+        assert db.scalars(select(Budget)).all() == []

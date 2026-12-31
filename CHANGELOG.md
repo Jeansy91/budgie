@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Monthly budgets per category: the overview has a new tab "Budgets" with what is left, what is overspent and what has no budget, and the month view shows a bar for main categories with a budget. Spending on shared accounts counts, private accounts are shown separately. A change applies from the chosen month on. Adds a database migration.
 - A website and a GitHub wiki with an admin guide and a user guide in English and German, both built from `docs/`. It covers installation without Traefik, backup and restore, and resetting a forgotten password, none of which was documented before.
 
 ## [0.5.0] - 2026-12-26

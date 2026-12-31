@@ -451,6 +451,43 @@ class OverviewOut(BaseModel):
     history: list[MonthTotal]
 
 
+# --- Budgets --------------------------------------------------------------
+
+
+class BudgetIn(BaseModel):
+    # YYYY-MM, the first month the amount applies to
+    month: str
+    # Required: null ends the budget
+    amount: Decimal | None = Field(gt=0, max_digits=12, decimal_places=2)
+
+
+class BudgetOut(BaseModel):
+    category_id: int
+    name: str
+    parent_id: int | None
+    amount: Decimal
+    # Spending on shared accounts, the same for every user
+    spent: Decimal
+    # Spending on the private accounts the user can see
+    private_spent: Decimal
+
+
+class BudgetOverviewOut(BaseModel):
+    month: str
+    budgets: list[BudgetOut]
+    # A main category with a budget counts once, without its subcategory budgets
+    total_amount: Decimal
+    total_spent: Decimal
+    # Spending on shared accounts that no budget covers, and its uncategorized part
+    unbudgeted: Decimal
+    uncategorized: Decimal
+
+
+class BudgetAverageOut(BaseModel):
+    # None without data
+    average: Decimal | None
+
+
 # --- Budget month ---------------------------------------------------------
 
 

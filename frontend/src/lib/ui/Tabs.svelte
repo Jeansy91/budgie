@@ -1,6 +1,6 @@
 <!--
 	Sub navigation of an area: links in a segmented bar. The entry whose path is the
-	current one is active. The bar scrolls within itself when the labels do not fit.
+	current one is active (a query string does not matter). The bar scrolls within itself when the labels do not fit.
 -->
 <script lang="ts">
 	import { page } from '$app/state';
@@ -18,7 +18,7 @@
 
 <nav class="tabs" aria-label={label}>
 	{#each items as item (item.href)}
-		{@const active = page.url.pathname === item.href}
+		{@const active = page.url.pathname === item.href.split('?')[0]}
 		<a href={item.href} class:active aria-current={active ? 'page' : undefined}>
 			{item.label}
 			{#if item.count}<span class="count">{item.count.toLocaleString(intlLocale())}</span>{/if}

@@ -62,3 +62,23 @@ export function mergeOverlap(source: Category, target: Category): { combined: st
 export function kindChange(source: Category, target: Category): { from: Kind; to: Kind } | null {
 	return source.kind === target.kind ? null : { from: source.kind, to: target.kind };
 }
+
+/**
+ * Options of a category dropdown. By default the subcategories grouped under their main category;
+ * with `mains` the main categories can be chosen too, with their subcategories indented below.
+ * `kind` limits the list; colors follow the position in the full tree either way.
+ */
+export function categoryOptions(
+	tree: Category[],
+	{ mains = false, mainHint, kind }: { mains?: boolean; mainHint?: string; kind?: Kind } = {}
+): SelectOption<number>[] {
+	return tree.flatMap<SelectOption<number>>((main, i) => {
+		if (kind && main.kind !== kind) return [];
+		const color = colorFor(i);
+		if (!mains) return main.children.map((sub) => ({ value: sub.id, label: sub.name, group: main.name, color }));
+		return [
+			{ value: main.id, label: main.name, color, hint: mainHint },
+			...main.children.map((sub) => ({ value: sub.id, label: sub.name, color, indent: true, keywords: main.name }))
+		];
+	});
+}

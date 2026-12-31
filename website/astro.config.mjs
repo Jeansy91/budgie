@@ -46,6 +46,7 @@ const admin = [
 const user = [
   'getting-started',
   'overview',
+  'budgets',
   'transactions',
   'categorization',
   'bank-sync',

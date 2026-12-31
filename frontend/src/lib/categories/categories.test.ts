@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	categoryOptions,
 	findCategory,
 	findNameConflict,
 	kindChange,
@@ -92,5 +93,33 @@ describe('kindChange', () => {
 	it('reports only differing kinds', () => {
 		expect(kindChange(food, home)).toBeNull();
 		expect(kindChange(food.children[0], work)).toEqual({ from: 'expense', to: 'income' });
+	});
+});
+
+describe('categoryOptions', () => {
+	const main = (id: number, kind: 'expense' | 'income', sub: number) => ({
+		id,
+		name: `M${id}`,
+		parent_id: null,
+		kind,
+		sort_order: id,
+		children: [{ id: sub, name: `S${sub}`, parent_id: id, kind, sort_order: 0, children: [] }]
+	});
+	const tree = [main(1, 'income', 2), main(3, 'expense', 4)];
+
+	it('lists subcategories grouped by default', () => {
+		expect(categoryOptions(tree).map((o) => [o.value, o.group])).toEqual([
+			[2, 'M1'],
+			[4, 'M3']
+		]);
+	});
+
+	it('can include main categories and limit the kind, keeping the colors', () => {
+		const options = categoryOptions(tree, { mains: true, kind: 'expense', mainHint: 'main' });
+		expect(options.map((o) => [o.value, o.hint, o.indent, o.keywords])).toEqual([
+			[3, 'main', undefined, undefined],
+			[4, undefined, true, 'M3']
+		]);
+		expect(options[0].color).toBe(categoryOptions(tree)[1].color);
 	});
 });

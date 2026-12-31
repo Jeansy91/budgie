@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { api, createCategory, listCategories, updateCategory } from '#lib/api.ts';
+	import { api, createCategory, getBudgets, listCategories, updateCategory } from '#lib/api.ts';
 	import { findCategory, mergeOptions, moveOptions } from '#lib/categories/categories.ts';
 	import CategoryDialog from '#lib/categories/CategoryDialog.svelte';
 	import type { Category, Kind } from '#lib/types.ts';
 	import { colorFor } from '#lib/colors.ts';
+	import { currentMonth } from '#lib/format.ts';
 	import { ActionMenu, RadioGroup, Select, type MenuItem } from '#lib/ui/index.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -12,6 +13,9 @@
 
 	let categories = $state<Category[]>([]);
 	let error = $state('');
+	// Categories with a budget this month, for the hints when a change affects it
+	let budgeted = $state<ReadonlySet<number>>(new Set());
+	let notice = $state('');
 	let newMain = $state('');
 	let newMainKind = $state<Kind>('expense');
 	let newSub = $state<Record<number, string>>({});
@@ -21,6 +25,7 @@
 	);
 
 	async function run(fn: () => Promise<unknown>) {
+		notice = '';
 		try {
 			await fn();
 			error = '';
@@ -28,6 +33,10 @@
 			error = (e as Error).message;
 		}
 		categories = await listCategories();
+		// Only used for hints: the page works without them
+		budgeted = await getBudgets(currentMonth())
+			.then((d) => new Set(d.budgets.map((b) => b.category_id)))
+			.catch(() => new Set<number>());
 	}
 	run(async () => {});
 
@@ -45,7 +54,11 @@
 		const name = prompt(t('categories.newName'), c.name);
 		if (name && name !== c.name) run(() => updateCategory(c.id, { name }));
 	};
-	const setKind = (c: Category, kind: Kind) => run(() => updateCategory(c.id, { kind }));
+	async function setKind(c: Category, kind: Kind) {
+		const affected = kind !== 'expense' && [c, ...c.children].some((x) => budgeted.has(x.id));
+		await run(() => updateCategory(c.id, { kind }));
+		if (affected && !error) notice = t('categories.budgetIgnored');
+	}
 	const remove = (c: Category) => {
 		const key = c.children?.length ? 'categories.confirmDeleteMain' : 'categories.confirmDelete';
 		if (confirm(t(key, { name: c.name }))) run(() => api(`/categories/${c.id}`, { method: 'DELETE' }));
@@ -94,6 +107,7 @@
 
 <p class="muted small intro">{t('categories.intro')}</p>
 {#if error}<div class="error">{error}</div>{/if}
+{#if notice}<div class="warn" role="status">{notice}</div>{/if}
 
 {#snippet menuButton(c: Category, text?: string)}
 	<button
@@ -169,7 +183,14 @@
 <ActionMenu anchor={menu?.anchor ?? null} items={menuItems} label={menuCategory?.name ?? ''} onclose={() => (menu = null)} />
 
 {#if dialog && dialogSource}
-	<CategoryDialog action={dialog.action} source={dialogSource} {categories} onclose={() => (dialog = null)} ondone={dialogDone} />
+	<CategoryDialog
+		action={dialog.action}
+		source={dialogSource}
+		{categories}
+		{budgeted}
+		onclose={() => (dialog = null)}
+		ondone={dialogDone}
+	/>
 {/if}
 
 <style>
