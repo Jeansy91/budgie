@@ -23,6 +23,7 @@
   <a href="https://jeansy91.github.io/budgie/admin/">Admin guide</a> &middot;
   <a href="https://jeansy91.github.io/budgie/user/">User guide</a> &middot;
   <a href="https://jeansy91.github.io/budgie/de/">Deutsch</a> &middot;
+  <a href="https://github.com/Jeansy91/budgie/wiki">Wiki</a> &middot;
   <a href="CHANGELOG.md">Changelog</a> &middot;
   <a href="https://github.com/Jeansy91/budgie/issues/new/choose">Report a bug</a>
 </p>
@@ -47,7 +48,7 @@
 
 <table>
 <tr>
-<td align="center" valign="top" width="33%">
+<td align="center" valign="top" width="50%">
 <br>
 <img src="docs/badges/feature-sources.svg" width="48" height="48" alt="">
 <br><br>
@@ -58,7 +59,7 @@ Fetches from German banks via FinTS. CSV files and cash work too, without duplic
 <a href="docs/user/bank-sync.md">Bank sync</a>
 <br><br>
 </td>
-<td align="center" valign="top" width="33%">
+<td align="center" valign="top" width="50%">
 <br>
 <img src="docs/badges/feature-sorting.svg" width="48" height="48" alt="">
 <br><br>
@@ -69,7 +70,9 @@ An AI on your server learns from every correction. Your own rules always come fi
 <a href="docs/user/categorization.md">Categories, rules and AI</a>
 <br><br>
 </td>
-<td align="center" valign="top" width="33%">
+</tr>
+<tr>
+<td align="center" valign="top" width="50%">
 <br>
 <img src="docs/badges/feature-payments.svg" width="48" height="48" alt="">
 <br><br>
@@ -80,9 +83,7 @@ Shows the items behind Amazon, the merchant behind PayPal and the lines of a rec
 <a href="docs/user/amazon-and-paypal.md">Amazon and PayPal</a>
 <br><br>
 </td>
-</tr>
-<tr>
-<td align="center" valign="top" width="33%">
+<td align="center" valign="top" width="50%">
 <br>
 <img src="docs/badges/feature-month.svg" width="48" height="48" alt="">
 <br><br>
@@ -93,7 +94,9 @@ Income, expenses and what is left. Salary paid at the end of a month counts for 
 <a href="docs/user/overview.md">Monthly overview</a>
 <br><br>
 </td>
-<td align="center" valign="top" width="33%">
+</tr>
+<tr>
+<td align="center" valign="top" width="50%">
 <br>
 <img src="docs/badges/feature-household.svg" width="48" height="48" alt="">
 <br><br>
@@ -104,7 +107,7 @@ Everyone has a login. Accounts are shared, or visible only to the people you cho
 <a href="docs/admin/users.md">Household and users</a>
 <br><br>
 </td>
-<td align="center" valign="top" width="33%">
+<td align="center" valign="top" width="50%">
 <br>
 <img src="docs/badges/feature-privacy.svg" width="48" height="48" alt="">
 <br><br>
@@ -122,12 +125,12 @@ No cloud, no telemetry. Even the optional language model runs on your own hardwa
 <summary><b>Everything it can do</b></summary>
 <br>
 
-| | |
+| Topic | Details |
 |---|---|
 | **Banks** | About 2,000 German bank codes, approval in the banking app or by TAN, [automatic fetch](docs/user/bank-sync.md#automatic-fetch) every 6, 12 or 24 hours |
 | **Files** | [CSV exports](docs/user/csv-import.md) of eight banks are recognized, any other is mapped once |
 | **Categories** | 14 main categories to start with, all of them editable, and one page that collects what needs you |
-| **Language model** | [Optional](docs/admin/language-model.md), through Ollama, on a CPU or a GPU |
+| **Language&nbsp;model** | [Optional](docs/admin/language-model.md), through Ollama, on a CPU or a GPU |
 | **Receipts** | [PDF or photo](docs/user/receipts.md), read on your server and split by category |
 | **Logos** | Known companies come with their logo, and you can add your own |
 | **Transfers** | Money moved between your own accounts is not counted |
