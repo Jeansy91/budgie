@@ -1,0 +1,164 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
+import { Image } from 'astro:assets'
+import Demo from './Demo.astro'
+import { copy, type Lang } from '../landing/copy'
+import { shot } from '../landing/assets'
+import { repoUrl } from '../site.mjs'
+
+interface Props {
+  lang: Lang
+}
+const { lang } = Astro.props
+const c = copy[lang]
+const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+const prefix = lang === 'de' ? '/de' : ''
+const doc = (slug: string) => `${base}${prefix}/${slug}/`
+const wide = { widths: [360, 720, 1100, 1440, 2200], sizes: '(min-width: 72rem) 68rem, 94vw' }
+const half = { widths: [360, 720, 1100, 1440], sizes: '(min-width: 56rem) 36rem, 94vw' }
+const code = (t: string) => t.split('`')
+const snippets = [
+  { label: c.host.compose, text: `git clone ${repoUrl}.git\ncd budgie\ncp .env.example .env` },
+  { label: c.host.env, text: 'docker compose pull\ndocker compose up -d' },
+]
+---
+
+<StarlightPage
+  frontmatter={{
+    title: c.title,
+    description: c.description,
+    template: 'splash',
+    tableOfContents: false,
+    pagefind: false,
+    head: [{ tag: 'meta', attrs: { name: 'landing', content: '1' } }],
+  }}
+>
+  <div class="landing not-content">
+    <section class="hero">
+      <div class="hero-head">
+        <h1 id="_top">{c.headline}</h1>
+        <div>
+          <p class="lead">{c.lead}</p>
+          <p class="cta">
+            <a class="btn primary" href={doc('admin/installation')}>{c.setUp}</a>
+            <a class="btn" href={repoUrl} rel="noopener">{c.github}</a>
+          </p>
+        </div>
+      </div>
+      <Demo lang={lang} />
+    </section>
+
+    <figure class="wide-shot">
+      <Image class="frame only-light" src={shot('overview', 'light', lang)} alt={c.shotAlt} {...wide} loading="lazy" />
+      <Image class="frame only-dark" src={shot('overview', 'dark', lang)} alt={c.shotAlt} {...wide} loading="lazy" />
+      <figcaption>{c.shotNote}</figcaption>
+    </figure>
+
+    <section class="split">
+      <div>
+        <h2>{c.bank.title}</h2>
+        <p>{c.bank.text}</p>
+        <dl>
+          {c.bank.items.map(([t, d]) => (<div><dt>{t}</dt><dd>{d}</dd></div>))}
+        </dl>
+        <p><a class="more" href={doc('user/bank-sync')}>{c.bank.more}</a></p>
+      </div>
+      <div class="stack">
+        <Image class="frame only-light" src={shot('accounts', 'light', lang)} alt={c.bank.accountsAlt} {...half} loading="lazy" />
+        <Image class="frame only-dark" src={shot('accounts', 'dark', lang)} alt={c.bank.accountsAlt} {...half} loading="lazy" />
+        <Image class="frame overlap" src={shot('bank-login', 'light', lang)} alt={c.bank.loginAlt} {...half} loading="lazy" />
+      </div>
+    </section>
+
+    <section class="behind">
+      <div class="behind-head">
+        <h2>{c.behind.title}</h2>
+        <p>{c.behind.text}</p>
+      </div>
+      <div class="pair">
+        <Image class="frame only-light" src={shot('transaction-detail', 'light', lang)} alt={c.behind.detailAlt} {...half} loading="lazy" />
+        <Image class="frame only-dark" src={shot('transaction-detail', 'dark', lang)} alt={c.behind.detailAlt} {...half} loading="lazy" />
+        <Image class="frame" src={shot('receipt-split', 'light', lang)} alt={c.behind.receiptAlt} {...half} loading="lazy" />
+      </div>
+      <ul class="checks">
+        {c.behind.items.map((i) => <li>{i}</li>)}
+      </ul>
+      <p><a class="more" href={doc('user/amazon-and-paypal')}>{c.behind.more}</a></p>
+    </section>
+
+    <section class="sorting block">
+      <h2>{c.sorting.title}</h2>
+      <p>{c.sorting.text}</p>
+      <ol>
+        {c.sorting.steps.map(([t, d]) => (<li><h3>{t}</h3><p>{d}</p></li>))}
+      </ol>
+      <p><a class="more" href={doc('user/categorization')}>{c.sorting.more}</a></p>
+    </section>
+
+    <section class="places">
+      <Image class="frame phone" src={shot('mobile-overview', 'light', lang)} alt={c.household.phoneAlt} widths={[260, 390, 640, 780]} sizes="17rem" loading="lazy" />
+      <div>
+        <h2>{c.household.title}</h2>
+        <dl>
+          {c.household.items.map(([t, d]) => (<div><dt>{t}</dt><dd>{d}</dd></div>))}
+        </dl>
+        <p><a class="more" href={doc('user/getting-started')}>{c.household.more}</a></p>
+      </div>
+    </section>
+
+    <section class="small">
+      <div class="card">
+        <h2>{c.privacy.title}</h2>
+        <p>{c.privacy.text}</p>
+        <p><a class="more" href={doc('admin/privacy')}>{c.privacy.more}</a></p>
+      </div>
+      <div class="card">
+        <h2>{c.needs.title}</h2>
+        <p>{c.needs.text}</p>
+        <p><a class="more" href={doc('admin/bank-access')}>{c.needs.more}</a></p>
+      </div>
+    </section>
+
+    <section class="host">
+      <div>
+        <h2>{c.host.title}</h2>
+        <p>{c.host.text}</p>
+        <p>{code(c.host.after).map((t, i) => (i % 2 ? <code>{t}</code> : t))}</p>
+        <p class="hint">{c.host.version}</p>
+      </div>
+      <div class="snippets">
+        {snippets.map((s) => (
+          <div>
+            <p>{s.label}</p>
+            <div class="snippet">
+              <button type="button" class="copy" data-copy-label={c.host.copy} data-copied-label={c.host.copied}>{c.host.copy}</button>
+              <pre tabindex="0"><code>{s.text}</code></pre>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="guides">
+      <h2>{c.guides.title}</h2>
+      {
+        [
+          { slug: 'admin', head: c.guides.admin, links: c.guides.adminLinks },
+          { slug: 'user', head: c.guides.user, links: c.guides.userLinks },
+        ].map((g) => (
+          <div class="guide">
+            <h3><a href={doc(g.slug)}>{g.head[0]}</a></h3>
+            <p>{g.head[1]}</p>
+            <ul>
+              {g.links.map(([slug, label]) => <li><a href={doc(slug)}>{label}</a></li>)}
+            </ul>
+          </div>
+        ))
+      }
+    </section>
+  </div>
+</StarlightPage>
+
+<script>
+  import '../scripts/landing'
+</script>

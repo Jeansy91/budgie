@@ -1,0 +1,317 @@
+/* Budgie's look on top of Starlight: the app's soft cards and emerald accent. Tokens in tokens.css. */
+:root,
+:root[data-theme] {
+  --sl-font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sl-color-white: var(--bg-text);
+  --sl-color-gray-1: var(--bg-text);
+  --sl-color-gray-2: var(--bg-text);
+  --sl-color-gray-3: var(--bg-muted);
+  --sl-color-gray-4: var(--bg-muted);
+  --sl-color-gray-5: var(--bg-line);
+  --sl-color-gray-6: var(--bg-surface);
+  --sl-color-gray-7: var(--bg-surface);
+  --sl-color-black: var(--bg-bg);
+  --sl-color-accent-low: var(--bg-tint);
+  --sl-color-accent: var(--bg-text);
+  --sl-color-accent-high: var(--bg-text);
+  --sl-color-text-accent: var(--bg-text);
+  --sl-color-text-invert: var(--bg-bg);
+  --sl-color-bg: var(--bg-bg);
+  --sl-color-bg-nav: var(--bg-surface);
+  --sl-color-bg-sidebar: var(--bg-bg);
+  --sl-color-bg-inline-code: var(--bg-track);
+  --sl-color-hairline-light: var(--bg-line);
+  --sl-color-hairline: var(--bg-line);
+  --sl-color-hairline-shade: var(--bg-line);
+  --sl-nav-height: 4.5rem;
+  --sl-text-h1: 2.25rem;
+}
+:focus-visible {
+  outline: 3px solid var(--bg-accent-strong);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+h1,
+h2,
+h3 {
+  letter-spacing: -0.025em;
+}
+.sl-markdown-content a:not(:where(.not-content *)) {
+  text-decoration: underline;
+  text-decoration-color: var(--bg-accent);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 3px;
+}
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+  text-decoration-color: currentColor;
+}
+.sl-markdown-content blockquote {
+  border: 0;
+  border-radius: 14px;
+  padding: 0.75rem 1rem;
+  background: var(--bg-tint);
+}
+.sl-markdown-content img {
+  border-radius: 12px;
+  border: 1px solid var(--bg-line);
+}
+/* Screenshots that exist in light and dark show the one that matches the page. */
+:root[data-theme='dark'] .only-light,
+:root:not([data-theme='dark']) .only-dark {
+  display: none !important;
+}
+
+/* Sidebar: the current page is a soft block, not an inverted bar. */
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover,
+.sidebar-content a[aria-current='page']:focus {
+  background: var(--bg-tint);
+  color: var(--bg-text);
+  border-radius: 10px;
+}
+@media (max-width: 49.99rem) {
+  .sidebar-content a {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+}
+
+/* Search */
+site-search button[data-open-modal] {
+  min-height: 44px;
+  border-radius: 22px;
+  border-color: var(--bg-line);
+  box-shadow: none;
+}
+site-search dialog {
+  box-shadow: var(--bg-shadow-lg);
+  border: 1px solid var(--bg-line);
+}
+@media (max-width: 49.99rem) {
+  site-search button[data-open-modal] {
+    min-width: 44px;
+    justify-content: center;
+    font-size: 1.25rem;
+  }
+}
+
+/* ---------- Header ---------- */
+.bg-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 100%;
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  flex: none;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+  color: var(--bg-text);
+}
+.bg-search {
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+}
+@media (min-width: 50rem) {
+  .bg-search {
+    justify-content: center;
+  }
+}
+.bg-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.bg-social {
+  display: none;
+  align-items: center;
+  gap: 0.25rem;
+}
+@media (min-width: 50rem) {
+  .bg-social {
+    display: flex;
+  }
+}
+.bg-social a,
+.bg-mobile-footer a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--bg-text);
+}
+.bg-mobile-footer {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+}
+/* The landing page has no sidebar, hence no menu button to make room for. */
+:root:not([data-has-sidebar]) .header {
+  padding-inline-end: var(--sl-nav-pad-x);
+}
+
+/* ---------- Menus (components/SiteMenu.astro, scripts/menu.ts) ---------- */
+.site-menu {
+  position: relative;
+}
+.site-menu-btn,
+.site-menu-list [role^='menuitem'] {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--bg-text);
+  font: 500 var(--sl-text-sm) var(--sl-font);
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.site-menu-btn {
+  justify-content: center;
+  min-width: 44px;
+  padding: 0 0.4rem;
+  gap: 0.3rem;
+  border-radius: 22px;
+}
+.site-menu-btn:hover,
+.site-menu-btn[aria-expanded='true'] {
+  background: var(--bg-track);
+}
+.site-menu-caret {
+  display: none;
+}
+.site-menu-list {
+  position: absolute;
+  inset-block-start: calc(100% + 0.4rem);
+  inset-inline-end: 0;
+  z-index: 30;
+  min-width: 12rem;
+  padding: 0.4rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--bg-line);
+  border-radius: 16px;
+  box-shadow: var(--bg-shadow-lg);
+}
+.site-menu-list[hidden] {
+  display: none;
+}
+.site-menu-list [role^='menuitem'] {
+  width: 100%;
+  padding: 0 0.75rem;
+  border-radius: 10px;
+}
+.site-menu-list [role^='menuitem']:hover {
+  background: var(--bg-track);
+}
+.site-menu-list [role^='menuitem'][aria-checked='true'] {
+  background: var(--bg-tint);
+  font-weight: 700;
+}
+.menu-title {
+  margin: 0;
+  padding: 0.4rem 0.75rem 0.2rem;
+  font-size: var(--sl-text-xs);
+  color: var(--bg-muted);
+}
+/* The brightness button shows the icon of the chosen mode. */
+.site-menu-btn .mode-auto,
+:root[data-mode='light'] .site-menu-btn .mode-light,
+:root[data-mode='dark'] .site-menu-btn .mode-dark {
+  display: block;
+}
+.site-menu-btn .mode-light,
+.site-menu-btn .mode-dark,
+:root[data-mode='light'] .site-menu-btn .mode-auto,
+:root[data-mode='dark'] .site-menu-btn .mode-auto {
+  display: none;
+}
+
+/* ---------- Footer ---------- */
+.site-footer {
+  border-top: 1px solid var(--bg-line);
+  margin-top: 3rem;
+  padding-top: 2rem;
+  font-size: var(--sl-text-sm);
+}
+.sf-inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2rem;
+}
+.sf-brand {
+  max-width: 18rem;
+}
+.sf-brand p,
+.sf-note {
+  color: var(--bg-muted);
+}
+.sf-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 1.5rem;
+  flex: 1 1 20rem;
+  min-width: 0;
+  max-width: 34rem;
+}
+.sf-cols h2 {
+  font-size: var(--sl-text-base);
+  color: var(--bg-text);
+  line-height: 1.3;
+}
+.sf-cols ul {
+  list-style: none;
+  padding: 0;
+}
+.sf-cols a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--bg-muted);
+  text-decoration: none;
+}
+.sf-cols a:hover {
+  color: var(--bg-text);
+  text-decoration: underline;
+}
+.sf-note {
+  margin-top: 1.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The mobile menu button, 44 px like every other target. */
+@media (max-width: 49.99rem) {
+  .sl-menu-button {
+    inset-block-start: calc((var(--sl-nav-height) - 44px) / 2);
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+    align-items: center;
+    box-shadow: none;
+    border: 1px solid var(--bg-line);
+  }
+}
+
+/* Phone screenshots would otherwise fill the whole column. */
+.sl-markdown-content img[src*='/mobile-'] {
+  max-width: min(100%, 20rem);
+}

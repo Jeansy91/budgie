@@ -1,0 +1,32 @@
+---
+// Brightness menu (System/Light/Dark), with Starlight's storage key and <html data-theme>.
+// The button shows the icon of the chosen mode (<html data-mode>, see theme-init.js).
+import { Icon } from '@astrojs/starlight/components'
+import SiteMenu from './SiteMenu.astro'
+const t = Astro.locals.t
+const modes = [
+  { value: 'auto', label: 'System', icon: 'laptop' },
+  { value: 'light', label: t('themeSelect.light'), icon: 'sun' },
+  { value: 'dark', label: t('themeSelect.dark'), icon: 'moon' },
+] as const
+---
+
+<div class="appearance">
+  <SiteMenu label={t('site.appearance')}>
+    <Fragment slot="button">
+      {modes.map((m) => <Icon name={m.icon} class={`mode-icon mode-${m.value}`} />)}
+    </Fragment>
+    {
+      modes.map((m) => (
+        <button type="button" role="menuitemradio" aria-checked="false" data-set-mode={m.value} tabindex="-1">
+          <Icon name={m.icon} />
+          <span>{m.label}</span>
+        </button>
+      ))
+    }
+  </SiteMenu>
+</div>
+
+<script>
+  import '../scripts/appearance'
+</script>

@@ -1,0 +1,11 @@
+---
+// The Budgie mark (public/favicon.svg, as frontend/src/lib/Logo.svelte). As an image, so that
+// several copies on one page cannot clash over the gradient id.
+interface Props {
+  size?: number
+}
+const { size = 32 } = Astro.props
+const src = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/favicon.svg`
+---
+
+<img class="logo-mark" src={src} width={size} height={size} alt="" />
