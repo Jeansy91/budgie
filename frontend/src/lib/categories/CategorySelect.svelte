@@ -2,14 +2,17 @@
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import Select from '#lib/ui/Select.svelte';
 	import type { SelectOption } from '#lib/ui/types.ts';
-	import { colorFor } from '#lib/colors.ts';
-	import type { Category } from '#lib/types.ts';
+	import { categoryOptions } from '#lib/categories/categories.ts';
+	import type { Category, Kind } from '#lib/types.ts';
 
 	let {
 		categories,
 		value = $bindable(),
 		empty,
 		triggerText,
+		mains = false,
+		kind,
+		disabled = false,
 		onchange
 	}: {
 		categories: Category[];
@@ -17,17 +20,20 @@
 		empty?: string;
 		/** Fixed text of the trigger button */
 		triggerText?: string;
+		/** Main categories can be chosen as well; there is no "no category" entry then */
+		mains?: boolean;
+		/** Only categories of this kind */
+		kind?: Kind;
+		disabled?: boolean;
 		onchange?: (value: number | null) => void;
 	} = $props();
 
 	let emptyLabel = $derived(empty ?? t('categorySelect.none'));
 
-	// Subcategories grouped under their main category; the search also matches the main category name.
+	// The search also matches the main category name.
 	let options = $derived<SelectOption<number | null>[]>([
-		{ value: null, label: emptyLabel },
-		...categories.flatMap((main, i) =>
-			main.children.map((sub) => ({ value: sub.id, label: sub.name, group: main.name, color: colorFor(i) }))
-		)
+		...(mains ? [] : [{ value: null, label: emptyLabel }]),
+		...categoryOptions(categories, { mains, kind, mainHint: t('categories.mainCategory') })
 	]);
 </script>
 
@@ -37,6 +43,7 @@
 	label={t('common.category')}
 	placeholder={emptyLabel}
 	{triggerText}
+	{disabled}
 	searchable
 	searchPlaceholder={t('categorySelect.search')}
 	onchange={(v) => onchange?.(v)}

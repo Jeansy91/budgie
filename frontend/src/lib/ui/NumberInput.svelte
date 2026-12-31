@@ -2,7 +2,15 @@
 	Styled number field with custom −/+ buttons instead of the browser spinners.
 	The up/down arrow keys change the value as well.
 -->
+<script lang="ts" module>
+	function parseNumber(text: string): number | null {
+		const n = Number(text.replace(',', '.'));
+		return text.trim() === '' || Number.isNaN(n) ? null : n;
+	}
+</script>
+
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -16,6 +24,8 @@
 		label,
 		id,
 		class: cls = '',
+		format = String,
+		parse = parseNumber,
 		onchange
 	}: {
 		value: number;
@@ -26,19 +36,27 @@
 		label?: string;
 		id?: string;
 		class?: string;
+		/** Text of the field for a value */
+		format?: (value: number) => string;
+		/** Value of a typed text, null if it is not valid */
+		parse?: (text: string) => number | null;
 		onchange?: (value: number) => void;
 	} = $props();
 
-	let text = $state(String(value));
+	let text = $state(untrack(() => format(value)));
+	// Only follows changes of the value: typing must not be overwritten before it is committed
 	$effect(() => {
-		if (Number(text.replace(',', '.')) !== value) text = String(value);
+		const next = value;
+		untrack(() => {
+			if (parse(text) !== next) text = format(next);
+		});
 	});
 
 	const clamp = (n: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n));
 	function set(n: number) {
 		if (Number.isNaN(n)) return;
 		value = clamp(Math.round(n * 1e6) / 1e6);
-		text = String(value);
+		text = format(value);
 		onchange?.(value);
 	}
 </script>
@@ -71,8 +89,8 @@
 			}
 		}}
 		onchange={() => {
-			const n = Number(text.replace(',', '.'));
-			if (text.trim() === '' || Number.isNaN(n)) text = String(value);
+			const n = parse(text);
+			if (n === null) text = format(value);
 			else set(n);
 		}}
 	/>

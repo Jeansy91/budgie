@@ -15,7 +15,7 @@
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import { loadNavCounts, navCounts } from '#lib/navCounts.svelte.ts';
 	import { clearPayeeLogos, loadPayeeLogos } from '#lib/payees/payeeLogos.svelte.ts';
-	import { isUnder } from '#lib/paths.ts';
+	import { isNavActive } from '#lib/paths.ts';
 
 	let { data, children } = $props();
 
@@ -28,7 +28,7 @@
 		{ href: '/settings', key: 'nav.settings', icon: Settings }
 	];
 
-	const active = (href: string) => isUnder(page.url.pathname, href);
+	const active = (href: string) => isNavActive(page.url.pathname, href);
 	/** Things waiting for a review are shown on the transactions entry (0 = no badge) */
 	const badge = (href: string) => (href === '/transactions' ? navCounts.review : 0);
 	const badgeText = (count: number) => (count > 999 ? '999+' : String(count));

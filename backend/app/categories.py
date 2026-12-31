@@ -12,7 +12,7 @@ from fastapi import status
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from . import splits
+from . import budgets, splits
 from .ai import service as ai
 from .budget_month import recompute
 from .i18n import category_name, http_error
@@ -83,6 +83,7 @@ def _reassign(db: Session, source: Category, target: Category) -> None:
     db.execute(update(Rule).where(Rule.category_id == source.id).values(category_id=target.id))
     for model in (TransactionSplit, ReceiptItem):
         db.execute(update(model).where(model.category_id == source.id).values(category_id=target.id))
+    budgets.merge(db, source, target)
 
 
 def _merge_leaf(db: Session, source: Category, target: Category, salary: _SalaryCategories) -> None:

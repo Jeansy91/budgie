@@ -62,7 +62,7 @@ Overview: monthly totals per category, history, budget month
 Backend (`backend/app`):
 
 - `routers/` hold the HTTP endpoints: parameters, access checks, HTTP errors and responses. Shared dependencies are in `deps.py`, request and response models in `schemas.py`.
-- The domain logic lives in modules next to them (`rules.py`, `splits.py`, `transfers.py`, `categories.py`, `budget_month.py`, ...) and in the packages `importers/`, `fints/`, `ai/`, `merchants/`, `receipts/` and `logos/`.
+- The domain logic lives in modules next to them (`rules.py`, `splits.py`, `transfers.py`, `categories.py`, `budget_month.py`, `budgets.py`, ...) and in the packages `importers/`, `fints/`, `ai/`, `merchants/`, `receipts/` and `logos/`.
 - `assignment.py` is where the category fields of a transaction (assignment and suggestion) are set.
 - `ai/service.py` has the follow-up work of categorizing, such as `categorize_with_follow_up` and `retrain_after_commit`, which starts retraining and the language model only after the commit.
 - `reports.py` computes the figures of the monthly overview, `transaction_query.py` the filters and sums of the transaction list, and `serializers.py` builds responses that several routers return.
@@ -105,6 +105,14 @@ Category sources are tracked per transaction (`manual`, `rule`, `model`, `llm`, 
 Salary usually arrives at the end of a month but pays for the following one. Budgie stores a separate `budget_date` per transaction. Incoming salary within the last days of a month (configurable, default 7) is moved to the first of the next month. Salary is recognized by category, by payer pattern, by the booking text "Gehalt/Rente", or by recurring end-of-month payments from the same payer. Users can override the month per transaction. See `backend/app/budget_month.py`.
 
 ![Budget month settings](screenshots/settings-light.webp)
+
+## Budgets
+
+Monthly budgets per category (`app/budgets.py`, `/budgets`). The table `budgets` holds a history: an entry applies from `valid_from`, the first day of a month, until the next entry of the same category, and an entry without an amount ends the budget. Setting a budget upserts the entry of that month and deletes later ones.
+
+Spending is not stored. It comes from `reports.month_report`, so budget months, split shares, refunds and transfers count as in the overview. Only shared accounts count against a budget, so every user sees the same figures. Spending on private accounts is returned separately and only to users who can see them, and averages use shared accounts only.
+
+The budget of a main category covers its subcategories and counts once in the totals. Only expense categories have budgets; entries of a category that becomes income or transfer are kept and ignored. Moving a category keeps its budget, merging adds the two histories month by month (an ignored budget is not added to an expense category), and deleting cascades.
 
 ## Users and accounts
 
@@ -240,6 +248,6 @@ The UI is available in German (default) and English.
 - [x] **MVP 1:** data model, login, CSV import, categories, rules, monthly overview
 - [x] **MVP 2:** FinTS sync with TAN flow (manual, with PIN entry)
 - [x] **Phase 3:** classifier, review list, automatic retraining, optional Ollama fallback, budget month
-- [ ] **Phase 4:** budgets, reports
+- [ ] **Phase 4:** budgets, reports (monthly budgets per category exist)
 - [x] Documented backup strategy for the database
 - [x] Scheduled sync (opt-in per connection; the PIN is then stored encrypted)

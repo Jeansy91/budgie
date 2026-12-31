@@ -437,3 +437,24 @@ export interface PayeeLogo {
 	/** Changes when the image is replaced */
 	version: string;
 }
+
+/** A budget that applies in a month, with its spending */
+export interface Budget {
+	category_id: number;
+	name: string;
+	parent_id: number | null;
+	amount: string;
+	/** Spending on shared accounts, the same for every user */
+	spent: string;
+	/** Spending on the private accounts the user can see */
+	private_spent: string;
+}
+
+export interface BudgetOverview {
+	month: string;
+	budgets: Budget[];
+	total_amount: string;
+	total_spent: string;
+	unbudgeted: string;
+	uncategorized: string;
+}

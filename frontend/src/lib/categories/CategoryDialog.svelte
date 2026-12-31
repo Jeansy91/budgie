@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
 	import { api, updateCategory } from '#lib/api.ts';
+	import { budgetNote } from '#lib/budgets/budgets.ts';
 	import { findCategory, findNameConflict, kindChange, mergeOptions, mergeOverlap, moveOptions } from '#lib/categories/categories.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import Modal from '#lib/ui/Modal.svelte';
@@ -15,12 +16,15 @@
 		action,
 		source,
 		categories,
+		budgeted,
 		onclose,
 		ondone
 	}: {
 		action: 'move' | 'merge';
 		source: Category;
 		categories: Category[];
+		/** Categories with a budget */
+		budgeted: ReadonlySet<number>;
 		onclose: () => void;
 		/** Called after a successful change with the category that now holds the content */
 		ondone: (id: number) => void | Promise<void>;
@@ -38,6 +42,7 @@
 	let kinds = $derived(target ? kindChange(source, target.category) : null);
 	let overlap = $derived(action === 'merge' && isMain && target ? mergeOverlap(source, target.category) : null);
 	let merging = $derived(action === 'merge' || !!conflict);
+	let budget = $derived(target ? budgetNote(merging ? 'merge' : 'move', source, conflict ?? target.category, budgeted) : null);
 
 	const quoted = (names: string[]) => names.map((text) => t('common.quoted', { text })).join(', ');
 
@@ -108,6 +113,8 @@
 				</p>
 			{/if}
 		{/if}
+		{#if budget?.combined}<p>{t('categories.budgetAdded')}</p>{/if}
+		{#if budget?.ignored}<p>{t('categories.budgetIgnored')}</p>{/if}
 		{#if kinds}
 			<p class="muted">
 				{t('categories.kindNote', { from: t(`categories.kind.${kinds.from}`), to: t(`categories.kind.${kinds.to}`) })}

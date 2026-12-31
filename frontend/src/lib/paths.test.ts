@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isUnder } from '#lib/paths.ts';
+import { isNavActive, isUnder } from '#lib/paths.ts';
 
 describe('isUnder', () => {
 	it('matches the path itself and children, not siblings with the same prefix', () => {
@@ -13,5 +13,14 @@ describe('isUnder', () => {
 	it('only matches the root exactly', () => {
 		expect(isUnder('/', '/')).toBe(true);
 		expect(isUnder('/transactions', '/')).toBe(false);
+	});
+});
+
+describe('isNavActive', () => {
+	it('keeps the overview entry active on the budgets tab', () => {
+		expect(isNavActive('/', '/')).toBe(true);
+		expect(isNavActive('/budgets', '/')).toBe(true);
+		expect(isNavActive('/transactions', '/')).toBe(false);
+		expect(isNavActive('/budgets', '/categories')).toBe(false);
 	});
 });

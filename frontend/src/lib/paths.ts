@@ -3,3 +3,8 @@ export function isUnder(pathname: string, base: string): boolean {
 	if (base === '/') return pathname === '/';
 	return pathname === base || pathname.startsWith(base + '/');
 }
+
+/** Whether the navigation entry `href` is the current one; the overview includes its budgets tab. */
+export function isNavActive(pathname: string, href: string): boolean {
+	return isUnder(pathname, href) || (href === '/' && isUnder(pathname, '/budgets'));
+}

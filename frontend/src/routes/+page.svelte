@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
-	import { api, listAccounts, listCategories } from '#lib/api.ts';
+	import { api, getBudgets, listAccounts, listCategories } from '#lib/api.ts';
+	import BudgetBar from '#lib/budgets/BudgetBar.svelte';
+	import { progress } from '#lib/budgets/budgets.ts';
+	import OverviewHead, { goToMonth } from '#lib/overview/OverviewHead.svelte';
 	import { Select, type SelectOption } from '#lib/ui/index.ts';
 	import { colorFor } from '#lib/colors.ts';
-	import { currentMonth, money, monthLabel, monthShortLabel, percent, shiftMonth } from '#lib/format.ts';
+	import { currentMonth, money, monthLabel, monthShortLabel, percent } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import type { Account, CategorySum, Overview } from '#lib/types.ts';
-	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import type { Account, BudgetOverview, CategorySum, Overview } from '#lib/types.ts';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import TrendingUp from '@lucide/svelte/icons/trending-up';
@@ -41,7 +42,18 @@
 			.catch((e) => (error = e.message));
 	});
 
-	const go = (m: string) => goto(`/?month=${m}`, { reset: false });
+	let budgetData = $state<BudgetOverview | null>(null);
+	$effect(() => {
+		getBudgets(month)
+			.then((d) => (budgetData = d))
+			// The budget bars are an extra: without them the overview stays as it is
+			.catch(() => (budgetData = null));
+	});
+	// Budgets are about the whole household, so they are hidden for a single account
+	let budgets = $derived(
+		new Map(accountId === '' && budgetData?.month === data?.month ? budgetData?.budgets.map((b) => [b.category_id, b]) : [])
+	);
+
 	const color = (c: CategorySum) => colorFor(c.category_id === null ? undefined : categoryIndex.get(c.category_id));
 	const pct = (part: string | number, total: string | number) => (Number(total) > 0 ? Math.round((Number(part) / Number(total)) * 100) : 0);
 	const share = (part: string | number, total: string | number) => percent(Number(total) > 0 ? Number(part) / Number(total) : 0);
@@ -67,26 +79,13 @@
 	let savingsRate = $derived(data && Number(data.income) > 0 ? share(data.net, data.income) : null);
 </script>
 
-<div class="page-head">
-	<div>
-		<span class="eyebrow">{t('overview.eyebrow')}</span>
-		<h1>{monthLabel(month)}</h1>
-	</div>
-	<div class="controls">
+<OverviewHead {month}>
+	{#snippet controls()}
 		{#if accounts.length > 1}
 			<Select options={accountOptions} bind:value={accountId} label={t('common.account')} />
 		{/if}
-		<div class="switch">
-			<button class="ghost icon" onclick={() => go(shiftMonth(month, -1))} aria-label={t('ui.date.prevMonth')}>
-				<ChevronLeft size={18} />
-			</button>
-			<button class="ghost today" onclick={() => go(currentMonth())} disabled={month === currentMonth()}>{t('ui.date.today')}</button>
-			<button class="ghost icon" onclick={() => go(shiftMonth(month, 1))} aria-label={t('ui.date.nextMonth')}>
-				<ChevronRight size={18} />
-			</button>
-		</div>
-	</div>
-</div>
+	{/snippet}
+</OverviewHead>
 
 {#if error}<div class="error">{error}</div>{/if}
 
@@ -182,6 +181,19 @@
 								<span class="amount">{money(c.amount)}</span>
 								{#if c.children.length}<span class="chev" class:rot={open[key]}><ChevronDown size={15} /></span>{/if}
 							</button>
+							{@const budget = c.category_id === null ? undefined : budgets.get(c.category_id)}
+							{#if budget}
+								{@const state = progress(budget.spent, budget.amount)}
+								<div class="leg-budget">
+									<BudgetBar {state} />
+									<span class="small" class:over={state.over}>
+										{t(state.over ? 'budgets.over' : 'budgets.left', { amount: money(Math.abs(state.left)) })}
+										{t(state.over ? 'budgets.atBudget' : 'budgets.of', { amount: money(budget.amount) })}{Number(budget.private_spent) !== 0
+											? `, ${t('budgets.withoutPrivate')}`
+											: ''}
+									</span>
+								</div>
+							{/if}
 							{#if open[key]}
 								<div class="children">
 									{#each c.children as sub (sub.category_id)}
@@ -234,7 +246,7 @@
 					<button
 						class="col"
 						class:current={h.month === month}
-						onclick={() => go(h.month)}
+						onclick={() => goToMonth(h.month)}
 						title={`${monthLabel(h.month)}\n${t('overview.income')} ${money(h.income)}\n${t('overview.expenses')} ${money(h.expenses)}`}
 					>
 						<span class="bars">
@@ -250,30 +262,6 @@
 {/if}
 
 <style>
-	.controls {
-		display: flex;
-		gap: 0.6rem;
-		align-items: center;
-	}
-	.controls :global(.select-trigger:not(.open):not(:focus-visible)) {
-		background: var(--surface);
-		border-color: var(--border);
-		border-radius: 999px;
-		padding-left: 1rem;
-		box-shadow: var(--shadow);
-	}
-	.switch {
-		display: flex;
-		align-items: center;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		padding: 0.2rem;
-		box-shadow: var(--shadow);
-	}
-	.today {
-		font-size: 0.85rem;
-	}
 	.label {
 		font-size: 0.8rem;
 		font-weight: 550;
@@ -465,6 +453,17 @@
 	}
 	.chev.rot {
 		transform: rotate(180deg);
+	}
+	.leg-budget {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		padding: 0 0.5rem 0.5rem 1.7rem;
+		color: var(--muted);
+	}
+	.leg-budget .over {
+		color: var(--expense);
+		font-weight: 600;
 	}
 	.children {
 		padding: 0.2rem 0.5rem 0.6rem 1.7rem;

@@ -16,14 +16,15 @@ Wie man den Server installiert und pflegt, steht im [Admin-Handbuch](../admin/in
 
 1. [Erste Schritte](getting-started.md): anmelden, zurechtfinden, eine Routine für jeden Monat.
 2. [Monatsübersicht](overview.md): Einnahmen, Ausgaben und wohin das Geld ging.
-3. [Buchungen](transactions.md): suchen, filtern, Details, Notizen und Bargeld.
-4. [Kategorien, Regeln und KI](categorization.md): wie eine Buchung ihre Kategorie bekommt.
-5. [Bankabruf](bank-sync.md): Bank hinzufügen und abrufen.
-6. [CSV-Import](csv-import.md): Dateien aus dem Online-Banking.
-7. [Amazon und PayPal](amazon-and-paypal.md): sehen, was gekauft wurde.
-8. [Belege und Aufteilen](receipts.md): ein Einkauf, mehrere Kategorien.
-9. [Konten](accounts.md): Namen, Sichtbarkeit, Löschen.
-10. [Einstellungen](settings.md): Gehalt, Umbuchungen, Sprache, Passwort.
+3. [Budgets](budgets.md): wie viel du ausgeben willst und was noch übrig ist.
+4. [Buchungen](transactions.md): suchen, filtern, Details, Notizen und Bargeld.
+5. [Kategorien, Regeln und KI](categorization.md): wie eine Buchung ihre Kategorie bekommt.
+6. [Bankabruf](bank-sync.md): Bank hinzufügen und abrufen.
+7. [CSV-Import](csv-import.md): Dateien aus dem Online-Banking.
+8. [Amazon und PayPal](amazon-and-paypal.md): sehen, was gekauft wurde.
+9. [Belege und Aufteilen](receipts.md): ein Einkauf, mehrere Kategorien.
+10. [Konten](accounts.md): Namen, Sichtbarkeit, Löschen.
+11. [Einstellungen](settings.md): Gehalt, Umbuchungen, Sprache, Passwort.
 
 ## Gut zu wissen
 

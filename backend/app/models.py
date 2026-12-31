@@ -567,3 +567,17 @@ class PayeeLogo(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class Budget(Base):
+    """A monthly budget of a category from `valid_from` on, see app/budgets.py."""
+
+    __tablename__ = "budgets"
+    __table_args__ = (UniqueConstraint("category_id", "valid_from"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"), index=True)
+    # Always the first day of a month
+    valid_from: Mapped[date] = mapped_column(Date)
+    # NULL ends the budget from this month on
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
