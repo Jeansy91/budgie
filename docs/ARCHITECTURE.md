@@ -5,7 +5,7 @@ This document describes how Budgie is structured and why. For installation and u
 ## Design goals
 
 - **Self-hosted and private.** Budgie runs as a small Docker Compose stack. Banking data, credentials and the categorization model never leave the host.
-- **Modest hardware.** Everything, including the optional language model, runs on a CPU. No GPU is required.
+- **Modest hardware.** Everything, including the optional language model, runs on a CPU. A GPU is optional and only speeds up the language model.
 - **Small households.** Built for a handful of users sharing one household, not for multi-tenant hosting.
 - **Not exposed to the internet.** The app is meant to be reached on a local network or through a VPN, behind a reverse proxy that terminates TLS.
 

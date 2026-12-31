@@ -1,13 +1,13 @@
 # Local language model
 
-Budgie sorts with a small AI that is built in and learns from your corrections. If it is unsure, a language model can take a second look. It runs in [Ollama](https://ollama.com) on your own server, no graphics card needed.
+Budgie sorts with a small AI that is built in and learns from your corrections. If it is unsure, a language model can take a second look. It runs in [Ollama](https://ollama.com) on your own hardware. A CPU is enough, a graphics card makes it faster.
 
 You can do without it. After a few weeks of corrections, the built-in AI knows most of your payees.
 
 ## What it needs
 
 - About **6 to 8 GB of memory** for a model with 7 to 8 billion parameters.
-- **Time:** some seconds per transaction on a CPU. It works in the background after an import.
+- **Time:** some seconds per transaction on a CPU, less on a graphics card. It works in the background after an import.
 - Some gigabytes of disk space for the model.
 
 ## Turn it on
@@ -39,6 +39,29 @@ You can do without it. After a few weeks of corrections, the built-in AI knows m
 **Categories › Automation** now shows the language model as **Ready**.
 
 For later updates, add `COMPOSE_PROFILES=ai` to `.env`. Then `docker compose up -d` includes Ollama on its own.
+
+## Use a graphics card
+
+The Compose file runs Ollama on the CPU. For an NVIDIA card:
+
+1. Install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) on the server.
+2. Put this into a file named `docker-compose.override.yml` next to `docker-compose.yml`:
+
+   ```yaml
+   services:
+     ollama:
+       deploy:
+         resources:
+           reservations:
+             devices:
+               - driver: nvidia
+                 count: all
+                 capabilities: [gpu]
+   ```
+
+3. Run `docker compose --profile ai up -d` again.
+
+Other cards and devices work if Ollama supports them, see its [Docker guide](https://docs.ollama.com/docker).
 
 ## Another model
 

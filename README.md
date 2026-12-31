@@ -60,7 +60,7 @@
 - An AI on your server that learns from every correction
 - Rules for everything that should always be the same
 - One page that collects what needs you
-- Optional [language model](docs/admin/language-model.md) through Ollama, no GPU needed
+- Optional [language model](docs/admin/language-model.md) through Ollama, on a CPU or a GPU
 - 14 main categories to start with, all of them editable
 
 </td>
@@ -228,7 +228,7 @@ docker compose exec ollama ollama pull qwen2.5:7b
 docker compose up -d api
 ```
 
-It runs on the CPU and needs about 6 to 8 GB of memory. More: [local language model](docs/admin/language-model.md).
+It needs about 6 to 8 GB of memory. The Compose file runs it on the CPU, a [graphics card](docs/admin/language-model.md#use-a-graphics-card) is optional. More: [local language model](docs/admin/language-model.md).
 
 </details>
 
