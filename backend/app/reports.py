@@ -126,6 +126,24 @@ def month_report(
     )
 
 
+def totals_by_month(
+    db: Session, visible: Sequence[ColumnElement[bool]], start: date, end: date
+) -> dict[tuple[date, int | None], Decimal]:
+    """Signed sum per budget month (its first day) and category from `start` up to, but excluding, `end`.
+
+    Counts the same lines as `month_report`. A subcategory is not added to its main category.
+    """
+    month_col = func.to_char(Transaction.budget_date, "YYYY-MM")
+    rows = db.execute(
+        select(month_col, _line_category, func.sum(_line_amount))
+        .select_from(Transaction)
+        .outerjoin(TransactionSplit, _split_join)
+        .where(*visible, Transaction.budget_date >= start, Transaction.budget_date < end)
+        .group_by(month_col, _line_category)
+    ).all()
+    return {(date.fromisoformat(f"{month}-01"), category_id): amount for month, category_id, amount in rows}
+
+
 def income_from_previous_month(db: Session, visible: Sequence[ColumnElement[bool]], start: date, end: date) -> Decimal:
     """Income moved into the budget month from the previous calendar month."""
     return db.execute(

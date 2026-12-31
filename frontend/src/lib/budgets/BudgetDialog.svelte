@@ -8,6 +8,7 @@
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import Modal from '#lib/ui/Modal.svelte';
 	import NumberInput from '#lib/ui/NumberInput.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import type { Budget, Category } from '#lib/types.ts';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 
@@ -31,9 +32,12 @@
 
 	const amountOf = (id: number | null) => Number(budgets.find((b) => b.category_id === id)?.amount ?? 0);
 
+	const carryOverOf = (id: number | null) => budgets.find((b) => b.category_id === id)?.carry_over ?? false;
+
 	const fixed = untrack(() => category !== null);
 	let selected = $state(untrack(() => category));
 	let amount = $state(untrack(() => amountOf(category)));
+	let carryOver = $state(untrack(() => carryOverOf(category)));
 	let existing = $derived(budgets.find((b) => b.category_id === selected));
 	let average = $state<number | null>(null);
 	let saving = $state(false);
@@ -62,7 +66,7 @@
 		saving = true;
 		error = '';
 		try {
-			await setBudget(selected, month, value);
+			await setBudget(selected, month, value, carryOver);
 			await ondone();
 		} catch (e) {
 			error = (e as Error).message;
@@ -96,6 +100,7 @@
 				onchange={(id) => {
 					selected = id;
 					amount = amountOf(id);
+					carryOver = carryOverOf(id);
 					error = '';
 				}}
 			/>
@@ -122,6 +127,10 @@
 				</button>
 			</p>
 		{/if}
+		<Switch bind:checked={carryOver} disabled={saving} class="carry-over">
+			<span class="carry-title">{t('budgets.carryOver')}</span>
+			<span class="muted small">{t('budgets.carryOverHint')}</span>
+		</Switch>
 		<p class="muted small">{t('budgets.from', { month: monthLabel(month) })}</p>
 	</form>
 	{#snippet footer()}
@@ -143,6 +152,15 @@
 	form :global(.select-trigger),
 	form :global(.amount-input) {
 		width: 100%;
+	}
+	form :global(.carry-over) {
+		align-items: flex-start;
+	}
+	form :global(.carry-over .text) {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		min-width: 0;
 	}
 	p,
 	.error {

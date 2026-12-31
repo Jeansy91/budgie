@@ -112,7 +112,9 @@ Monthly budgets per category (`app/budgets.py`, `/budgets`). The table `budgets`
 
 Spending is not stored. It comes from `reports.month_report`, so budget months, split shares, refunds and transfers count as in the overview. Only shared accounts count against a budget, so every user sees the same figures. Spending on private accounts is returned separately and only to users who can see them, and averages use shared accounts only.
 
-The budget of a main category covers its subcategories and counts once in the totals. Only expense categories have budgets; entries of a category that becomes income or transfer are kept and ignored. Moving a category keeps its budget, merging adds the two histories month by month (an ignored budget is not added to an expense category), and deleting cascades.
+An entry also holds `carry_over`, off by default. The carried amount is not stored either. For a month whose entry carries over, the run is the unbroken sequence of entries up to it that have an amount and the flag, starting at the earliest `valid_from` in it. Carried is the sum over all months from that start up to, but excluding, the shown one of the amount valid then minus the spending on shared accounts then; it can be negative. Spending for it comes from one query grouped by budget month and category (`reports.totals_by_month`, the same lines as `month_report`). What is available is the amount plus the carried amount, and left, overspent and the totals use it. Recategorising an old transaction therefore changes the following months.
+
+The budget of a main category covers its subcategories and counts once in the totals. Only expense categories have budgets; entries of a category that becomes income or transfer are kept and ignored. Moving a category keeps its budget, merging adds the two histories month by month (an ignored budget is not added to an expense category; each month takes the carry-over flag of the target if it has a budget then, else of the source), and deleting cascades.
 
 ## Users and accounts
 

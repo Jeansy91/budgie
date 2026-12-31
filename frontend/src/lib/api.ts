@@ -248,7 +248,7 @@ export const deletePayeeLogo = (id: number) => api<void>(`/payee-logos/${id}`, {
 
 export const getBudgets = (month: string) => api<BudgetOverview>('/budgets', { params: { month } });
 /** Sets the budget from `month` on; an amount of null ends it. */
-export const setBudget = (categoryId: number, month: string, amount: string | null) =>
-	api(`/budgets/${categoryId}`, { method: 'PUT', body: { month, amount } });
+export const setBudget = (categoryId: number, month: string, amount: string | null, carryOver: boolean) =>
+	api(`/budgets/${categoryId}`, { method: 'PUT', body: { month, amount, carry_over: carryOver } });
 export const getBudgetAverage = (categoryId: number, month: string) =>
 	api<{ average: string | null }>(`/budgets/${categoryId}/average`, { params: { month } });

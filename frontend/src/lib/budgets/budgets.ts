@@ -12,11 +12,18 @@ export interface Progress {
 	pct: number;
 }
 
-export function progress(spent: string | number, amount: string | number): Progress {
-	const [used, budget] = [cents(spent), cents(amount)];
+export function progress(spent: string | number, available: string | number): Progress {
+	const [used, budget] = [cents(spent), cents(available)];
 	const left = (budget - used) / 100;
-	const share = budget > 0 ? (used / budget) * 100 : used > 0 ? 100 : 0;
+	// With nothing or less than nothing available, any excess fills the bar
+	const share = budget > 0 ? (used / budget) * 100 : left < 0 ? 100 : 0;
 	return { left, over: left < 0, pct: Math.min(100, Math.max(0, share)) };
+}
+
+/** What a budget carries from earlier months, null when there is nothing to show. */
+export function carried(budget: Budget): { negative: boolean; value: number } | null {
+	const value = cents(budget.carried);
+	return value === 0 ? null : { negative: value < 0, value: Math.abs(value) / 100 };
 }
 
 export interface BudgetGroup {
