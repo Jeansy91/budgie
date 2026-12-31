@@ -11,6 +11,20 @@ Ein Budget legt fest, wie viel du im Monat für eine Kategorie ausgeben willst. 
 
 Eine Änderung gilt ab dem angezeigten Monat und ersetzt spätere Änderungen. Frühere Monate behalten ihr Budget. Alle im Haushalt dürfen Budgets ändern.
 
+## Rest in den nächsten Monat übertragen
+
+Schalte **Rest in den nächsten Monat übertragen** ein, wenn ein Budget seinen Stand behalten soll. Der Schalter ist anfangs aus und gilt für jedes Budget einzeln.
+
+- Was du nicht ausgibst, kommt im nächsten Monat dazu. Was du überziehst, wird abgezogen.
+- Der Übertrag beginnt mit dem Monat, der beim Einschalten angezeigt wird. In diesem ersten Monat ist noch nichts übertragen.
+- Das Budget zeigt dann den verfügbaren Betrag, zum Beispiel „von 295,00 €“ mit „250,00 € + 45,00 € aus dem Vormonat“. „Aus dem Vormonat“ enthält alles, was sich seit dem Beginn angesammelt hat.
+- Hast du viel überzogen, kann nichts oder weniger als nichts verfügbar sein. Der Überschuss steht dann als überzogen da, auch ohne neue Ausgaben.
+- Änderst du den Betrag, bleibt der Übertrag erhalten. Schaltest du ihn aus oder entfernst du das Budget, endet er. Schaltest du ihn später wieder ein, beginnt er neu.
+- Ein künftiger Monat zeigt, was heute übrig ist.
+- Die Budgets einer Hauptkategorie und ihrer Unterkategorien übertragen unabhängig voneinander.
+
+Der Übertrag wird jedes Mal aus deinen Buchungen berechnet. Ordnest du eine alte Buchung einer anderen Kategorie zu oder änderst ihren Budgetmonat, ändern sich auch die folgenden Monate eines Budgets mit Übertrag.
+
 ## Die Seite lesen
 
 - **Noch in den Budgets:** was du noch nicht ausgegeben hast.
@@ -36,6 +50,6 @@ Das Budget einer Hauptkategorie umfasst alle ihre Unterkategorien. Unterkategori
 ## Wenn sich Kategorien ändern
 
 - Eine verschobene Kategorie behält ihr Budget.
-- Beim Zusammenlegen zweier Kategorien werden ihre Budgets addiert.
+- Beim Zusammenlegen zweier Kategorien werden ihre Budgets addiert. In jedem Monat gilt der Übertrag-Schalter der Kategorie, in die du zusammenlegst. Hat sie dort kein Budget, gilt der Schalter der anderen.
 - Wird eine Kategorie gelöscht, verschwindet auch ihr Budget.
 - Solange eine Kategorie keine Ausgabe ist, zählt ihr Budget nicht. Stellst du sie zurück, ist es wieder da.

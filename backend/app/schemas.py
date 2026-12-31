@@ -459,6 +459,8 @@ class BudgetIn(BaseModel):
     month: str
     # Required: null ends the budget
     amount: Decimal | None = Field(gt=0, max_digits=12, decimal_places=2)
+    # Required: move what is left or overspent to the next month. Ignored when the budget ends.
+    carry_over: bool
 
 
 class BudgetOut(BaseModel):
@@ -466,6 +468,11 @@ class BudgetOut(BaseModel):
     name: str
     parent_id: int | None
     amount: Decimal
+    carry_over: bool
+    # What earlier months left over (positive) or overspent (negative)
+    carried: Decimal
+    # amount + carried, can be zero or negative
+    available: Decimal
     # Spending on shared accounts, the same for every user
     spent: Decimal
     # Spending on the private accounts the user can see
@@ -476,7 +483,7 @@ class BudgetOverviewOut(BaseModel):
     month: str
     budgets: list[BudgetOut]
     # A main category with a budget counts once, without its subcategory budgets
-    total_amount: Decimal
+    total_available: Decimal
     total_spent: Decimal
     # Spending on shared accounts that no budget covers, and its uncategorized part
     unbudgeted: Decimal

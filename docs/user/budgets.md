@@ -11,6 +11,20 @@ A budget says how much you want to spend on a category per month. You find the b
 
 A change applies from the month shown and replaces later changes. Earlier months keep their budget. Everyone in the household can change budgets.
 
+## Carry over to the next month
+
+Turn on **Carry the rest over to the next month** if a budget should keep its balance. It is off by default and set for each budget.
+
+- What you do not spend is added to the next month. What you overspend is taken off.
+- Carrying starts with the month shown when you turn it on. That first month starts without a carried amount.
+- The budget then shows the available amount, for example "of €295.00" with "€250.00 + €45.00 from last month". "From last month" includes everything carried since the start.
+- If you have overspent a lot, nothing or less than nothing can be available. The excess then shows as overspent, even without new spending.
+- Changing the amount keeps what was carried. Turning the switch off or removing the budget ends the carry-over. Turning it on again later starts fresh.
+- A future month shows what is left today.
+- The budgets of a main category and its subcategories carry over independently.
+
+The carried amount is calculated from your transactions each time. If you move an old transaction to another category or change its budget month, the following months of a budget with carry-over change too.
+
 ## Reading the page
 
 - **Left in your budgets:** what you have not spent yet.
@@ -36,6 +50,6 @@ The budget of a main category covers all its subcategories. You can also give su
 ## When categories change
 
 - A moved category keeps its budget.
-- Merging two categories adds up their budgets.
+- Merging two categories adds up their budgets. In each month the carry-over switch of the category you merge into applies; where it has no budget, the one of the other category applies.
 - Deleting a category deletes its budget.
 - While a category is not an expense, its budget does not count. It comes back when you change it back.

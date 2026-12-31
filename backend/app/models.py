@@ -581,3 +581,5 @@ class Budget(Base):
     valid_from: Mapped[date] = mapped_column(Date)
     # NULL ends the budget from this month on
     amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    # What is left or overspent moves to the next month
+    carry_over: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())

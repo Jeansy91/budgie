@@ -3,7 +3,7 @@
 	import { getBudgets, listCategories } from '#lib/api.ts';
 	import BudgetBar from '#lib/budgets/BudgetBar.svelte';
 	import BudgetDialog from '#lib/budgets/BudgetDialog.svelte';
-	import { groupBudgets, progress } from '#lib/budgets/budgets.ts';
+	import { carried, groupBudgets, progress } from '#lib/budgets/budgets.ts';
 	import { colorFor } from '#lib/colors.ts';
 	import { currentMonth, money } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
@@ -42,8 +42,8 @@
 
 	let shown = $derived(data?.month === month ? data : null);
 	let groups = $derived(shown ? groupBudgets(shown.budgets, categories) : []);
-	let total = $derived(shown ? progress(shown.total_spent, shown.total_amount) : null);
-	let overspent = $derived(shown ? shown.budgets.filter((b) => progress(b.spent, b.amount).over).length : 0);
+	let total = $derived(shown ? progress(shown.total_spent, shown.total_available) : null);
+	let overspent = $derived(shown ? shown.budgets.filter((b) => progress(b.spent, b.available).over).length : 0);
 
 	async function saved() {
 		dialog = null;
@@ -58,7 +58,8 @@
 {#if error}<div class="error">{error}</div>{/if}
 
 {#snippet row(b: Budget, color: string | undefined)}
-	{@const state = progress(b.spent, b.amount)}
+	{@const state = progress(b.spent, b.available)}
+	{@const carry = carried(b)}
 	<div class="row" class:sub={!color}>
 		<a href={`/transactions?month=${month}&category_id=${b.category_id}`}>
 			<span class="title">
@@ -68,9 +69,19 @@
 				</span>
 				<span class="figures">
 					<strong>{money(b.spent)}</strong>
-					<span class="muted">{t('budgets.of', { amount: money(b.amount) })}</span>
+					<span class="muted">{t('budgets.of', { amount: money(b.available) })}</span>
 				</span>
 			</span>
+			{#if carry}
+				<span class="small muted">
+					{t(carry.negative ? 'budgets.carriedMinus' : 'budgets.carriedPlus', {
+						amount: money(b.amount),
+						carried: money(carry.value)
+					})}
+				</span>
+			{:else if b.carry_over}
+				<span class="small muted">{t('budgets.carryingOver')}</span>
+			{/if}
 			<BudgetBar {state} />
 			<span class="status small" class:over={state.over}>
 				{t(state.over ? 'budgets.over' : 'budgets.left', { amount: money(Math.abs(state.left)) })}
@@ -105,7 +116,7 @@
 				<span class="label">{t(total.over ? 'budgets.overTile' : 'budgets.leftTile')}</span>
 				<strong class="big">{money(Math.abs(total.left))}</strong>
 				<span class="track" aria-hidden="true"><span style:width="{total.pct}%"></span></span>
-				<span class="label">{t('budgets.ofTotal', { spent: money(shown.total_spent), amount: money(shown.total_amount) })}</span>
+				<span class="label">{t('budgets.ofTotal', { spent: money(shown.total_spent), amount: money(shown.total_available) })}</span>
 			</div>
 			<div class="card tile">
 				<span class="label">{t('budgets.overspentTile')}</span>

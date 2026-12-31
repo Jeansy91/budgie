@@ -27,6 +27,7 @@ def _expense_category(db: DB, user: User, category_id: int) -> Category:
 def list_budgets(db: DB, user: CurrentUser, month: str | None = MONTH):
     """Active budgets of the month with their spending.
 
+    `available` is the amount plus what earlier months `carried` over.
     `spent` and the totals count shared accounts only; `private_spent` counts the
     private accounts the user can see.
     """
@@ -40,7 +41,7 @@ def set_budget(category_id: int, data: BudgetIn, db: DB, user: CurrentUser):
     """Sets the budget from the given month on; `amount: null` ends it. Later entries are replaced."""
     category = _expense_category(db, user, category_id)
     start, _ = month_bounds(data.month)
-    budgets.set_amount(db, category, start, data.amount)
+    budgets.set_amount(db, category, start, data.amount, data.carry_over)
     db.commit()
 
 

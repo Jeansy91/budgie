@@ -288,6 +288,11 @@ const en: Messages = {
 		average: 'Average of the last six months: {amount}',
 		useAverage: 'Use it',
 		remove: 'Remove budget',
+		carryOver: 'Carry the rest over to the next month',
+		carryOverHint: 'Leftover and overspent amounts move to the next month, starting with the month shown.',
+		carriedPlus: '{amount} + {carried} from last month',
+		carriedMinus: '{amount} − {carried} from last month',
+		carryingOver: 'With carry-over',
 		chooseCategory: 'Please choose a category.',
 		enterAmount: 'Please enter an amount above 0.'
 	},

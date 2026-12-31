@@ -444,6 +444,12 @@ export interface Budget {
 	name: string;
 	parent_id: number | null;
 	amount: string;
+	/** What is left or overspent moves to the next month */
+	carry_over: boolean;
+	/** What earlier months left over, negative when they overspent */
+	carried: string;
+	/** amount plus carried, can be zero or negative */
+	available: string;
 	/** Spending on shared accounts, the same for every user */
 	spent: string;
 	/** Spending on the private accounts the user can see */
@@ -453,7 +459,7 @@ export interface Budget {
 export interface BudgetOverview {
 	month: string;
 	budgets: Budget[];
-	total_amount: string;
+	total_available: string;
 	total_spent: string;
 	unbudgeted: string;
 	uncategorized: string;

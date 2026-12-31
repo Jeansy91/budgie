@@ -183,12 +183,14 @@
 							</button>
 							{@const budget = c.category_id === null ? undefined : budgets.get(c.category_id)}
 							{#if budget}
-								{@const state = progress(budget.spent, budget.amount)}
+								{@const state = progress(budget.spent, budget.available)}
 								<div class="leg-budget">
 									<BudgetBar {state} />
 									<span class="small" class:over={state.over}>
 										{t(state.over ? 'budgets.over' : 'budgets.left', { amount: money(Math.abs(state.left)) })}
-										{t(state.over ? 'budgets.atBudget' : 'budgets.of', { amount: money(budget.amount) })}{Number(budget.private_spent) !== 0
+										{t(state.over ? 'budgets.atBudget' : 'budgets.of', { amount: money(budget.available) })}{Number(
+											budget.private_spent
+										) !== 0
 											? `, ${t('budgets.withoutPrivate')}`
 											: ''}
 									</span>

@@ -302,6 +302,11 @@ const de = {
 		average: 'Durchschnitt der letzten sechs Monate: {amount}',
 		useAverage: 'Übernehmen',
 		remove: 'Budget entfernen',
+		carryOver: 'Rest in den nächsten Monat übertragen',
+		carryOverHint: 'Was übrig bleibt oder überzogen ist, geht in den nächsten Monat, ab dem angezeigten Monat.',
+		carriedPlus: '{amount} + {carried} aus dem Vormonat',
+		carriedMinus: '{amount} − {carried} aus dem Vormonat',
+		carryingOver: 'Mit Übertrag',
 		chooseCategory: 'Bitte wähl eine Kategorie.',
 		enterAmount: 'Bitte gib einen Betrag über 0 ein.'
 	},

@@ -1,15 +1,17 @@
 """Monthly budgets per category."""
 
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from app import reports
 from app.db import SessionLocal
 from app.importers.ing_csv import ParsedTransaction
 from app.main import app
-from app.models import Budget, Category, CategoryKind, Household
+from app.models import Budget, Category, CategoryKind, Household, Transaction
 
 from .conftest import find_category
 from .test_categories import assign, create, merge, move
@@ -43,12 +45,13 @@ def drinks(admin) -> int:
     return find_category(admin, "Lebensmittel", "Getränke")
 
 
-def put(client, category_id: int, amount: str | None, month: str = "2026-11"):
-    return client.put(f"/api/budgets/{category_id}", json={"month": month, "amount": amount})
+def put(client, category_id: int, amount: str | None, month: str = "2026-11", carry_over: bool = False):
+    body = {"month": month, "amount": amount, "carry_over": carry_over}
+    return client.put(f"/api/budgets/{category_id}", json=body)
 
 
-def set_budget(client, category_id: int, amount: str | None, month: str = "2026-11") -> None:
-    r = put(client, category_id, amount, month)
+def set_budget(client, category_id: int, amount: str | None, month: str = "2026-11", carry_over: bool = False) -> None:
+    r = put(client, category_id, amount, month, carry_over)
     assert r.status_code == 204, r.text
 
 
@@ -70,6 +73,26 @@ def history(category_id: int) -> list[tuple[str, str | None]]:
     with SessionLocal() as db:
         found = db.scalars(select(Budget).where(Budget.category_id == category_id).order_by(Budget.valid_from))
         return [(b.valid_from.isoformat()[:7], None if b.amount is None else str(b.amount)) for b in found]
+
+
+def flags(category_id: int) -> list[tuple[str, str | None, bool]]:
+    with SessionLocal() as db:
+        found = db.scalars(select(Budget).where(Budget.category_id == category_id).order_by(Budget.valid_from))
+        return [
+            (b.valid_from.isoformat()[:7], None if b.amount is None else str(b.amount), b.carry_over) for b in found
+        ]
+
+
+def figures(client, category_id: int, month: str) -> tuple[str, str]:
+    """What is carried into the month and what is available in it."""
+    row = rows(client, month)[category_id]
+    return row["carried"], row["available"]
+
+
+def private_account(client) -> int:
+    r = client.post("/api/accounts", json={"name": "Privat", "iban": IBAN_B, "shared": False})
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
 
 
 def average(client, category_id: int, month: str = "2026-12") -> str | None:
@@ -118,6 +141,8 @@ def test_invalid(admin, food):
     assert put(admin, food, "1.234").status_code == 422
     assert put(admin, food, "10000000000").status_code == 422
     assert admin.put(f"/api/budgets/{food}", json={"month": "2026-11"}).status_code == 422
+    assert admin.put(f"/api/budgets/{food}", json={"month": "2026-11", "amount": "10"}).status_code == 422
+    assert admin.put(f"/api/budgets/{food}", json={"month": "2026-11", "carry_over": True}).status_code == 422
     assert put(admin, food, "10", "2026-13").status_code == 400
     assert admin.get("/api/budgets", params={"month": "x"}).status_code == 400
     assert admin.get("/api/budgets").status_code == 200
@@ -148,7 +173,7 @@ def test_foreign_household(admin):
 
 def test_signed_out(client):
     assert client.get("/api/budgets").status_code == 401
-    assert client.put("/api/budgets/1", json={"month": "2026-11", "amount": "1"}).status_code == 401
+    assert put(client, 1, "1").status_code == 401
 
 
 # --- Spending --------------------------------------------------------------
@@ -167,7 +192,7 @@ def test_spending_and_totals(admin, account, food, market, drinks):
     store(account, on("Unbekannt", "-7.00", 2026, 11))
 
     empty = report(admin)
-    assert (empty["total_amount"], empty["total_spent"]) == ("0.00", "0.00")
+    assert (empty["total_available"], empty["total_spent"]) == ("0.00", "0.00")
     assert (empty["unbudgeted"], empty["uncategorized"]) == ("917.00", "7.00")
 
     # Only subcategory budgets: they are added up
@@ -179,17 +204,20 @@ def test_spending_and_totals(admin, account, food, market, drinks):
         "name": "Supermarkt",
         "parent_id": food,
         "amount": "80.00",
+        "carry_over": False,
+        "carried": "0.00",
+        "available": "80.00",
         "spent": "85.00",
         "private_spent": "0.00",
     }
-    assert (data["total_amount"], data["total_spent"], data["unbudgeted"]) == ("110.00", "105.00", "812.00")
+    assert (data["total_available"], data["total_spent"], data["unbudgeted"]) == ("110.00", "105.00", "812.00")
 
     # The main category covers all of them and counts once
     set_budget(admin, food, "100")
     data = report(admin)
     assert [b["category_id"] for b in data["budgets"]] == [food, market, drinks]
     assert rows(admin)[food]["spent"] == "110.00"
-    assert (data["total_amount"], data["total_spent"], data["unbudgeted"]) == ("100.00", "110.00", "807.00")
+    assert (data["total_available"], data["total_spent"], data["unbudgeted"]) == ("100.00", "110.00", "807.00")
     assert data["uncategorized"] == "7.00"
 
 
@@ -268,6 +296,178 @@ def test_average_rounds(admin, account, market):
     assert average(admin, market) == "33.33"
 
 
+# --- Carry-over ------------------------------------------------------------
+
+
+def test_carry_over_from_the_start_of_the_run(admin, account, market):
+    categorize(
+        admin,
+        account,
+        market,
+        on("Juli", "-999.00", 2026, 7),
+        on("August", "-40.00", 2026, 8),
+        on("September", "-200.00", 2026, 9),
+    )
+    set_budget(admin, market, "100", "2026-06")
+    set_budget(admin, market, "100", "2026-08", carry_over=True)
+    # Before the run nothing is carried, and its first month starts at zero
+    assert figures(admin, market, "2026-07") == ("0.00", "100.00")
+    assert figures(admin, market, "2026-08") == ("0.00", "100.00")
+    assert figures(admin, market, "2026-09") == ("60.00", "160.00")
+    assert figures(admin, market, "2026-10") == ("-40.00", "60.00")
+    assert figures(admin, market, "2026-11") == ("60.00", "160.00")
+    # Future months carry the remainder on
+    assert figures(admin, market, "2027-05") == ("660.00", "760.00")
+    row = rows(admin, "2026-09")[market]
+    assert (row["carry_over"], row["amount"], row["spent"]) == (True, "100.00", "200.00")
+    assert report(admin, "2026-09")["total_available"] == "160.00"
+
+
+def test_carry_over_more_than_the_amount(admin, account, market, drinks):
+    categorize(admin, account, market, on("Oktober", "-100.00", 2026, 10))
+    set_budget(admin, market, "10", "2026-10", carry_over=True)
+    set_budget(admin, drinks, "20")
+    assert figures(admin, market, "2026-11") == ("-90.00", "-80.00")
+    data = report(admin)
+    assert (data["total_available"], data["total_spent"]) == ("-60.00", "0.00")
+
+
+def test_carry_over_amount_change(admin, account, market):
+    categorize(admin, account, market, on("September", "-30.00", 2026, 9))
+    set_budget(admin, market, "100", "2026-08", carry_over=True)
+    set_budget(admin, market, "150", "2026-10", carry_over=True)
+    assert figures(admin, market, "2026-10") == ("170.00", "320.00")
+    assert figures(admin, market, "2026-11") == ("320.00", "470.00")
+    # A change in the first month of the run keeps it the start
+    set_budget(admin, market, "50", "2026-08", carry_over=True)
+    assert figures(admin, market, "2026-10") == ("70.00", "120.00")
+
+
+def test_carry_over_off_and_on_again(admin, market):
+    set_budget(admin, market, "100", "2026-06", carry_over=True)
+    set_budget(admin, market, "100", "2026-08")
+    set_budget(admin, market, "100", "2026-10", carry_over=True)
+    assert figures(admin, market, "2026-07") == ("100.00", "200.00")
+    assert figures(admin, market, "2026-08") == ("0.00", "100.00")
+    assert figures(admin, market, "2026-09") == ("0.00", "100.00")
+    assert figures(admin, market, "2026-10") == ("0.00", "100.00")
+    assert figures(admin, market, "2026-12") == ("200.00", "300.00")
+
+
+def test_carry_over_removed_and_added_again(admin, market):
+    set_budget(admin, market, "100", "2026-06", carry_over=True)
+    # The switch means nothing for an entry that ends the budget
+    set_budget(admin, market, None, "2026-08", carry_over=True)
+    assert flags(market) == [("2026-06", "100.00", True), ("2026-08", None, False)]
+    assert market not in rows(admin, "2026-08")
+    set_budget(admin, market, "100", "2026-10", carry_over=True)
+    assert figures(admin, market, "2026-10") == ("0.00", "100.00")
+    assert figures(admin, market, "2026-11") == ("100.00", "200.00")
+
+
+def test_carry_over_follows_recategorized_transactions(admin, account, market, drinks):
+    set_budget(admin, market, "100", "2026-10", carry_over=True)
+    categorize(admin, account, drinks, on("Markt", "-30.00", 2026, 10))
+    assert figures(admin, market, "2026-11") == ("100.00", "200.00")
+    found = admin.get("/api/transactions", params={"q": "2026-10"}).json()["items"]
+    r = admin.patch(f"/api/transactions/{found[0]['id']}", json={"category_id": market})
+    assert r.status_code == 200, r.text
+    assert figures(admin, market, "2026-11") == ("70.00", "170.00")
+
+
+def test_carry_over_main_and_sub_with_splits_and_refunds(admin, account, food, market, drinks):
+    set_budget(admin, food, "200", "2026-10", carry_over=True)
+    set_budget(admin, market, "100", "2026-10", carry_over=True)
+    set_budget(admin, drinks, "50", "2026-10")
+    categorize(admin, account, food, on("Wochenmarkt", "-5.00", 2026, 10))
+    categorize(admin, account, market, on("Gutschrift", "15.00", 2026, 10))
+    store(account, on("Kaufland", "-30.00", 2026, 10))
+    split = admin.get("/api/transactions", params={"q": "Kaufland"}).json()["items"][0]
+    r = admin.put(
+        f"/api/transactions/{split['id']}/splits",
+        json={"splits": [{"category_id": market, "amount": "-18.00"}, {"category_id": drinks, "amount": "-12.00"}]},
+    )
+    assert r.status_code == 200, r.text
+    # The main category carries the spending of its subcategories, each budget on its own
+    assert figures(admin, food, "2026-11") == ("180.00", "380.00")
+    assert figures(admin, market, "2026-11") == ("97.00", "197.00")
+    assert figures(admin, drinks, "2026-11") == ("0.00", "50.00")
+    assert report(admin)["total_available"] == "380.00"
+
+
+def test_carry_over_without_private_accounts(admin, account, market):
+    set_budget(admin, market, "100", "2026-10", carry_over=True)
+    categorize(admin, private_account(admin), market, on("Privat", "-60.00", 2026, 10))
+    categorize(admin, account, market, on("REWE", "-10.00", 2026, 10))
+    assert figures(admin, market, "2026-11") == ("90.00", "190.00")
+
+
+def test_monthly_totals_match_the_month_report(admin, account, food, market, drinks):
+    income = find_category(admin, "Einnahmen", "Gehalt")
+    categorize(admin, account, market, on("REWE", "-100.00", 2026, 9), on("REWE Gutschrift", "15.00", 2026, 10))
+    categorize(admin, account, drinks, on("Getraenke", "-20.00", 2026, 10))
+    categorize(admin, account, food, on("Wochenmarkt", "-5.00", 2026, 11))
+    categorize(admin, account, income, on("Firma", "3000.00", 2026, 10, day=28))
+    store(account, on("Kaufland", "-30.00", 2026, 10), on("Unbekannt", "-7.00", 2026, 9))
+    split = admin.get("/api/transactions", params={"q": "Kaufland"}).json()["items"][0]
+    r = admin.put(
+        f"/api/transactions/{split['id']}/splits",
+        json={"splits": [{"category_id": market, "amount": "-18.00"}, {"category_id": drinks, "amount": "-12.00"}]},
+    )
+    assert r.status_code == 200, r.text
+
+    with SessionLocal() as db:
+        household_id = db.get(Category, food).household_id
+        visible = [Transaction.account_id == account]
+        totals = reports.totals_by_month(db, visible, date(2026, 9, 1), date(2027, 1, 1))
+        for month in range(9, 13):
+            start = date(2026, month, 1)
+            end = date(2027, 1, 1) if month == 12 else date(2026, month + 1, 1)
+            report_ = reports.month_report(db, visible, household_id, start, end)
+            expected = {
+                c.category_id: c.amount
+                for main in report_.expense_categories
+                if main.category_id is not None
+                for c in (main, *main.children)
+            }
+            found: dict[int, Decimal] = {}
+            for (spent_in, category_id), total in totals.items():
+                if spent_in != start or category_id is None:
+                    continue
+                category = db.get(Category, category_id)
+                if (category.parent or category).kind != CategoryKind.expense:
+                    continue
+                for covering in (category_id, category.parent_id):
+                    if covering is not None:
+                        found[covering] = found.get(covering, Decimal(0)) - total
+            assert found == expected, month
+
+
+def test_merge_carry_over(admin, market, drinks):
+    set_budget(admin, market, "100", "2026-03")
+    set_budget(admin, market, None, "2026-06")
+    set_budget(admin, market, "100", "2026-09", carry_over=True)
+    set_budget(admin, drinks, "50", "2026-01", carry_over=True)
+    set_budget(admin, drinks, "50", "2026-11")
+    assert merge(admin, drinks, market).status_code == 200
+    # The switch of the target counts where it has a budget, else the one of the source
+    assert flags(market) == [
+        ("2026-01", "50.00", True),
+        ("2026-03", "150.00", False),
+        ("2026-06", "50.00", True),
+        ("2026-09", "150.00", True),
+        ("2026-11", "150.00", True),
+    ]
+
+
+def test_move_and_kind_change_keep_carry_over(admin, drinks):
+    set_budget(admin, drinks, "30", "2026-10", carry_over=True)
+    assert move(admin, drinks, find_category(admin, "Einnahmen")).status_code == 200
+    assert move(admin, drinks, find_category(admin, "Freizeit")).status_code == 200
+    assert flags(drinks) == [("2026-10", "30.00", True)]
+    assert figures(admin, drinks, "2026-11") == ("30.00", "60.00")
+
+
 # --- Changing categories ---------------------------------------------------
 
 
@@ -278,7 +478,7 @@ def test_kind_change_and_back(admin, account):
     set_budget(admin, sub, "20")
     assert admin.patch(f"/api/categories/{main}", json={"kind": "income"}).status_code == 200
     data = report(admin)
-    assert (data["budgets"], data["total_amount"]) == ([], "0.00")
+    assert (data["budgets"], data["total_available"]) == ([], "0.00")
     assert put(admin, sub, "30").status_code == 400
     assert admin.patch(f"/api/categories/{main}", json={"kind": "expense"}).status_code == 200
     assert amounts(admin, "2026-11") == {main: "40.00", sub: "20.00"}
