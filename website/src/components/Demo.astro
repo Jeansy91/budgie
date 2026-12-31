@@ -1,0 +1,114 @@
+---
+// Pick a category for the unclear payment; the second one follows. See scripts/demo.ts.
+// The initial state is rendered here, so it reads fine without JavaScript.
+import { copy, type Lang } from '../landing/copy'
+import { transactions as tx } from '../landing/demo'
+
+interface Props {
+  lang: Lang
+}
+const { lang } = Astro.props
+const d = copy[lang].demo
+
+const format = new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-IE', { style: 'currency', currency: 'EUR' })
+const money = (cents: number) => format.format(cents / 100).replace('-', '\u2212')
+
+const open = -(tx.ask.cents + tx.follow.cents)
+const sums = { housing: -tx.housing.cents, groceries: -tx.groceries.cents, books: -tx.books.cents }
+const total = sums.housing + sums.groceries + sums.books + open
+const max = Math.max(open, ...Object.values(sums))
+const width = (cents: number) => `${((cents / max) * 100).toFixed(1)}%`
+const steps = {
+  ask: { amount: money(-tx.ask.cents), width: width(-tx.ask.cents) },
+  rest: { amount: money(-tx.follow.cents), width: width(-tx.follow.cents) },
+  all: { amount: money(open), width: width(open) },
+}
+---
+
+<div class="demo" data-demo data-steps={JSON.stringify(steps)} data-hint={d.hint} data-done={d.done} data-open-label={d.open}>
+  <div class="feed card">
+    <h2>{d.listTitle}</h2>
+    <p class="status swap">
+      <span class="sizer" aria-hidden="true">{d.hint}</span>
+      <span class="sizer" aria-hidden="true">{d.done}</span>
+      <span role="status" aria-live="polite" data-status>{d.hint}</span>
+    </p>
+    <ul>
+      <li class="tx-row">
+        <div class="tx"><span class="raw">{tx.groceries.raw}</span><span class="amt">{money(tx.groceries.cents)}</span></div>
+        <div class="found"><span class="chip" data-cat="groceries">{d.groceries}</span><span>{d.byAi}</span></div>
+      </li>
+      <li class="tx-row">
+        <div class="tx"><span class="raw">{tx.housing.raw}</span><span class="amt">{money(tx.housing.cents)}</span></div>
+        <div class="found"><span class="chip" data-cat="housing">{d.housing}</span><span>{d.byRule}</span></div>
+      </li>
+      <li class="tx-row">
+        <div class="tx"><span class="raw">{tx.ask.raw}</span><span class="amt">{money(tx.ask.cents)}</span></div>
+        <div class="swap">
+          <div class="found" data-before>
+            <span id="demo-ask">{d.ask}</span>
+            <div class="choices" role="group" aria-labelledby="demo-ask">
+              {d.choices.map((c) => <button type="button" data-choice={c}>{c}</button>)}
+            </div>
+          </div>
+          <div class="found off" data-after data-result tabindex="-1">
+            <span class="chip" data-cat="chosen" data-chosen></span><span>{d.byYou}</span>
+          </div>
+        </div>
+      </li>
+      <li class="tx-row">
+        <div class="tx"><span class="raw">{tx.follow.raw}</span><span class="amt">{money(tx.follow.cents)}</span></div>
+        <div class="swap">
+          <div class="found" data-follow-before><span class="chip" data-cat="open">{d.waiting}</span></div>
+          <div class="found off" data-follow-after><span class="chip" data-cat="chosen" data-chosen></span><span>{d.learned}</span></div>
+        </div>
+      </li>
+      <li class="tx-row">
+        <div class="tx"><span class="raw">{tx.books.raw}</span><span class="amt">{money(tx.books.cents)}</span></div>
+        <div class="found"><span class="chip" data-cat="books">{d.books}</span><span>{d.byPaypal}</span></div>
+      </li>
+      <li class="tx-row muted">
+        <div class="tx"><span class="raw">{tx.transfer.raw}</span><span class="amt">{money(tx.transfer.cents)}</span></div>
+        <div class="found"><span>{d.transfer}</span></div>
+      </li>
+    </ul>
+    <button type="button" class="again off" data-again>{d.again}</button>
+  </div>
+
+  <div class="month card">
+    <h2>{d.monthTitle}</h2>
+    <p class="total"><span>{d.total}</span><b>{money(total)}</b></p>
+    <ul class="bars">
+      {
+        (['housing', 'groceries', 'books'] as const).map((key) => (
+          <li data-cat={key}>
+            <p class="bar-head">
+              <span><span class="dot" aria-hidden="true" />{d[key]}</span>
+              <b>{money(sums[key])}</b>
+            </p>
+            <div class="track" aria-hidden="true"><span class="fill" style={`width:${width(sums[key])}`} /></div>
+          </li>
+        ))
+      }
+      <li data-cat="open" data-slot>
+        <p class="bar-head">
+          <span><span class="dot" aria-hidden="true" /><span data-slot-label>{d.open}</span></span>
+          <b data-slot-amount>{steps.all.amount}</b>
+        </p>
+        <div class="track" aria-hidden="true"><span class="fill" data-slot-fill style={`width:${steps.all.width}`} /></div>
+      </li>
+      <li data-cat="open" data-rest class="off">
+        <p class="bar-head">
+          <span><span class="dot" aria-hidden="true" />{d.open}</span>
+          <b>{steps.rest.amount}</b>
+        </p>
+        <div class="track" aria-hidden="true"><span class="fill" style={`width:${steps.rest.width}`} /></div>
+      </li>
+    </ul>
+    <p class="hint demo-note">{d.note}</p>
+  </div>
+</div>
+
+<script>
+  import '../scripts/demo'
+</script>

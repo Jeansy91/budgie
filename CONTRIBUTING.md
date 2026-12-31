@@ -10,10 +10,42 @@ Thanks for your interest in Budgie! Bug reports, ideas and pull requests are wel
 
 ## Development setup
 
-See [Development](README.md#development) in the README. In short:
+Requirements: Python 3.13, Node.js 26 and a PostgreSQL 16 database.
 
-- Backend: Python 3.13, FastAPI, SQLAlchemy 2, Alembic, pytest against a real PostgreSQL 16 database.
-- Frontend: Node.js 26, SvelteKit 3 with Svelte 5.
+```bash
+# Backend
+cd backend
+python -m venv .venv && . .venv/bin/activate
+pip install --require-hashes -r requirements-dev.txt
+export BUDGIE_DATABASE_URL=postgresql+psycopg://budgie:budgie@localhost:5432/budgie BUDGIE_COOKIE_SECURE=false
+alembic upgrade head
+uvicorn app.main:app --reload          # API docs: http://localhost:8000/api/docs
+
+# Frontend
+cd frontend
+npm install
+npm run dev                             # proxies /api to localhost:8000
+```
+
+A throwaway database for development:
+
+```bash
+docker run -d --name budgie-dev-db -p 5432:5432 \
+  -e POSTGRES_USER=budgie -e POSTGRES_PASSWORD=budgie -e POSTGRES_DB=budgie postgres:16-alpine
+```
+
+**Schema changes:** update the models in `backend/app/models.py`, then create a migration with `alembic revision --autogenerate -m "<description>"`.
+
+### Website and guides
+
+The website is built from the Markdown in `docs/`: `docs/admin` and `docs/user` in English, the same files under `docs/de` in German. A change to a guide goes into both languages. Node.js 22 is enough:
+
+```bash
+cd website
+npm ci
+npm run dev
+npm run build                           # also checks links, anchors and images
+```
 
 ## Guidelines
 
@@ -24,7 +56,7 @@ See [Development](README.md#development) in the README. In short:
 - **Categorization invariants:** manual assignments are never overwritten automatically, and rules take precedence over AI assignments. Please keep it that way and cover changes with tests.
 - **Credentials:** the online banking PIN is not persisted unless the user opts in to automatic sync for a connection. It is then stored only encrypted via `app/crypto.py` and deleted again when automatic sync is turned off, the login or customer ID changes, or the bank rejects it. It must never be logged. Other bank data stored in the database must be encrypted via `app/crypto.py`.
 - **UI:** the app uses its own form components in `frontend/src/lib/ui` instead of native selects, date pickers etc. Please reuse them. The UI is available in German and English: every text goes into both `frontend/src/lib/i18n/de.ts` and `frontend/src/lib/i18n/en.ts`.
-- Code, comments, commit messages and documentation are written in **English**.
+- Code, comments, commit messages and documentation are written in **English**. The guides also exist in German under `docs/de`.
 
 ### Tests
 

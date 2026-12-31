@@ -1,0 +1,39 @@
+/* Theme tokens, the values of frontend/src/app.css; keep them in sync.
+   <html data-theme="light|dark">, set by public/theme-init.js.
+   Differences to the app, for WCAG AA: muted text is darker on light, and the gradient behind
+   white text uses darker stops. */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg-bg: #f4f6fa;
+  --bg-surface: #ffffff;
+  --bg-text: #0f172a;
+  --bg-muted: #55647a;
+  --bg-line: #e3e8ef;
+  --bg-track: #e8edf4;
+  --bg-accent: #10b981;
+  --bg-accent-strong: #047857;
+  --bg-tint: #d1fae5;
+  --bg-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.05);
+  --bg-shadow-lg: 0 10px 30px rgb(15 23 42 / 0.1);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-bg: #0b1120;
+  --bg-surface: #111a2e;
+  --bg-text: #e6ebf5;
+  --bg-muted: #94a3b8;
+  --bg-line: #22304d;
+  --bg-track: #1e2b47;
+  --bg-accent: #10b981;
+  --bg-accent-strong: #34d399;
+  --bg-tint: #0f3b38;
+  --bg-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+  --bg-shadow-lg: 0 10px 30px rgb(0 0 0 / 0.4);
+}
+:root {
+  --bg-radius: 18px;
+  --bg-radius-sm: 12px;
+  --bg-gradient: linear-gradient(135deg, #047857 0%, #0f766e 55%, #0369a1 100%);
+  --bg-on-gradient: #ffffff;
+}

@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how Budgie is structured and why. For installation and usage, see the [README](../README.md).
+This document describes how Budgie is structured and why. For installation and usage, see the [admin guide](admin/index.md) and the [user guide](user/index.md).
 
 ## Design goals
 
@@ -104,7 +104,7 @@ Category sources are tracked per transaction (`manual`, `rule`, `model`, `llm`, 
 
 Salary usually arrives at the end of a month but pays for the following one. Budgie stores a separate `budget_date` per transaction. Incoming salary within the last days of a month (configurable, default 7) is moved to the first of the next month. Salary is recognized by category, by payer pattern, by the booking text "Gehalt/Rente", or by recurring end-of-month payments from the same payer. Users can override the month per transaction. See `backend/app/budget_month.py`.
 
-![Budget month settings](screenshots/budget-month-settings.png)
+![Budget month settings](screenshots/settings-light.webp)
 
 ## Users and accounts
 
@@ -241,5 +241,5 @@ The UI is available in German (default) and English.
 - [x] **MVP 2:** FinTS sync with TAN flow (manual, with PIN entry)
 - [x] **Phase 3:** classifier, review list, automatic retraining, optional Ollama fallback, budget month
 - [ ] **Phase 4:** budgets, reports
-- [ ] Documented backup strategy for the database
+- [x] Documented backup strategy for the database
 - [x] Scheduled sync (opt-in per connection; the PIN is then stored encrypted)
