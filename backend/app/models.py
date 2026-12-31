@@ -78,6 +78,13 @@ class BudgetShift(str, enum.Enum):
     same = "same"  # counts towards the booking month
 
 
+class BudgetPeriod(str, enum.Enum):
+    """What the amount of a budget is for."""
+
+    month = "month"
+    year = "year"  # the calendar year
+
+
 class RuleField(str, enum.Enum):
     payee = "payee"  # counterparty, any direction
     recipient = "recipient"  # counterparty, outgoing only (amount < 0)
@@ -570,7 +577,7 @@ class PayeeLogo(Base):
 
 
 class Budget(Base):
-    """A monthly budget of a category from `valid_from` on, see app/budgets.py."""
+    """A monthly or yearly budget of a category from `valid_from` on, see app/budgets.py."""
 
     __tablename__ = "budgets"
     __table_args__ = (UniqueConstraint("category_id", "valid_from"),)
@@ -581,5 +588,8 @@ class Budget(Base):
     valid_from: Mapped[date] = mapped_column(Date)
     # NULL ends the budget from this month on
     amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
-    # What is left or overspent moves to the next month
+    period: Mapped[BudgetPeriod] = mapped_column(
+        _enum(BudgetPeriod, "budget_period"), default=BudgetPeriod.month, server_default=BudgetPeriod.month.value
+    )
+    # What is left or overspent moves to the next month (monthly budgets only)
     carry_over: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())

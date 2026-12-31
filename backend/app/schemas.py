@@ -6,6 +6,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstra
 
 from .i18n import category_name, t
 from .models import (
+    BudgetPeriod,
     BudgetShift,
     Category,
     CategoryKind,
@@ -457,9 +458,11 @@ class OverviewOut(BaseModel):
 class BudgetIn(BaseModel):
     # YYYY-MM, the first month the amount applies to
     month: str
+    # Required: what the amount is for
+    period: BudgetPeriod
     # Required: null ends the budget
     amount: Decimal | None = Field(gt=0, max_digits=12, decimal_places=2)
-    # Required: move what is left or overspent to the next month. Ignored when the budget ends.
+    # Required: move what is left or overspent to the next month. Ignored for yearly budgets and when it ends.
     carry_over: bool
 
 
@@ -467,32 +470,36 @@ class BudgetOut(BaseModel):
     category_id: int
     name: str
     parent_id: int | None
+    period: BudgetPeriod
     amount: Decimal
     carry_over: bool
     # What earlier months left over (positive) or overspent (negative)
     carried: Decimal
     # amount + carried, can be zero or negative
     available: Decimal
-    # Spending on shared accounts, the same for every user
+    # Spending on shared accounts, the same for every user. Monthly: of the month.
+    # Yearly: from January up to and including the month.
     spent: Decimal
-    # Spending on the private accounts the user can see
+    # Spending on the private accounts the user can see, over the same time
     private_spent: Decimal
+    # A subcategory with a yearly budget and spending in the month does not count here
+    leaves_out_yearly: bool
 
 
 class BudgetOverviewOut(BaseModel):
     month: str
     budgets: list[BudgetOut]
-    # A main category with a budget counts once, without its subcategory budgets
+    # Monthly budgets only. A main category with one counts once, without its subcategory budgets.
     total_available: Decimal
     total_spent: Decimal
-    # Spending on shared accounts that no budget covers, and its uncategorized part
+    # Spending of the month on shared accounts that no budget covers, and its uncategorized part
     unbudgeted: Decimal
     uncategorized: Decimal
 
 
-class BudgetAverageOut(BaseModel):
-    # None without data
-    average: Decimal | None
+class BudgetSuggestionOut(BaseModel):
+    # None without enough data
+    amount: Decimal | None
 
 
 # --- Budget month ---------------------------------------------------------

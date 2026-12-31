@@ -3,7 +3,7 @@
 	import { api, createCategory, getBudgets, listCategories, updateCategory } from '#lib/api.ts';
 	import { findCategory, mergeOptions, moveOptions } from '#lib/categories/categories.ts';
 	import CategoryDialog from '#lib/categories/CategoryDialog.svelte';
-	import type { Category, Kind } from '#lib/types.ts';
+	import type { BudgetPeriod, Category, Kind } from '#lib/types.ts';
 	import { colorFor } from '#lib/colors.ts';
 	import { currentMonth } from '#lib/format.ts';
 	import { ActionMenu, RadioGroup, Select, type MenuItem } from '#lib/ui/index.ts';
@@ -14,7 +14,7 @@
 	let categories = $state<Category[]>([]);
 	let error = $state('');
 	// Categories with a budget this month, for the hints when a change affects it
-	let budgeted = $state<ReadonlySet<number>>(new Set());
+	let budgeted = $state<ReadonlyMap<number, BudgetPeriod>>(new Map());
 	let notice = $state('');
 	let newMain = $state('');
 	let newMainKind = $state<Kind>('expense');
@@ -35,8 +35,8 @@
 		categories = await listCategories();
 		// Only used for hints: the page works without them
 		budgeted = await getBudgets(currentMonth())
-			.then((d) => new Set(d.budgets.map((b) => b.category_id)))
-			.catch(() => new Set<number>());
+			.then((d) => new Map(d.budgets.map((b) => [b.category_id, b.period])))
+			.catch(() => new Map<number, BudgetPeriod>());
 	}
 	run(async () => {});
 

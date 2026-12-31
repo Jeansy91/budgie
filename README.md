@@ -298,7 +298,7 @@ Your PIN is not stored unless you turn on automatic fetching, and then it is enc
 
 ## Planned
 
-More reports, and more for budgets such as yearly budgets. Monthly budgets per category already exist, see the [roadmap](docs/ARCHITECTURE.md#roadmap).
+More reports. Monthly and yearly budgets per category already exist, see the [roadmap](docs/ARCHITECTURE.md#roadmap).
 
 ## Documentation
 

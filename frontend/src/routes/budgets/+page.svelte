@@ -3,7 +3,7 @@
 	import { getBudgets, listCategories } from '#lib/api.ts';
 	import BudgetBar from '#lib/budgets/BudgetBar.svelte';
 	import BudgetDialog from '#lib/budgets/BudgetDialog.svelte';
-	import { carried, groupBudgets, progress } from '#lib/budgets/budgets.ts';
+	import { carried, groupBudgets, progress, transactionsLink, type BudgetGroup } from '#lib/budgets/budgets.ts';
 	import { colorFor } from '#lib/colors.ts';
 	import { currentMonth, money } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
@@ -41,7 +41,10 @@
 	});
 
 	let shown = $derived(data?.month === month ? data : null);
-	let groups = $derived(shown ? groupBudgets(shown.budgets, categories) : []);
+	let monthly = $derived(shown ? groupBudgets(shown.budgets, categories, 'month') : []);
+	let yearly = $derived(shown ? groupBudgets(shown.budgets, categories, 'year') : []);
+	let hasMonthly = $derived(!!shown?.budgets.some((b) => b.period === 'month'));
+	let hasYearly = $derived(!!shown?.budgets.some((b) => b.period === 'year'));
 	let total = $derived(shown ? progress(shown.total_spent, shown.total_available) : null);
 	let overspent = $derived(shown ? shown.budgets.filter((b) => progress(b.spent, b.available).over).length : 0);
 
@@ -61,7 +64,7 @@
 	{@const state = progress(b.spent, b.available)}
 	{@const carry = carried(b)}
 	<div class="row" class:sub={!color}>
-		<a href={`/transactions?month=${month}&category_id=${b.category_id}`}>
+		<a href={transactionsLink(b, month)}>
 			<span class="title">
 				<span class="name">
 					{#if color}<span class="dot" style:background={color}></span>{/if}
@@ -81,6 +84,9 @@
 				</span>
 			{:else if b.carry_over}
 				<span class="small muted">{t('budgets.carryingOver')}</span>
+			{/if}
+			{#if b.leaves_out_yearly}
+				<span class="small muted">{t('budgets.withoutYearly')}</span>
 			{/if}
 			<BudgetBar {state} />
 			<span class="status small" class:over={state.over}>
@@ -102,6 +108,29 @@
 	</div>
 {/snippet}
 
+{#snippet list(groups: BudgetGroup[])}
+	<div class="groups">
+		{#each groups as g (g.main.id)}
+			<div class="group">
+				{#if g.own}
+					{@render row(g.own, colorFor(g.index))}
+				{:else}
+					<div class="heading">
+						<span class="dot" style:background={colorFor(g.index)}></span>
+						{g.main.name}
+					</div>
+				{/if}
+				{#each g.subs as b (b.category_id)}
+					{@render row(b, undefined)}
+				{/each}
+				{#if g.subsExceed}
+					<p class="hint small muted"><Info size={15} /> <span>{t('budgets.subsExceed')}</span></p>
+				{/if}
+			</div>
+		{/each}
+	</div>
+{/snippet}
+
 {#if shown && total}
 	{#if shown.budgets.length === 0}
 		<div class="card empty">
@@ -111,13 +140,15 @@
 			<button onclick={() => (dialog = { category: null })}><Plus size={18} /> {t('budgets.add')}</button>
 		</div>
 	{:else}
-		<section class="tiles">
-			<div class="hero">
-				<span class="label">{t(total.over ? 'budgets.overTile' : 'budgets.leftTile')}</span>
-				<strong class="big">{money(Math.abs(total.left))}</strong>
-				<span class="track" aria-hidden="true"><span style:width="{total.pct}%"></span></span>
-				<span class="label">{t('budgets.ofTotal', { spent: money(shown.total_spent), amount: money(shown.total_available) })}</span>
-			</div>
+		<section class="tiles" class:no-hero={!hasMonthly}>
+			{#if hasMonthly}
+				<div class="hero">
+					<span class="label">{t(total.over ? 'budgets.overTile' : 'budgets.leftTile')}</span>
+					<strong class="big">{money(Math.abs(total.left))}</strong>
+					<span class="track" aria-hidden="true"><span style:width="{total.pct}%"></span></span>
+					<span class="label">{t('budgets.ofTotal', { spent: money(shown.total_spent), amount: money(shown.total_available) })}</span>
+				</div>
+			{/if}
 			<div class="card tile">
 				<span class="label">{t('budgets.overspentTile')}</span>
 				<strong>{t('budgets.overspentCount', { over: overspent, count: shown.budgets.length })}</strong>
@@ -134,30 +165,21 @@
 			</div>
 		</section>
 
-		<section class="card">
-			<h2>{t('budgets.listTitle')}</h2>
-			<div class="groups">
-				{#each groups as g (g.main.id)}
-					<div class="group">
-						{#if g.own}
-							{@render row(g.own, colorFor(g.index))}
-						{:else}
-							<div class="heading">
-								<span class="dot" style:background={colorFor(g.index)}></span>
-								{g.main.name}
-							</div>
-						{/if}
-						{#each g.subs as b (b.category_id)}
-							{@render row(b, undefined)}
-						{/each}
-						{#if g.subsExceed}
-							<p class="hint small muted"><Info size={15} /> <span>{t('budgets.subsExceed')}</span></p>
-						{/if}
-					</div>
-				{/each}
-			</div>
-			<p class="small muted note">{t('budgets.sharedOnly')}</p>
-		</section>
+		{#if hasMonthly}
+			<section class="card">
+				<h2>{t('budgets.listTitle')}</h2>
+				{@render list(monthly)}
+				<p class="small muted note">{t('budgets.sharedOnly')}</p>
+			</section>
+		{/if}
+
+		{#if hasYearly}
+			<section class="card">
+				<h2>{t('budgets.yearTitle', { year: month.slice(0, 4) })}</h2>
+				{@render list(yearly)}
+				<p class="small muted note">{t('budgets.yearNote')}</p>
+			</section>
+		{/if}
 
 		<button class="secondary" onclick={() => (dialog = { category: null })}><Plus size={18} /> {t('budgets.add')}</button>
 	{/if}
@@ -240,6 +262,9 @@
 		font-size: 1.45rem;
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
+	}
+	.tiles.no-hero {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	}
 	.groups {
 		display: grid;

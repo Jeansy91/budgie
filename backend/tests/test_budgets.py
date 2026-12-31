@@ -1,4 +1,4 @@
-"""Monthly budgets per category."""
+"""Monthly and yearly budgets per category."""
 
 from datetime import date
 from decimal import Decimal
@@ -45,14 +45,20 @@ def drinks(admin) -> int:
     return find_category(admin, "Lebensmittel", "Getränke")
 
 
-def put(client, category_id: int, amount: str | None, month: str = "2026-11", carry_over: bool = False):
-    body = {"month": month, "amount": amount, "carry_over": carry_over}
+def put(client, category_id: int, amount: str | None, month: str = "2026-11", carry_over: bool = False, period="month"):
+    body = {"month": month, "period": period, "amount": amount, "carry_over": carry_over}
     return client.put(f"/api/budgets/{category_id}", json=body)
 
 
-def set_budget(client, category_id: int, amount: str | None, month: str = "2026-11", carry_over: bool = False) -> None:
-    r = put(client, category_id, amount, month, carry_over)
+def set_budget(
+    client, category_id: int, amount: str | None, month: str = "2026-11", carry_over: bool = False, period="month"
+) -> None:
+    r = put(client, category_id, amount, month, carry_over, period)
     assert r.status_code == 204, r.text
+
+
+def set_yearly(client, category_id: int, amount: str | None, month: str = "2026-11") -> None:
+    set_budget(client, category_id, amount, month, period="year")
 
 
 def report(client, month: str = "2026-11") -> dict:
@@ -95,10 +101,14 @@ def private_account(client) -> int:
     return r.json()["id"]
 
 
-def average(client, category_id: int, month: str = "2026-12") -> str | None:
-    r = client.get(f"/api/budgets/{category_id}/average", params={"month": month})
+def suggestion(client, category_id: int, month: str, period: str) -> str | None:
+    r = client.get(f"/api/budgets/{category_id}/suggestion", params={"month": month, "period": period})
     assert r.status_code == 200, r.text
-    return r.json()["average"]
+    return r.json()["amount"]
+
+
+def average(client, category_id: int, month: str = "2026-12") -> str | None:
+    return suggestion(client, category_id, month, "month")
 
 
 def categorize(client, account_id: int, category_id: int, *transactions: ParsedTransaction) -> None:
@@ -143,6 +153,10 @@ def test_invalid(admin, food):
     assert admin.put(f"/api/budgets/{food}", json={"month": "2026-11"}).status_code == 422
     assert admin.put(f"/api/budgets/{food}", json={"month": "2026-11", "amount": "10"}).status_code == 422
     assert admin.put(f"/api/budgets/{food}", json={"month": "2026-11", "carry_over": True}).status_code == 422
+    without_period = {"month": "2026-11", "amount": "10", "carry_over": False}
+    assert admin.put(f"/api/budgets/{food}", json=without_period).status_code == 422
+    assert put(admin, food, "10", period="week").status_code == 422
+    assert admin.get(f"/api/budgets/{food}/suggestion", params={"period": "week"}).status_code == 422
     assert put(admin, food, "10", "2026-13").status_code == 400
     assert admin.get("/api/budgets", params={"month": "x"}).status_code == 400
     assert admin.get("/api/budgets").status_code == 200
@@ -150,7 +164,7 @@ def test_invalid(admin, food):
     assert (r.status_code, r.json()["detail"]) == (400, "Ein Budget gibt es nur für Ausgabenkategorien")
     salary = find_category(admin, "Einnahmen", "Gehalt")
     assert put(admin, salary, "10").status_code == 400
-    assert admin.get(f"/api/budgets/{salary}/average").status_code == 400
+    assert admin.get(f"/api/budgets/{salary}/suggestion").status_code == 400
 
 
 def test_foreign_household(admin):
@@ -166,7 +180,7 @@ def test_foreign_household(admin):
         foreign = category.id
     assert put(admin, foreign, "5").status_code == 404
     assert put(admin, foreign, None).status_code == 404
-    assert admin.get(f"/api/budgets/{foreign}/average").status_code == 404
+    assert admin.get(f"/api/budgets/{foreign}/suggestion").status_code == 404
     assert report(admin)["budgets"] == []
     assert history(foreign) == [("2026-01", "10.00")]
 
@@ -203,12 +217,14 @@ def test_spending_and_totals(admin, account, food, market, drinks):
         "category_id": market,
         "name": "Supermarkt",
         "parent_id": food,
+        "period": "month",
         "amount": "80.00",
         "carry_over": False,
         "carried": "0.00",
         "available": "80.00",
         "spent": "85.00",
         "private_spent": "0.00",
+        "leaves_out_yearly": False,
     }
     assert (data["total_available"], data["total_spent"], data["unbudgeted"]) == ("110.00", "105.00", "812.00")
 
@@ -557,3 +573,256 @@ def test_delete(admin, food, market):
     assert response.status_code == 204
     with SessionLocal() as db:
         assert db.scalars(select(Budget)).all() == []
+
+
+# --- Yearly budgets --------------------------------------------------------
+
+
+def totals(client, month: str = "2026-11") -> tuple[str, str, str]:
+    data = report(client, month)
+    return data["total_available"], data["total_spent"], data["unbudgeted"]
+
+
+def periods(category_id: int) -> list[tuple[str, str, str | None, bool]]:
+    with SessionLocal() as db:
+        found = db.scalars(select(Budget).where(Budget.category_id == category_id).order_by(Budget.valid_from))
+        return [
+            (
+                b.valid_from.isoformat()[:7],
+                b.period.value,
+                None if b.amount is None else str(b.amount),
+                b.carry_over,
+            )
+            for b in found
+        ]
+
+
+def test_yearly_counts_since_january(admin, account, market):
+    categorize(
+        admin,
+        account,
+        market,
+        on("Vorjahr", "-999.00", 2025, 12),
+        on("Januar", "-100.00", 2026, 1),
+        on("Juli", "-40.00", 2026, 7),
+        on("Gutschrift", "15.00", 2026, 8),
+        on("Dezember", "-7.00", 2026, 12),
+        on("Neu", "-3.00", 2027, 1),
+    )
+    # Starting late in the year still counts from January
+    set_yearly(admin, market, "600", "2026-07")
+    assert market not in rows(admin, "2026-06")
+    row = rows(admin, "2026-07")[market]
+    assert (row["period"], row["amount"], row["available"], row["spent"]) == ("year", "600.00", "600.00", "140.00")
+    assert (row["carried"], row["carry_over"]) == ("0.00", False)
+    assert rows(admin, "2026-08")[market]["spent"] == "125.00"
+    assert rows(admin, "2026-12")[market]["spent"] == "132.00"
+    # A new year starts at zero
+    assert rows(admin, "2027-01")[market]["spent"] == "3.00"
+    assert rows(admin, "2028-01")[market]["spent"] == "0.00"
+    # Yearly budgets are not part of the totals, but cover the spending of the month
+    assert totals(admin, "2026-07") == ("0.00", "0.00", "0.00")
+
+
+def test_yearly_has_no_carry_over(admin, market):
+    set_budget(admin, market, "100", "2026-03", carry_over=True)
+    set_budget(admin, market, "600", "2026-05", carry_over=True, period="year")
+    set_budget(admin, market, "100", "2026-07", carry_over=True)
+    assert periods(market) == [
+        ("2026-03", "month", "100.00", True),
+        ("2026-05", "year", "600.00", False),
+        ("2026-07", "month", "100.00", True),
+    ]
+    # The yearly entry breaks the run
+    assert figures(admin, market, "2026-07") == ("0.00", "100.00")
+    assert figures(admin, market, "2026-09") == ("200.00", "300.00")
+    assert figures(admin, market, "2026-04") == ("100.00", "200.00")
+
+
+def test_switching_period_in_mid_year(admin, account, market):
+    categorize(admin, account, market, on("Februar", "-50.00", 2026, 2), on("Juni", "-20.00", 2026, 6))
+    set_budget(admin, market, "100", "2026-01")
+    set_yearly(admin, market, "900", "2026-06")
+
+    def seen(month: str) -> tuple[str, str, str]:
+        row = rows(admin, month)[market]
+        return row["period"], row["amount"], row["spent"]
+
+    assert seen("2026-02") == ("month", "100.00", "50.00")
+    assert seen("2026-06") == ("year", "900.00", "70.00")
+    set_budget(admin, market, "80", "2026-09")
+    assert seen("2026-02") == ("month", "100.00", "50.00")
+    assert seen("2026-08") == ("year", "900.00", "70.00")
+    assert seen("2026-09") == ("month", "80.00", "0.00")
+    # Changing the period of an earlier month replaces the later entries
+    set_budget(admin, market, "90", "2026-06")
+    assert seen("2026-06") == ("month", "90.00", "20.00")
+    assert [e[:2] for e in periods(market)] == [("2026-01", "month"), ("2026-06", "month")]
+    set_yearly(admin, market, None, "2026-07")
+    assert market not in rows(admin, "2026-07")
+
+
+def test_yearly_subcategory_is_left_out_of_the_monthly_main_budget(admin, account, food, market, drinks):
+    set_budget(admin, food, "300")
+    set_budget(admin, drinks, "40")
+    set_yearly(admin, market, "1200")
+    row = rows(admin)[food]
+    assert (row["spent"], row["leaves_out_yearly"]) == ("0.00", False)
+    categorize(admin, account, food, on("Wochenmarkt", "-5.00", 2026, 11))
+    categorize(admin, account, drinks, on("Getraenke", "-20.00", 2026, 11))
+    categorize(admin, account, market, on("Jahresvorrat", "-700.00", 2026, 11), on("Januar", "-10.00", 2026, 1))
+    categorize(admin, private_account(admin), market, on("Privat", "-8.00", 2026, 11))
+
+    found = rows(admin)
+    assert (found[food]["spent"], found[food]["private_spent"]) == ("25.00", "0.00")
+    assert found[food]["leaves_out_yearly"] is True
+    assert (found[market]["spent"], found[market]["private_spent"]) == ("710.00", "8.00")
+    assert found[drinks]["leaves_out_yearly"] is False
+    assert totals(admin) == ("300.00", "25.00", "0.00")
+    # Earlier months, before the yearly budget, count the subcategory as before
+    set_budget(admin, food, "300", "2026-01")
+    set_yearly(admin, market, "1200")
+    assert rows(admin, "2026-01")[food]["spent"] == "10.00"
+
+
+def test_yearly_main_covers_all_subcategories(admin, account, food, market, drinks):
+    set_yearly(admin, food, "5000")
+    set_budget(admin, market, "100")
+    set_yearly(admin, drinks, "200")
+    categorize(admin, account, food, on("Wochenmarkt", "-5.00", 2026, 11))
+    categorize(admin, account, market, on("REWE", "-60.00", 2026, 11), on("Januar", "-10.00", 2026, 1))
+    categorize(admin, account, drinks, on("Getraenke", "-20.00", 2026, 3))
+    found = rows(admin)
+    assert (found[food]["spent"], found[food]["leaves_out_yearly"]) == ("95.00", False)
+    assert (found[market]["spent"], found[drinks]["spent"]) == ("60.00", "20.00")
+    # Monthly subcategory budgets are added up in the totals, the yearly main one is not
+    assert totals(admin) == ("100.00", "60.00", "0.00")
+
+
+def test_carry_over_leaves_out_months_with_a_yearly_subcategory(admin, account, food, market):
+    categorize(
+        admin,
+        account,
+        market,
+        on("August", "-10.00", 2026, 8),
+        on("September", "-500.00", 2026, 9),
+        on("Oktober", "-600.00", 2026, 10),
+        on("November", "-30.00", 2026, 11),
+    )
+    set_budget(admin, food, "100", "2026-08", carry_over=True)
+    set_yearly(admin, market, "2000", "2026-09")
+    set_budget(admin, market, "50", "2026-11")
+    # August and November count, September and October had a yearly budget
+    assert figures(admin, food, "2026-09") == ("90.00", "190.00")
+    assert figures(admin, food, "2026-11") == ("290.00", "390.00")
+    assert figures(admin, food, "2026-12") == ("360.00", "460.00")
+
+
+def test_unbudgeted_with_mixed_budgets(admin, account, food, market, drinks):
+    housing = find_category(admin, "Wohnen")
+    leisure = find_category(admin, "Freizeit")
+    categorize(admin, account, food, on("Wochenmarkt", "-1.00", 2026, 11))
+    categorize(admin, account, market, on("REWE", "-2.00", 2026, 11))
+    categorize(admin, account, drinks, on("Getraenke", "-4.00", 2026, 11))
+    categorize(admin, account, housing, on("Vermieter", "-8.00", 2026, 11))
+    categorize(admin, account, leisure, on("Kino", "-16.00", 2026, 11))
+    store(account, on("Unbekannt", "-32.00", 2026, 11))
+    assert totals(admin)[2] == "63.00"
+    set_yearly(admin, market, "100")
+    assert totals(admin)[2] == "61.00"
+    set_budget(admin, drinks, "100")
+    assert totals(admin)[2] == "57.00"
+    set_yearly(admin, housing, "100")
+    assert totals(admin)[2] == "49.00"
+    # The main category covers everything below it, without counting anything twice
+    set_budget(admin, food, "100")
+    assert totals(admin) == ("100.00", "5.00", "48.00")
+    set_yearly(admin, food, "100")
+    assert totals(admin) == ("100.00", "4.00", "48.00")
+
+
+def test_yearly_private_accounts(admin, account, market):
+    private = private_account(admin)
+    set_yearly(admin, market, "500")
+    categorize(admin, account, market, on("REWE", "-40.00", 2026, 2))
+    categorize(
+        admin,
+        private,
+        market,
+        on("Privat Maerz", "-25.00", 2026, 3),
+        on("Privat Vorjahr", "-600.00", 2025, 11),
+        on("Privat spaeter", "-9.00", 2026, 12),
+    )
+    row = rows(admin)[market]
+    assert (row["spent"], row["private_spent"]) == ("40.00", "25.00")
+    r = admin.post("/api/users", json={"username": "kim", "display_name": "Kim", "password": "geheim123"})
+    assert r.status_code == 201, r.text
+    kim = TestClient(app)
+    assert kim.post("/api/auth/login", json={"username": "kim", "password": "geheim123"}).status_code == 200
+    row = rows(kim)[market]
+    assert (row["spent"], row["private_spent"]) == ("40.00", "0.00")
+
+
+def test_merge_periods(admin, market, drinks):
+    set_yearly(admin, market, "600", "2026-01")
+    set_budget(admin, market, "10", "2026-05")
+    set_budget(admin, market, None, "2026-07")
+    set_budget(admin, drinks, "20", "2026-02", carry_over=True)
+    set_yearly(admin, drinks, "100", "2026-09")
+    assert merge(admin, drinks, market).status_code == 200
+    assert periods(market) == [
+        ("2026-01", "year", "600.00", False),
+        # Different periods: the target applies unchanged
+        ("2026-02", "year", "600.00", False),
+        # Same period: added up, with the carry-over of the target
+        ("2026-05", "month", "30.00", False),
+        # Only one has a budget
+        ("2026-07", "month", "20.00", True),
+        ("2026-09", "year", "100.00", False),
+    ]
+
+
+def test_merge_yearly(admin, market, drinks):
+    set_yearly(admin, market, "600")
+    set_yearly(admin, drinks, "100")
+    assert merge(admin, drinks, market).status_code == 200
+    assert periods(market) == [("2026-11", "year", "700.00", False)]
+
+
+def test_yearly_suggestion(admin, account, food, market, drinks):
+    assert suggestion(admin, market, "2026-12", "year") is None
+    categorize(
+        admin,
+        account,
+        market,
+        on("Zu alt", "-999.00", 2025, 11),
+        on("Dezember", "-100.00", 2025, 12),
+        on("November", "-50.00", 2026, 11),
+        on("Laufend", "-77.00", 2026, 12),
+    )
+    categorize(admin, account, drinks, on("Getraenke", "-5.00", 2026, 6))
+    assert suggestion(admin, market, "2026-12", "year") == "150.00"
+    assert suggestion(admin, food, "2026-12", "year") == "155.00"
+    # A yearly budget covers every subcategory, so none is left out of its suggestion
+    set_yearly(admin, market, "600")
+    assert suggestion(admin, food, "2026-12", "year") == "155.00"
+    # Only full months before the current one count, also for a later month
+    assert suggestion(admin, market, "2030-01", "year") == suggestion(admin, market, "2027-01", "year")
+
+
+def test_yearly_suggestion_needs_twelve_months(admin, account, market):
+    categorize(admin, account, market, on("Januar", "-120.00", 2026, 1))
+    assert suggestion(admin, market, "2026-12", "year") is None
+    categorize(admin, account, market, on("Dezember", "-30.00", 2025, 12))
+    assert suggestion(admin, market, "2026-12", "year") == "150.00"
+
+
+def test_average_leaves_out_yearly_subcategories(admin, account, food, market, drinks):
+    categorize(admin, account, market, on("September", "-600.00", 2026, 9))
+    categorize(admin, account, drinks, on("Getraenke", "-30.00", 2026, 9))
+    assert average(admin, food) == "210.00"
+    set_yearly(admin, market, "600", "2026-12")
+    assert average(admin, food) == "10.00"
+    # Not yearly yet in November (September and October average)
+    assert average(admin, food, "2026-11") == "315.00"
+    assert average(admin, market) == "200.00"

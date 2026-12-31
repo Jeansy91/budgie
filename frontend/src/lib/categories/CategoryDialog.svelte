@@ -9,7 +9,7 @@
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import Modal from '#lib/ui/Modal.svelte';
 	import Select from '#lib/ui/Select.svelte';
-	import type { Category } from '#lib/types.ts';
+	import type { BudgetPeriod, Category } from '#lib/types.ts';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 
 	let {
@@ -23,8 +23,8 @@
 		action: 'move' | 'merge';
 		source: Category;
 		categories: Category[];
-		/** Categories with a budget */
-		budgeted: ReadonlySet<number>;
+		/** Categories with a budget and its period */
+		budgeted: ReadonlyMap<number, BudgetPeriod>;
 		onclose: () => void;
 		/** Called after a successful change with the category that now holds the content */
 		ondone: (id: number) => void | Promise<void>;
@@ -113,7 +113,13 @@
 				</p>
 			{/if}
 		{/if}
-		{#if budget?.combined}<p>{t('categories.budgetAdded')}</p>{/if}
+		{#if budget?.combined && budget.targetApplies}
+			<p>{t('categories.budgetMixed')}</p>
+		{:else if budget?.combined}
+			<p>{t('categories.budgetAdded')}</p>
+		{:else if budget?.targetApplies}
+			<p>{t('categories.budgetTargetApplies')}</p>
+		{/if}
 		{#if budget?.ignored}<p>{t('categories.budgetIgnored')}</p>{/if}
 		{#if kinds}
 			<p class="muted">
