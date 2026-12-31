@@ -353,6 +353,7 @@ def test_merge_main_categories(admin, food, market, drinks):
 def test_delete(admin, food, market):
     set_budget(admin, food, "600")
     set_budget(admin, market, "500")
-    assert admin.delete(f"/api/categories/{food}").status_code == 204
+    response = admin.delete(f"/api/categories/{food}")
+    assert response.status_code == 204
     with SessionLocal() as db:
         assert db.scalars(select(Budget)).all() == []
