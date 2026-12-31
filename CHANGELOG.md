@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- A website with an admin guide and a user guide in English and German, built from `docs/`. It covers installation without Traefik, backup and restore, and resetting a forgotten password, none of which was documented before.
+- A website and a GitHub wiki with an admin guide and a user guide in English and German, both built from `docs/`. It covers installation without Traefik, backup and restore, and resetting a forgotten password, none of which was documented before.
 
 ## [0.5.0] - 2026-12-26
 

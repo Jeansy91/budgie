@@ -38,13 +38,15 @@ docker run -d --name budgie-dev-db -p 5432:5432 \
 
 ### Website and guides
 
-The website is built from the Markdown in `docs/`: `docs/admin` and `docs/user` in English, the same files under `docs/de` in German. A change to a guide goes into both languages. Node.js 22 is enough:
+The website is built from the Markdown in `docs/`: `docs/admin` and `docs/user` in English, the same files under `docs/de` in German. A change to a guide goes into both languages. The GitHub wiki is generated from `docs/` too and overwritten on every sync, so do not edit it by hand. Node.js 22 is enough:
 
 ```bash
 cd website
 npm ci
 npm run dev
 npm run build                           # also checks links, anchors and images
+cd ..
+node scripts/wiki-sync/build.mjs /tmp/wiki      # from the repository root
 ```
 
 ## Guidelines

@@ -26,6 +26,7 @@ export const collections = {
             'footer.github',
             'footer.releases',
             'footer.changelog',
+            'footer.wiki',
             'footer.community',
             'footer.issues',
             'footer.contributing',
