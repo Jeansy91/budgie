@@ -131,7 +131,7 @@ No cloud, no telemetry. Even the optional language model runs on your own hardwa
 | **Files** | [CSV exports](docs/user/csv-import.md) of eight banks are recognized, any other is mapped once |
 | **Categories** | 14 main categories to start with, all of them editable, and one page that collects what needs you |
 | **Language&nbsp;model** | [Optional](docs/admin/language-model.md), through Ollama, on a CPU or a GPU |
-| **Reports** | [The history of a category](docs/user/reports.md) over twelve months, with the year before and the budget |
+| **Reports** | [The history of a category](docs/user/reports.md) over twelve months, with the year before and the budget, and a year by category and month |
 | **Receipts** | [PDF or photo](docs/user/receipts.md), read on your server and split by category |
 | **Logos** | Known companies come with their logo, and you can add your own |
 | **Transfers** | Money moved between your own accounts is not counted |
@@ -299,7 +299,7 @@ Your PIN is not stored unless you turn on automatic fetching, and then it is enc
 
 ## Planned
 
-More reports. Monthly and yearly budgets per category and the history of a category over twelve months already exist, see the [roadmap](docs/ARCHITECTURE.md#roadmap).
+More reports. Monthly and yearly budgets per category, the history of a category over twelve months and the yearly overview already exist, see the [roadmap](docs/ARCHITECTURE.md#roadmap).
 
 ## Documentation
 

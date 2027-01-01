@@ -1,4 +1,6 @@
 /** Pure helpers for the reports page: chart maths, comparison and links. */
+import { money, percent } from '#lib/format.ts';
+import { t } from '#lib/i18n/index.svelte.ts';
 import type { Category, CategoryReportMonth, Overview } from '#lib/types.ts';
 
 const cents = (value: string | number) => Math.round(Number(value) * 100);
@@ -66,6 +68,14 @@ export function change(current: string | number, previous: string | number): Cha
 		difference: difference / 100,
 		ratio: before > 0 ? difference / before : null
 	};
+}
+
+/** "12 € more than a year before (+3 %)", in the language of the UI. */
+export function changeSentence({ direction, difference, ratio }: Change): string {
+	if (direction === 'same') return t('reports.same');
+	const params = { amount: money(difference), percent: percent(ratio) };
+	if (ratio === null) return t(direction === 'more' ? 'reports.more' : 'reports.less', params);
+	return t(direction === 'more' ? 'reports.morePercent' : 'reports.lessPercent', params);
 }
 
 /** Share of a positive total, 0 to 1. */

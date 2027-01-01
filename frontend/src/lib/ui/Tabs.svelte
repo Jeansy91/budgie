@@ -1,6 +1,6 @@
 <!--
 	Sub navigation of an area: links in a segmented bar. The entry whose path is the
-	current one is active (a query string does not matter). The bar scrolls within itself when the labels do not fit.
+	current one is active (a query string does not matter), unless an entry says so itself. The bar scrolls within itself when the labels do not fit.
 -->
 <script lang="ts">
 	import { page } from '$app/state';
@@ -8,18 +8,23 @@
 
 	let {
 		label,
-		items
+		items,
+		small = false
 	}: {
 		/** Accessible name of the navigation */
 		label: string;
-		items: { href: string; label: string; count?: number }[];
+		/** `active` marks an entry as current also on pages below its path */
+		items: { href: string; label: string; count?: number; active?: boolean }[];
+		/** A smaller bar for the views within a tab */
+		small?: boolean;
 	} = $props();
 </script>
 
-<nav class="tabs" aria-label={label}>
+<nav class="tabs" class:small aria-label={label}>
 	{#each items as item (item.href)}
-		{@const active = page.url.pathname === item.href.split('?')[0]}
-		<a href={item.href} class:active aria-current={active ? 'page' : undefined}>
+		{@const here = page.url.pathname === item.href.split('?')[0]}
+		{@const active = item.active ?? here}
+		<a href={item.href} class:active aria-current={here ? 'page' : active ? 'true' : undefined}>
 			{item.label}
 			{#if item.count}<span class="count">{item.count.toLocaleString(intlLocale())}</span>{/if}
 		</a>
@@ -78,6 +83,14 @@
 		line-height: 1.4;
 		text-align: center;
 		font-variant-numeric: tabular-nums;
+	}
+	.small {
+		margin-top: -0.75rem;
+		padding: 0.2rem;
+	}
+	.small a {
+		min-height: 2.1rem;
+		font-size: 0.85rem;
 	}
 	@media (max-width: 480px) {
 		a {

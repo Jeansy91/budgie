@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import ColumnElement, case, func, literal_column, select
 from sqlalchemy.orm import Session, aliased
@@ -27,6 +27,25 @@ _split_join = TransactionSplit.transaction_id == Transaction.id
 _is_share = TransactionSplit.id.is_not(None)
 _line_category = case((_is_share, TransactionSplit.category_id), else_=Transaction.category_id)
 _line_amount = func.coalesce(TransactionSplit.amount, Transaction.amount)
+
+
+def add_months(month: date, delta: int) -> date:
+    """The first day of the month `delta` months after that of `month`."""
+    index = month.year * 12 + month.month - 1 + delta
+    return date(index // 12, index % 12 + 1, 1)
+
+
+def first_data_month(db: Session, visible: Sequence[ColumnElement[bool]]) -> date | None:
+    """Budget month of the first transaction. Earlier months have no data, which is not the same as zero."""
+    first = db.scalar(select(func.min(Transaction.budget_date)).where(*visible))
+    return None if first is None else first.replace(day=1)
+
+
+def monthly_average(amounts: Sequence[Decimal]) -> Decimal | None:
+    """Average of monthly amounts, rounded to cents. None without any."""
+    if not amounts:
+        return None
+    return (sum(amounts, ZERO) / len(amounts)).quantize(Decimal("0.01"), ROUND_HALF_UP)
 
 
 @dataclass
@@ -142,6 +161,29 @@ def totals_by_month(
         .group_by(month_col, _line_category)
     ).all()
     return {(date.fromisoformat(f"{month}-01"), category_id): amount for month, category_id, amount in rows}
+
+
+def totals_by_month_and_sign(
+    db: Session, visible: Sequence[ColumnElement[bool]], start: date, end: date
+) -> list[tuple[date, int | None, bool, Decimal]]:
+    """Like `totals_by_month`, with the lines above zero summed apart from the others.
+
+    Gives (first day of the month, category, above zero, signed sum). `history` counts uncategorized lines by
+    the sign of each single one, which a net sum cannot tell.
+    """
+    month_col = func.to_char(Transaction.budget_date, "YYYY-MM")
+    positive_col = _line_amount > literal_column("0")
+    rows = db.execute(
+        select(month_col, _line_category, positive_col, func.sum(_line_amount))
+        .select_from(Transaction)
+        .outerjoin(TransactionSplit, _split_join)
+        .where(*visible, Transaction.budget_date >= start, Transaction.budget_date < end)
+        .group_by(month_col, _line_category, positive_col)
+    ).all()
+    return [
+        (date.fromisoformat(f"{month}-01"), category_id, positive, amount)
+        for month, category_id, positive, amount in rows
+    ]
 
 
 def payee_totals(

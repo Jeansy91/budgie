@@ -1,8 +1,10 @@
 # Reports
 
-Under **Overview › Reports** you see how one category developed over twelve months. The month at the top works as in the [monthly overview](overview.md): it is the last month shown. If you have several accounts, you can look at one of them on its own.
+Under **Overview › Reports** there are two views: **History** shows how one category developed over twelve months, **Year** shows all categories month by month for a calendar year. The month you chose stays when you switch between them. If you have several accounts, you can look at one of them on its own.
 
 ## History of a category
+
+The month at the top works as in the [monthly overview](overview.md): it is the last month shown.
 
 Pick an expense or income category. A main category includes its subcategories. At first you see the largest expense category of the month. The choice stays when you change the month.
 
@@ -32,3 +34,19 @@ A budget counts shared accounts only, and a subcategory with a yearly budget doe
 ## Largest payees
 
 Below the chart are the five largest payees of the twelve months, for income the largest payers, each with its share of all of them. Choose one to search its transactions in this category. That search covers all months, so it may list more than the chart counts.
+
+## Year
+
+The year view shows the year of the chosen month. The arrows at the top move by a year, **Today** goes back to the current month.
+
+At the top are income, expenses and net for the year, each with the average per month over the finished months with data.
+
+The table lists your expense and income categories, the largest first, with a column for each month, the total and the change against the year before. Open a main category to see its subcategories. Its own figures include them and what is booked on the main category itself. Transactions without a category have a row of their own: money coming in counts as income, money going out as expenses. The last row is the net of each month.
+
+Month cells show whole euros; point at one to see the exact amount. Choose it to get to its transactions. There is no such link for transactions without a category. Choose the name of a category to see its history. The stronger the colour of a cell, the larger its amount compared with the other months of the same row. A dash means that there is nothing, or no data.
+
+Figures count as in the monthly overview: by budget month, with each part of a split transaction in its own category, refunds reducing spending and transfers between your accounts left out.
+
+### Comparison with the year before
+
+Only finished months that have data in both years are compared, so a running year is not measured against a whole one. Below the three figures you can read which months that are. The change in the table covers the same months, so it does not match the difference between the two yearly totals.

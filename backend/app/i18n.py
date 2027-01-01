@@ -72,6 +72,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "de": "Für Umbuchungskategorien gibt es keine Auswertung",
         "en": "There is no report for transfer categories",
     },
+    "reports.bad_year": {
+        "de": "Ungültiges Jahr",
+        "en": "Invalid year",
+    },
     "budgets.expense_only": {
         "de": "Ein Budget gibt es nur für Ausgabenkategorien",
         "en": "Only expense categories can have a budget",

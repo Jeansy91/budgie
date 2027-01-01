@@ -8,7 +8,8 @@
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import OverviewHead from '#lib/overview/OverviewHead.svelte';
 	import HistoryChart from '#lib/reports/HistoryChart.svelte';
-	import { change, defaultCategory, findCategory, hasValues, share, transactionsLink } from '#lib/reports/reports.ts';
+	import ReportViews from '#lib/reports/ReportViews.svelte';
+	import { change, changeSentence, defaultCategory, findCategory, hasValues, share, transactionsLink } from '#lib/reports/reports.ts';
 	import type { Account, Category, CategoryReport, Overview } from '#lib/types.ts';
 	import { Select, type SelectOption } from '#lib/ui/index.ts';
 
@@ -89,13 +90,7 @@
 	let running = $derived(report?.months.find((m) => m.running));
 	let comparison = $derived(report?.comparison);
 	let difference = $derived(comparison ? change(comparison.current, comparison.previous) : null);
-	let differenceText = $derived.by(() => {
-		if (!difference) return '';
-		if (difference.direction === 'same') return t('reports.same');
-		const params = { amount: money(difference.difference), percent: percent(difference.ratio) };
-		if (difference.ratio === null) return t(difference.direction === 'more' ? 'reports.more' : 'reports.less', params);
-		return t(difference.direction === 'more' ? 'reports.morePercent' : 'reports.lessPercent', params);
-	});
+	let differenceText = $derived(difference ? changeSentence(difference) : '');
 	let withPrevious = $derived(!!report && hasValues(report.months, 'previous'));
 	let withBudget = $derived(!!report && hasValues(report.months, 'budget'));
 	let negative = $derived(!!report?.months.some((m) => Number(m.amount) < 0));
@@ -112,6 +107,7 @@
 		{/if}
 	{/snippet}
 </OverviewHead>
+<ReportViews {month} />
 
 {#if error}<div class="error">{error}</div>{/if}
 

@@ -5,6 +5,7 @@ import type {
 	BankConnection,
 	BudgetOverview,
 	CategoryReport,
+	YearReport,
 	BudgetPeriod,
 	BudgetSettings,
 	Category,
@@ -250,6 +251,9 @@ export const deletePayeeLogo = (id: number) => api<void>(`/payee-logos/${id}`, {
 
 export const getCategoryReport = (categoryId: number, month: string, accountId: string) =>
 	api<CategoryReport>(`/reports/category/${categoryId}`, { params: { month, account_id: accountId } });
+
+export const getYearReport = (year: number, accountId: string) =>
+	api<YearReport>('/reports/year', { params: { year, account_id: accountId } });
 
 // --- Budgets ---------------------------------------------------------------
 
