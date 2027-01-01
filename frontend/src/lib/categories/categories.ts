@@ -70,10 +70,10 @@ export function kindChange(source: Category, target: Category): { from: Kind; to
  */
 export function categoryOptions(
 	tree: Category[],
-	{ mains = false, mainHint, kind }: { mains?: boolean; mainHint?: string; kind?: Kind } = {}
+	{ mains = false, mainHint, kind, exclude }: { mains?: boolean; mainHint?: string; kind?: Kind; exclude?: Kind } = {}
 ): SelectOption<number>[] {
 	return tree.flatMap<SelectOption<number>>((main, i) => {
-		if (kind && main.kind !== kind) return [];
+		if ((kind && main.kind !== kind) || main.kind === exclude) return [];
 		const color = colorFor(i);
 		if (!mains) return main.children.map((sub) => ({ value: sub.id, label: sub.name, group: main.name, color }));
 		return [

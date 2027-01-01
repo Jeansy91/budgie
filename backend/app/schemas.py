@@ -455,6 +455,50 @@ class OverviewOut(BaseModel):
 # --- Budgets --------------------------------------------------------------
 
 
+class ReportMonth(BaseModel):
+    month: str
+    # Spent (expenses) or received (income), negative when refunds outweigh. None: no data.
+    amount: Decimal | None
+    # The amount of the same month a year earlier
+    previous: Decimal | None
+    # Monthly budget valid then, without carry-over
+    budget: Decimal | None
+    # The month is not over yet
+    running: bool
+
+
+class ReportComparison(BaseModel):
+    """Totals of the months that are over and have data in both years."""
+
+    current: Decimal
+    previous: Decimal
+    months: int
+
+
+class ReportPayee(BaseModel):
+    # As delivered by the bank, may be empty
+    name: str
+    amount: Decimal
+    count: int
+
+
+class CategoryReportOut(BaseModel):
+    category_id: int
+    month: str
+    months: list[ReportMonth]
+    # Transactions of the category in the shown months
+    count: int
+    # Over the months that are over and have data
+    average: Decimal | None
+    comparison: ReportComparison | None
+    # Spending in a month with a budget does not fully count against it
+    budget_partial: bool
+    # The largest payees of the shown months
+    payees: list[ReportPayee]
+    # Sum over all payees with a positive amount
+    payee_total: Decimal
+
+
 class BudgetIn(BaseModel):
     # YYYY-MM, the first month the amount applies to
     month: str

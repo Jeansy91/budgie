@@ -68,6 +68,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "de": "Zusammenlegen geht nur auf derselben Ebene: Haupt- oder Unterkategorien",
         "en": "Only categories on the same level can be merged: two main categories or two subcategories",
     },
+    "reports.no_transfers": {
+        "de": "Für Umbuchungskategorien gibt es keine Auswertung",
+        "en": "There is no report for transfer categories",
+    },
     "budgets.expense_only": {
         "de": "Ein Budget gibt es nur für Ausgabenkategorien",
         "en": "Only expense categories can have a budget",

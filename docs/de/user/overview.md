@@ -20,6 +20,8 @@ Eine [aufgeteilte](receipts.md) Buchung zählt mit jedem Teil in dessen Kategori
 
 Hat eine Hauptkategorie ein [Budget](budgets.md), zeigt ein kleiner Balken, wie viel davon noch übrig ist. Alle Budgets stehen im Tab **Budgets** neben **Monat**.
 
+Der dritte Tab, [**Auswertungen**](reports.md), zeigt, wie sich eine Kategorie über zwölf Monate entwickelt hat.
+
 ## Was nicht mitzählt
 
 Umbuchungen zwischen deinen eigenen Konten sind weder Einnahme noch Ausgabe. Budgie zeigt ihre Summe unter den Einnahmen, mit dem Hinweis „nicht mitgezählt“.

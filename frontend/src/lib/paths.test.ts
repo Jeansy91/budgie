@@ -17,9 +17,10 @@ describe('isUnder', () => {
 });
 
 describe('isNavActive', () => {
-	it('keeps the overview entry active on the budgets tab', () => {
+	it('keeps the overview entry active on its other tabs', () => {
 		expect(isNavActive('/', '/')).toBe(true);
 		expect(isNavActive('/budgets', '/')).toBe(true);
+		expect(isNavActive('/reports', '/')).toBe(true);
 		expect(isNavActive('/transactions', '/')).toBe(false);
 		expect(isNavActive('/budgets', '/categories')).toBe(false);
 	});

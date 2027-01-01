@@ -462,6 +462,27 @@ export interface Budget {
 	leaves_out_yearly: boolean;
 }
 
+export interface CategoryReportMonth {
+	month: string;
+	/** Spent or received, null without data */
+	amount: string | null;
+	previous: string | null;
+	budget: string | null;
+	running: boolean;
+}
+
+export interface CategoryReport {
+	category_id: number;
+	month: string;
+	months: CategoryReportMonth[];
+	count: number;
+	average: string | null;
+	comparison: { current: string; previous: string; months: number } | null;
+	budget_partial: boolean;
+	payees: { name: string; amount: string; count: number }[];
+	payee_total: string;
+}
+
 export interface BudgetOverview {
 	month: string;
 	budgets: Budget[];

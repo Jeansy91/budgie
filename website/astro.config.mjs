@@ -47,6 +47,7 @@ const user = [
   'getting-started',
   'overview',
   'budgets',
+  'reports',
   'transactions',
   'categorization',
   'bank-sync',

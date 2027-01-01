@@ -4,6 +4,7 @@ import type {
 	Account,
 	BankConnection,
 	BudgetOverview,
+	CategoryReport,
 	BudgetPeriod,
 	BudgetSettings,
 	Category,
@@ -244,6 +245,11 @@ export function savePayeeLogo(pattern: string, file: Blob, sourceHost: string | 
 }
 
 export const deletePayeeLogo = (id: number) => api<void>(`/payee-logos/${id}`, { method: 'DELETE' });
+
+// --- Reports ---------------------------------------------------------------
+
+export const getCategoryReport = (categoryId: number, month: string, accountId: string) =>
+	api<CategoryReport>(`/reports/category/${categoryId}`, { params: { month, account_id: accountId } });
 
 // --- Budgets ---------------------------------------------------------------
 

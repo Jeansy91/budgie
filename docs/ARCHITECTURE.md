@@ -62,7 +62,7 @@ Overview: monthly totals per category, history, budget month
 Backend (`backend/app`):
 
 - `routers/` hold the HTTP endpoints: parameters, access checks, HTTP errors and responses. Shared dependencies are in `deps.py`, request and response models in `schemas.py`.
-- The domain logic lives in modules next to them (`rules.py`, `splits.py`, `transfers.py`, `categories.py`, `budget_month.py`, `budgets.py`, ...) and in the packages `importers/`, `fints/`, `ai/`, `merchants/`, `receipts/` and `logos/`.
+- The domain logic lives in modules next to them (`rules.py`, `splits.py`, `transfers.py`, `categories.py`, `budget_month.py`, `budgets.py`, `category_report.py`, ...) and in the packages `importers/`, `fints/`, `ai/`, `merchants/`, `receipts/` and `logos/`.
 - `assignment.py` is where the category fields of a transaction (assignment and suggestion) are set.
 - `ai/service.py` has the follow-up work of categorizing, such as `categorize_with_follow_up` and `retrain_after_commit`, which starts retraining and the language model only after the commit.
 - `reports.py` computes the figures of the monthly overview, `transaction_query.py` the filters and sums of the transaction list, and `serializers.py` builds responses that several routers return.
@@ -119,6 +119,12 @@ A monthly entry also holds `carry_over`, off by default. The carried amount is n
 The totals cover monthly budgets only: a main category with a monthly budget counts once, otherwise its monthly subcategory budgets are added up. Without budget is the spending of the month that no budget covers, monthly or yearly; a budget of a main category covers everything below it. The suggested amount (`/budgets/{id}/suggestion`) is the average of the last six full months for a monthly budget, for a main category without the subcategories that have a yearly budget, and the sum of the last twelve full months for a yearly one, if there is that much data.
 
 Only expense categories have budgets; entries of a category that becomes income or transfer are kept and ignored. Moving a category keeps its budget and deleting cascades. Merging combines the two histories month by month: amounts of the same period are added up (with the carry-over flag of the target), for different periods the entry of the target applies, and a month with only one budget keeps that one. An ignored budget is not added to an expense category.
+
+## Reports
+
+The history of a category (`app/category_report.py`, `GET /reports/category/{id}`) returns the twelve budget months up to the chosen one. Nothing is stored: the figures come from `reports.totals_by_month` over the accounts the user sees, so they count like the overview. A month before the first transaction on the counted accounts has no amount, neither as shown month nor as the month a year earlier. Average and comparison use finished months only, the comparison only those with data in both years. The largest payees are grouped by the name as delivered by the bank, ignoring case and surrounding whitespace.
+
+The budget line is the monthly amount valid in each month, without carry-over, and is left out for a single account. A flag says when the bars are not fully comparable with it: spending on private accounts, or in a subcategory with a yearly budget, in a month with a line.
 
 ## Users and accounts
 
@@ -254,6 +260,6 @@ The UI is available in German (default) and English.
 - [x] **MVP 1:** data model, login, CSV import, categories, rules, monthly overview
 - [x] **MVP 2:** FinTS sync with TAN flow (manual, with PIN entry)
 - [x] **Phase 3:** classifier, review list, automatic retraining, optional Ollama fallback, budget month
-- [ ] **Phase 4:** budgets, reports (monthly and yearly budgets per category exist)
+- [ ] **Phase 4:** budgets, reports (monthly and yearly budgets per category and the history of a category exist)
 - [x] Documented backup strategy for the database
 - [x] Scheduled sync (opt-in per connection; the PIN is then stored encrypted)
