@@ -20,6 +20,8 @@ A [split](receipts.md) transaction counts with each part in its own category.
 
 If a main category has a [budget](budgets.md), a small bar shows how much of it is left. The tab **Budgets** next to **Month** shows them all.
 
+The third tab, [**Reports**](reports.md), shows how a category developed over twelve months.
+
 ## What is not counted
 
 Transfers between your own accounts are neither income nor expense. Budgie shows their sum below the income, marked as not counted.

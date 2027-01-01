@@ -144,6 +144,28 @@ def totals_by_month(
     return {(date.fromisoformat(f"{month}-01"), category_id): amount for month, category_id, amount in rows}
 
 
+def payee_totals(
+    db: Session, visible: Sequence[ColumnElement[bool]], category_ids: set[int], start: date, end: date
+) -> list[tuple[str, Decimal, int]]:
+    """Signed sum and number of transactions per payee, as delivered by the bank, over the lines in `category_ids`.
+
+    Counts the same lines as `month_report` from `start` up to, but excluding, `end`.
+    """
+    rows = db.execute(
+        select(Transaction.payee, func.sum(_line_amount), func.count(Transaction.id.distinct()))
+        .select_from(Transaction)
+        .outerjoin(TransactionSplit, _split_join)
+        .where(
+            *visible,
+            Transaction.budget_date >= start,
+            Transaction.budget_date < end,
+            _line_category.in_(category_ids),
+        )
+        .group_by(Transaction.payee)
+    ).all()
+    return [(payee, amount, count) for payee, amount, count in rows]
+
+
 def income_from_previous_month(db: Session, visible: Sequence[ColumnElement[bool]], start: date, end: date) -> Decimal:
     """Income moved into the budget month from the previous calendar month."""
     return db.execute(

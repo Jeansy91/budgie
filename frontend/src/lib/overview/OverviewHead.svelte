@@ -1,13 +1,18 @@
 <!--
 	Head of the overview pages: the month as title, the month switcher and the tabs
-	"Monat" and "Budgets". The month is part of the URL and stays when switching.
+	"Monat", "Budgets" and "Auswertungen". The month is part of the URL and stays when switching.
 -->
 <script lang="ts" module>
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 
-	/** Shows another month on the current overview page. */
-	export const goToMonth = (month: string) => goto(`${page.url.pathname}?month=${month}`, { reset: false });
+	/** Shows another month on the current overview page; other choices in the URL stay. */
+	export const goToMonth = (month: string) => {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, non-reactive value
+		const query = new URLSearchParams(page.url.search);
+		query.set('month', month);
+		return goto(`${page.url.pathname}?${query}`, { reset: false });
+	};
 </script>
 
 <script lang="ts">
@@ -30,7 +35,8 @@
 	let query = $derived(page.url.searchParams.has('month') ? `?month=${month}` : '');
 	let tabs = $derived([
 		{ href: `/${query}`, label: t('budgets.monthTab') },
-		{ href: `/budgets${query}`, label: t('budgets.tab') }
+		{ href: `/budgets${query}`, label: t('budgets.tab') },
+		{ href: `/reports${query}`, label: t('reports.tab') }
 	]);
 </script>
 

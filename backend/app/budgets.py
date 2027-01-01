@@ -18,7 +18,7 @@ Nothing here commits.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -108,6 +108,41 @@ def _histories(db: Session, household_id: int, month: date) -> dict[int, list[_E
     for category_id, valid_from, amount, carry_over, period in rows:
         histories[category_id].append(_Entry(valid_from, amount, carry_over, period))
     return histories
+
+
+def monthly_line(
+    db: Session,
+    user: User,
+    category: Category,
+    months: Sequence[date],
+    totals: Mapping[tuple[date, int | None], Decimal],
+) -> tuple[dict[date, Decimal], bool]:
+    """The monthly budget of `category` in each of the `months` (ascending) that has one, without carry-over.
+
+    `totals` are the figures of `reports.totals_by_month` over all accounts the user sees. The flag
+    says that spending in a month with a budget does not fully count against it: it is on a private
+    account, or in a subcategory left out because of its yearly budget.
+    """
+    histories = _histories(db, user.household_id, months[-1])
+    amounts: dict[date, Decimal] = {}
+    for month in months:
+        for entry in reversed(histories.get(category.id, [])):
+            if entry.valid_from <= month:
+                if entry.amount is not None and entry.period == BudgetPeriod.month:
+                    amounts[month] = entry.amount
+                break
+    if not amounts:
+        return amounts, False
+
+    children = [c.id for c in category.children]
+    counted = [category.id, *children]
+    private = reports.totals_by_month(db, _private_accounts(user), months[0], _add_months(months[-1], 1))
+    partial = any(private.get((month, category_id)) for month in amounts for category_id in counted) or any(
+        totals.get((month, child)) and _yearly_in(histories.get(child, []), month)
+        for month in amounts
+        for child in children
+    )
+    return amounts, partial
 
 
 def set_amount(

@@ -12,6 +12,7 @@
 		triggerText,
 		mains = false,
 		kind,
+		exclude,
 		disabled = false,
 		onchange
 	}: {
@@ -24,6 +25,8 @@
 		mains?: boolean;
 		/** Only categories of this kind */
 		kind?: Kind;
+		/** No categories of this kind */
+		exclude?: Kind;
 		disabled?: boolean;
 		onchange?: (value: number | null) => void;
 	} = $props();
@@ -33,7 +36,7 @@
 	// The search also matches the main category name.
 	let options = $derived<SelectOption<number | null>[]>([
 		...(mains ? [] : [{ value: null, label: emptyLabel }]),
-		...categoryOptions(categories, { mains, kind, mainHint: t('categories.mainCategory') })
+		...categoryOptions(categories, { mains, kind, exclude, mainHint: t('categories.mainCategory') })
 	]);
 </script>
 
