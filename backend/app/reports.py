@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import ColumnElement, case, func, literal_column, select
+from sqlalchemy import ColumnElement, and_, case, func, literal_column, select
 from sqlalchemy.orm import Session, aliased
 
 from .i18n import category_name, t
@@ -61,10 +61,17 @@ class MonthReport:
 def month_report(
     db: Session, visible: Sequence[ColumnElement[bool]], household_id: int, start: date, end: date
 ) -> MonthReport:
-    """Totals per category of the budget month from `start` up to, but excluding, `end`."""
+    """Totals per category of the budget month from `start` up to, but excluding, `end`.
+
+    Uncategorized lines count by the sign of each single one, as in `history`, so there can be an uncategorized
+    row among both the income and the expenses.
+    """
+    # Only uncategorized lines are split by sign; refunds stay with their category
+    uncategorized_income = and_(_line_category.is_(None), _line_amount > literal_column("0"))
     rows = db.execute(
         select(
             _line_category,
+            uncategorized_income,
             func.sum(_line_amount),
             func.count(Transaction.id).filter(~_is_share),
             # Split transactions by ID: one with several shares in a category counts once there
@@ -73,13 +80,15 @@ def month_report(
         .select_from(Transaction)
         .outerjoin(TransactionSplit, _split_join)
         .where(*visible, Transaction.budget_date >= start, Transaction.budget_date < end)
-        .group_by(_line_category)
+        .group_by(_line_category, uncategorized_income)
     ).all()
 
     categories = {c.id: c for c in db.scalars(select(Category).where(Category.household_id == household_id))}
 
     income = expenses = transfers = ZERO
     uncategorized_count = 0
+    # A split transaction can have uncategorized shares of both signs
+    uncategorized_splits: set[int] = set()
     # Split transactions already counted per bucket (main and subcategory)
     counted: dict[int, set[int]] = {}
     groups: dict[CategoryKind, dict[int | None, CategorySum]] = {CategoryKind.expense: {}, CategoryKind.income: {}}
@@ -103,13 +112,14 @@ def month_report(
             child.amount += amount
             count_in(child, count, split_ids)
 
-    for category_id, amount, count, ids in rows:
+    for category_id, positive, amount, count, ids in rows:
         split_ids = set(ids or [])
         amount = Decimal(amount)
         category = categories.get(category_id) if category_id is not None else None
         if category is None:
-            uncategorized_count += count + len(split_ids)
-            kind = CategoryKind.income if amount > 0 else CategoryKind.expense
+            uncategorized_count += count
+            uncategorized_splits |= split_ids
+            kind = CategoryKind.income if positive else CategoryKind.expense
             add(kind, None, t("categories.none"), None, amount, count, split_ids)
         else:
             main = categories[category.parent_id] if category.parent_id else category
@@ -139,7 +149,7 @@ def month_report(
         income=income,
         expenses=expenses,
         transfers=transfers,
-        uncategorized_count=uncategorized_count,
+        uncategorized_count=uncategorized_count + len(uncategorized_splits),
         expense_categories=finish(CategoryKind.expense, -1),
         income_categories=finish(CategoryKind.income, 1),
     )

@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Monthly and yearly budgets per category: the overview has a new tab "Budgets" with what is left, what is overspent and what has no budget, and the month view shows a bar for main categories with a budget. Spending on shared accounts counts, private accounts are shown separately. A change applies from the chosen month on. Each monthly budget can optionally carry what is left or overspent over to the next month. A yearly budget counts the spending since January and has its own list; a subcategory with one does not count in the monthly budget of its main category. Adds database migrations.
 - A website and a GitHub wiki with an admin guide and a user guide in English and German, both built from `docs/`. It covers installation without Traefik, backup and restore, and resetting a forgotten password, none of which was documented before.
 
+### Fixed
+
+- The month view counts transactions without a category by their direction, like the history and the yearly overview, instead of netting money coming in against money going out. Income and expenses of months with such transactions in both directions can change, and with them the savings rate and the spending without a budget; the net does not change.
+
 ## [0.5.0] - 2026-12-26
 
 ### Added

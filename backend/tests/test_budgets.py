@@ -237,6 +237,16 @@ def test_spending_and_totals(admin, account, food, market, drinks):
     assert data["uncategorized"] == "7.00"
 
 
+def test_uncategorized_income_does_not_reduce_spending(admin, account, market):
+    categorize(admin, account, market, on("REWE", "-100.00", 2026, 11))
+    store(account, on("Unbekannt", "-7.00", 2026, 11), on("Jemand", "50.00", 2026, 11))
+    data = report(admin)
+    assert (data["unbudgeted"], data["uncategorized"]) == ("107.00", "7.00")
+    set_budget(admin, market, "80")
+    data = report(admin)
+    assert (data["total_spent"], data["unbudgeted"], data["uncategorized"]) == ("100.00", "7.00", "7.00")
+
+
 def test_splits_and_transfers(admin, account, market, drinks):
     set_budget(admin, market, "100")
     set_budget(admin, drinks, "50")

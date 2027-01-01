@@ -235,6 +235,64 @@ def test_uncategorized_by_sign(admin, account):
     assert data["net"]["total"] == "-55.00"
 
 
+def delete_category(client, category_id: int) -> None:
+    """The way to get shares without a category: the API does not accept new ones."""
+    r = client.delete(f"/api/categories/{category_id}")
+    assert r.status_code == 204, r.text
+
+
+def month_view(client, month: str) -> dict:
+    r = client.get("/api/overview", params={"month": month})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def uncategorized(rows: list[dict]) -> tuple[str, int]:
+    found = row(rows, None)
+    return found["amount"], found["count"]
+
+
+def test_month_view_counts_uncategorized_by_sign(admin, account):
+    store(account, on("Jemand", "50.00", 2026, 9), on("Unbekannt", "-7.00", 2026, 9))
+    data = month_view(admin, "2026-09")
+    assert (data["income"], data["expenses"], data["net"]) == ("50.00", "7.00", "43.00")
+    assert uncategorized(data["income_categories"]) == ("50.00", 1)
+    assert uncategorized(data["expense_categories"]) == ("7.00", 1)
+    assert data["uncategorized_count"] == 2
+
+
+def test_month_view_counts_a_split_with_both_signs_once(admin, account, market, drinks):
+    store(account, on("Kaufland", "-30.00", 2026, 9), on("Unbekannt", "-1.00", 2026, 9))
+    # Two uncategorized shares per side, one share keeps its category
+    shares = [(drinks, "-20.00"), (drinks, "-15.00"), (drinks, "8.00"), (drinks, "2.00"), (market, "-5.00")]
+    split(admin, "Kaufland", *shares)
+    delete_category(admin, drinks)
+    data = month_view(admin, "2026-09")
+    assert (data["income"], data["expenses"]) == ("10.00", "41.00")
+    assert uncategorized(data["income_categories"]) == ("10.00", 1)
+    assert uncategorized(data["expense_categories"]) == ("36.00", 2)
+    assert data["uncategorized_count"] == 2
+
+
+def test_equals_the_month_view(admin, account, food, market, drinks, salary):
+    categorize(admin, account, salary, on("Firma", "3000.00", 2026, 4))
+    categorize(admin, account, market, on("REWE", "-100.00", 2026, 3), on("REWE Gutschrift", "150.00", 2026, 4))
+    categorize(admin, account, food, on("Wochenmarkt", "-5.00", 2026, 4))
+    store(account, on("Unbekannt", "-7.00", 2026, 4), on("Jemand", "50.00", 2026, 4), on("Kaufland", "-30.00", 2026, 5))
+    clothes = find_category(admin, "Shopping", "Kleidung")
+    split(admin, "Kaufland", (clothes, "-40.00"), (drinks, "-12.00"), (clothes, "22.00"))
+    delete_category(admin, clothes)
+
+    year = report(admin)
+    for month in ("2026-03", "2026-04", "2026-05"):
+        data = month_view(admin, month)
+        own = data["history"][-1]
+        assert own["month"] == month
+        assert (data["income"], data["expenses"]) == (own["income"], own["expenses"]), month
+        i = int(month[-2:]) - 1
+        assert (data["income"], data["expenses"]) == (year["income"]["amounts"][i], year["expenses"]["amounts"][i])
+
+
 def test_equals_the_history_of_the_overview(admin, account, food, market, drinks, salary):
     categorize(admin, account, salary, on("Firma", "3000.00", 2025, 12, day=28), on("Firma", "3100.00", 2026, 9))
     categorize(admin, account, market, on("REWE", "-100.00", 2026, 3), on("REWE Gutschrift", "150.00", 2026, 4))

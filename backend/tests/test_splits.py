@@ -44,7 +44,7 @@ def setup(admin, no_ai):
         parsed("Firma", "100.00", IBAN_FOREIGN),
         parsed("Kiosk", "-5.00", IBAN_FOREIGN),
     )
-    # Categorized income: the overview nets all uncategorized bookings into one bucket
+    # Categorized income: the only uncategorized booking is an expense
     transaction = tx(admin, "Firma")["id"]
     salary = find_category(admin, "Einnahmen", "Gehalt")
     assert admin.patch(f"/api/transactions/{transaction}", json={"category_id": salary}).status_code == 200
