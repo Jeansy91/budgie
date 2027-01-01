@@ -20,7 +20,7 @@ Eine [aufgeteilte](receipts.md) Buchung zählt mit jedem Teil in dessen Kategori
 
 Hat eine Hauptkategorie ein [Budget](budgets.md), zeigt ein kleiner Balken, wie viel davon noch übrig ist. Alle Budgets stehen im Tab **Budgets** neben **Monat**.
 
-Der dritte Tab, [**Auswertungen**](reports.md), zeigt, wie sich eine Kategorie über zwölf Monate entwickelt hat.
+Der dritte Tab, [**Auswertungen**](reports.md), zeigt, wie sich eine Kategorie über zwölf Monate entwickelt hat, und ein ganzes Jahr nach Kategorien und Monaten.
 
 ## Was nicht mitzählt
 

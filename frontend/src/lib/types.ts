@@ -483,6 +483,40 @@ export interface CategoryReport {
 	payee_total: string;
 }
 
+export interface YearAmounts {
+	/** January to December, null without data */
+	amounts: (string | null)[];
+	total: string;
+	/** Null when the year before has no data */
+	previous_total: string | null;
+	/** Sums of the compared months, null when there are none */
+	compared_current: string | null;
+	compared_previous: string | null;
+}
+
+export interface YearSum extends YearAmounts {
+	average: string | null;
+}
+
+export interface YearCategory extends YearAmounts {
+	/** Null: uncategorized */
+	category_id: number | null;
+	name: string;
+	children: YearCategory[];
+}
+
+export interface YearReport {
+	year: number;
+	has_data: boolean;
+	months: { month: string; running: boolean }[];
+	compared: { months: number; first: string; last: string } | null;
+	income: YearSum;
+	expenses: YearSum;
+	net: YearSum;
+	income_categories: YearCategory[];
+	expense_categories: YearCategory[];
+}
+
 export interface BudgetOverview {
 	month: string;
 	budgets: Budget[];

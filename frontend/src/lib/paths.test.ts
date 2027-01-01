@@ -21,6 +21,7 @@ describe('isNavActive', () => {
 		expect(isNavActive('/', '/')).toBe(true);
 		expect(isNavActive('/budgets', '/')).toBe(true);
 		expect(isNavActive('/reports', '/')).toBe(true);
+		expect(isNavActive('/reports/year', '/')).toBe(true);
 		expect(isNavActive('/transactions', '/')).toBe(false);
 		expect(isNavActive('/budgets', '/categories')).toBe(false);
 	});

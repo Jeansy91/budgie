@@ -126,6 +126,8 @@ The history of a category (`app/category_report.py`, `GET /reports/category/{id}
 
 The budget line is the monthly amount valid in each month, without carry-over, and is left out for a single account. A flag says when the bars are not fully comparable with it: spending on private accounts, or in a subcategory with a yearly budget, in a month with a line.
 
+The yearly overview (`app/year_report.py`, `GET /reports/year`) returns, for the twelve budget months of a calendar year, every income and expense main category with its subcategories, the uncategorized lines and the sums. One grouped query reads that year and the one before, grouped by month, category and sign (`reports.totals_by_month_and_sign`). Uncategorized lines count by the sign of each single one, as in the twelve month history of the overview, so income, expenses and net per month equal its figures (the category totals of the month view net them instead). A month before the first transaction on the counted accounts, or a month to come without bookings, has no amount. The comparison uses the months that are over and have data in both years, the same for every row. Both reports share these month rules (`reports.first_data_month`).
+
 ## Users and accounts
 
 - Every user has their own login.
@@ -260,6 +262,6 @@ The UI is available in German (default) and English.
 - [x] **MVP 1:** data model, login, CSV import, categories, rules, monthly overview
 - [x] **MVP 2:** FinTS sync with TAN flow (manual, with PIN entry)
 - [x] **Phase 3:** classifier, review list, automatic retraining, optional Ollama fallback, budget month
-- [ ] **Phase 4:** budgets, reports (monthly and yearly budgets per category and the history of a category exist)
+- [ ] **Phase 4:** budgets, reports (monthly and yearly budgets per category, the history of a category and the yearly overview exist)
 - [x] Documented backup strategy for the database
 - [x] Scheduled sync (opt-in per connection; the PIN is then stored encrypted)

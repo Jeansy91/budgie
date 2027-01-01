@@ -452,6 +452,58 @@ class OverviewOut(BaseModel):
     history: list[MonthTotal]
 
 
+class YearAmounts(BaseModel):
+    """One line of the yearly overview. Amounts are what was spent or received, net: income minus expenses."""
+
+    # January to December. None: no data
+    amounts: list[Decimal | None]
+    total: Decimal
+    # Total of the year before, None if that year has no data
+    previous_total: Decimal | None
+    # Sums of the compared months in this year and the year before, None if no month is compared
+    compared_current: Decimal | None
+    compared_previous: Decimal | None
+
+
+class YearSum(YearAmounts):
+    # Per month that is over and has data
+    average: Decimal | None
+
+
+class YearCategory(YearAmounts):
+    # None: uncategorized
+    category_id: int | None
+    name: str
+    children: list["YearCategory"] = []
+
+
+class YearMonth(BaseModel):
+    month: str
+    # The month is not over yet
+    running: bool
+
+
+class YearCompared(BaseModel):
+    """The months that are over and have data in this year and the year before."""
+
+    months: int
+    first: str
+    last: str
+
+
+class YearReportOut(BaseModel):
+    year: int
+    # Whether anything is booked in the year, transfers aside
+    has_data: bool
+    months: list[YearMonth]
+    compared: YearCompared | None
+    income: YearSum
+    expenses: YearSum
+    net: YearSum
+    income_categories: list[YearCategory]
+    expense_categories: list[YearCategory]
+
+
 # --- Budgets --------------------------------------------------------------
 
 
