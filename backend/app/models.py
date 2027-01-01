@@ -360,6 +360,15 @@ class Transaction(Base):
     )
 
 
+class HiddenRecurring(Base):
+    """A series of recurring payments hidden by the household: any series containing the transaction,
+    see app/recurring_report.py."""
+
+    __tablename__ = "hidden_recurring"
+
+    transaction_id: Mapped[int] = mapped_column(ForeignKey("transactions.id", ondelete="CASCADE"), primary_key=True)
+
+
 class TransactionSplit(Base):
     """One share of a split transaction. The shares add up to the transaction amount."""
 

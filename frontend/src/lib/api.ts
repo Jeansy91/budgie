@@ -5,6 +5,7 @@ import type {
 	BankConnection,
 	BudgetOverview,
 	CategoryReport,
+	RecurringReport,
 	YearReport,
 	BudgetPeriod,
 	BudgetSettings,
@@ -254,6 +255,11 @@ export const getCategoryReport = (categoryId: number, month: string, accountId: 
 
 export const getYearReport = (year: number, accountId: string) =>
 	api<YearReport>('/reports/year', { params: { year, account_id: accountId } });
+
+export const getRecurringReport = (month: string, accountId: string) =>
+	api<RecurringReport>('/reports/recurring', { params: { month, account_id: accountId } });
+export const setRecurringHidden = (transactionId: number, hidden: boolean) =>
+	api(`/reports/recurring/${transactionId}/hidden`, { method: 'PUT', body: { hidden } });
 
 // --- Budgets ---------------------------------------------------------------
 

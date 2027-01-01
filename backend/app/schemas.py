@@ -504,6 +504,52 @@ class YearReportOut(BaseModel):
     expense_categories: list[YearCategory]
 
 
+class RecurringPriceChange(BaseModel):
+    before: Decimal
+    now: Decimal
+    # First payment at the new price
+    since: date
+
+
+class RecurringItem(BaseModel):
+    """One running series of recurring payments. Amounts are positive."""
+
+    # The latest transaction of the series, to hide or show it
+    transaction_id: int
+    name: str
+    # Finds the payments of this payee in the transaction list
+    search: str
+    category_id: int | None
+    category_name: str | None
+    main_category_id: int | None
+    rhythm: Literal["monthly", "two_months", "quarterly", "four_months", "half_year", "yearly"]
+    amount: Decimal
+    monthly_amount: Decimal
+    last_date: date
+    # Payments of the current run
+    count: int
+    account_id: int
+    price_change: RecurringPriceChange | None
+    hidden: bool
+
+
+class RecurringReportOut(BaseModel):
+    month: str
+    # The day the series are judged on
+    reference: date
+    # Largest per month first, hidden ones included
+    items: list[RecurringItem]
+    # Over the items that are not hidden, like `price_rises`
+    total_per_month: Decimal
+    # None without a finished month with income
+    income_average: Decimal | None
+    price_rises: int
+
+
+class RecurringHiddenIn(BaseModel):
+    hidden: bool
+
+
 # --- Budgets --------------------------------------------------------------
 
 

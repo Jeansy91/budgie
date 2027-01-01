@@ -17,7 +17,7 @@ Wie man den Server installiert und pflegt, steht im [Admin-Handbuch](../admin/in
 1. [Erste Schritte](getting-started.md): anmelden, zurechtfinden, eine Routine für jeden Monat.
 2. [Monatsübersicht](overview.md): Einnahmen, Ausgaben und wohin das Geld ging.
 3. [Budgets](budgets.md): wie viel du ausgeben willst und was noch übrig ist.
-4. [Auswertungen](reports.md): wie sich eine Kategorie über zwölf Monate entwickelt hat, und ein Jahr nach Kategorien und Monaten.
+4. [Auswertungen](reports.md): wie sich eine Kategorie über zwölf Monate entwickelt hat, ein Jahr nach Kategorien und Monaten, und deine Fixkosten.
 5. [Buchungen](transactions.md): suchen, filtern, Details, Notizen und Bargeld.
 6. [Kategorien, Regeln und KI](categorization.md): wie eine Buchung ihre Kategorie bekommt.
 7. [Bankabruf](bank-sync.md): Bank hinzufügen und abrufen.
