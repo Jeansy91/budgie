@@ -62,7 +62,7 @@ Overview: monthly totals per category, history, budget month
 Backend (`backend/app`):
 
 - `routers/` hold the HTTP endpoints: parameters, access checks, HTTP errors and responses. Shared dependencies are in `deps.py`, request and response models in `schemas.py`.
-- The domain logic lives in modules next to them (`rules.py`, `splits.py`, `transfers.py`, `categories.py`, `budget_month.py`, `budgets.py`, `category_report.py`, ...) and in the packages `importers/`, `fints/`, `ai/`, `merchants/`, `receipts/` and `logos/`.
+- The domain logic lives in modules next to them (`rules.py`, `splits.py`, `transfers.py`, `categories.py`, `budget_month.py`, `budgets.py`, `category_report.py`, `recurring.py`, ...) and in the packages `importers/`, `fints/`, `ai/`, `merchants/`, `receipts/` and `logos/`.
 - `assignment.py` is where the category fields of a transaction (assignment and suggestion) are set.
 - `ai/service.py` has the follow-up work of categorizing, such as `categorize_with_follow_up` and `retrain_after_commit`, which starts retraining and the language model only after the commit.
 - `reports.py` computes the figures of the monthly overview, `transaction_query.py` the filters and sums of the transaction list, and `serializers.py` builds responses that several routers return.
@@ -127,6 +127,17 @@ The history of a category (`app/category_report.py`, `GET /reports/category/{id}
 The budget line is the monthly amount valid in each month, without carry-over, and is left out for a single account. A flag says when the bars are not fully comparable with it: spending on private accounts, or in a subcategory with a yearly budget, in a month with a line.
 
 The yearly overview (`app/year_report.py`, `GET /reports/year`) returns, for the twelve budget months of a calendar year, every income and expense main category with its subcategories, the uncategorized lines and the sums. One grouped query reads that year and the one before, grouped by month, category and sign (`reports.totals_by_month_and_sign`). Uncategorized lines count by the sign of each single one, as in the month view and the twelve month history of the overview, so income, expenses and net per month equal its figures. A month before the first transaction on the counted accounts, or a month to come without bookings, has no amount. The comparison uses the months that are over and have data in both years, the same for every row. Both reports share these month rules (`reports.first_data_month`).
+
+### Fixed costs
+
+Recurring payments (`GET /reports/recurring`) are detected on request and not stored. `app/recurring.py` holds the detection as pure functions with its thresholds as constants, `app/recurring_report.py` reads the data with a fixed number of queries. Precision counts more than recall.
+
+- **Input:** outgoing transactions of the accounts the user sees (or one of them) with a booking date in the 37 months up to the reference day, which is the end of the chosen month, at most today. Each account is judged as of its latest transaction, but never earlier than 60 days before the reference day, so the payments of an abandoned account drop out like any overdue one. Cash accounts and transfer categories are left out; a split transaction is one payment with its full amount.
+- **Grouping:** by account and payee, ignoring case, spacing, punctuation, umlaut spelling and words with five or more digits. A group that is no regular series is divided by mandate, by similar amount, by equal amount and by day of the month, and each part is tried again. Parts must keep to the same day of the month.
+- **Rhythm:** monthly, every two, three, four, six or twelve months, with a tolerance for weekends, holidays and short months, and one missing payment from four payments on. At least three payments, two for half-yearly and yearly ones with nearly the same amount. The series is the newest unbroken run; a longer pause starts a new one.
+- **Amounts:** equal, changing for good (a new price counts from its second payment, for half-yearly and yearly ones from its first), or varying by at most 10 % with at least four payments. The latest lasting price change of the last twelve months is reported.
+- **Running:** a series is left out once the next payment is overdue by more than a grace period (10 days for monthly, up to 45 for yearly).
+- **Hiding:** `PUT /reports/recurring/{transaction_id}/hidden` stores the transaction in `hidden_recurring` for the household. A series is hidden if it contains such a transaction, so it stays hidden through new payments and price changes, and no payee has to be stored. Showing it removes the entries of all its transactions. An entry goes with its transaction, and no longer applies once that is older than the 37 months.
 
 ## Users and accounts
 
@@ -262,6 +273,6 @@ The UI is available in German (default) and English.
 - [x] **MVP 1:** data model, login, CSV import, categories, rules, monthly overview
 - [x] **MVP 2:** FinTS sync with TAN flow (manual, with PIN entry)
 - [x] **Phase 3:** classifier, review list, automatic retraining, optional Ollama fallback, budget month
-- [ ] **Phase 4:** budgets, reports (monthly and yearly budgets per category, the history of a category and the yearly overview exist)
+- [x] **Phase 4:** budgets, reports (monthly and yearly budgets per category, the history of a category, the yearly overview and fixed costs)
 - [x] Documented backup strategy for the database
 - [x] Scheduled sync (opt-in per connection; the PIN is then stored encrypted)

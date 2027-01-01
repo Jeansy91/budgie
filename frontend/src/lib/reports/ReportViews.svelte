@@ -9,7 +9,8 @@
 	let query = $derived(page.url.searchParams.has('month') ? `?month=${month}` : '');
 	let items = $derived([
 		{ href: `/reports${query}`, label: t('reports.historyView') },
-		{ href: `/reports/year${query}`, label: t('reports.yearView') }
+		{ href: `/reports/year${query}`, label: t('reports.yearView') },
+		{ href: `/reports/fixed${query}`, label: t('reports.fixedView') }
 	]);
 </script>
 

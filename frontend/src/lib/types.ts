@@ -505,6 +505,36 @@ export interface YearCategory extends YearAmounts {
 	children: YearCategory[];
 }
 
+export type Rhythm = 'monthly' | 'two_months' | 'quarterly' | 'four_months' | 'half_year' | 'yearly';
+
+export interface RecurringItem {
+	/** The latest transaction of the series, to hide or show it */
+	transaction_id: number;
+	name: string;
+	/** Finds the payments of this payee in the transaction list */
+	search: string;
+	category_id: number | null;
+	category_name: string | null;
+	main_category_id: number | null;
+	rhythm: Rhythm;
+	amount: string;
+	monthly_amount: string;
+	last_date: string;
+	count: number;
+	account_id: number;
+	price_change: { before: string; now: string; since: string } | null;
+	hidden: boolean;
+}
+
+export interface RecurringReport {
+	month: string;
+	reference: string;
+	items: RecurringItem[];
+	total_per_month: string;
+	income_average: string | null;
+	price_rises: number;
+}
+
 export interface YearReport {
 	year: number;
 	has_data: boolean;
