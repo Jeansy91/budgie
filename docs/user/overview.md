@@ -12,6 +12,8 @@ Use the arrows at the top right to change the month. **Today** takes you back to
 - **Income:** everything in a category of the kind *income*. If your salary from the end of the previous month is included, it says so.
 - **Expenses:** everything in a category of the kind *expense*.
 
+Transactions without a category count by their direction: money coming in as income, money going out as expenses. They are not offset against each other.
+
 ## Expenses by category
 
 The ring and the list show the main categories, largest first. Open one to see its subcategories. Choose a subcategory to get to its transactions.

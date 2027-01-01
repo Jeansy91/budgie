@@ -12,6 +12,8 @@ Mit den Pfeilen oben rechts wechselst du den Monat. **Heute** bringt dich zum ak
 - **Einnahmen:** alles in einer Kategorie der Art *Einnahme*. Ist das Gehalt vom Ende des Vormonats dabei, steht es dort.
 - **Ausgaben:** alles in einer Kategorie der Art *Ausgabe*.
 
+Buchungen ohne Kategorie zählen nach ihrer Richtung: Geldeingänge als Einnahmen, Abbuchungen als Ausgaben. Sie werden nicht miteinander verrechnet.
+
 ## Ausgaben nach Kategorie
 
 Ring und Liste zeigen die Hauptkategorien, die größte zuerst. Klapp eine auf, um ihre Unterkategorien zu sehen. Über eine Unterkategorie kommst du zu ihren Buchungen.
