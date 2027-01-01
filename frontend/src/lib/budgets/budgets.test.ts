@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { budgetNote, carried, groupBudgets, progress } from '#lib/budgets/budgets.ts';
-import type { Budget, Category, Kind } from '#lib/types.ts';
+import { budgetNote, carried, groupBudgets, progress, transactionsLink } from '#lib/budgets/budgets.ts';
+import type { Budget, BudgetPeriod, Category, Kind } from '#lib/types.ts';
 
 const category = (id: number, name: string, children: Category[] = [], kind: Kind = 'expense'): Category => ({
 	id,
@@ -11,16 +11,18 @@ const category = (id: number, name: string, children: Category[] = [], kind: Kin
 	children
 });
 
-const budget = (category_id: number, amount: string): Budget => ({
+const budget = (category_id: number, amount: string, period: BudgetPeriod = 'month'): Budget => ({
 	category_id,
 	name: String(category_id),
 	parent_id: null,
+	period,
 	amount,
 	carry_over: false,
 	carried: '0.00',
 	available: amount,
 	spent: '0.00',
-	private_spent: '0.00'
+	private_spent: '0.00',
+	leaves_out_yearly: false
 });
 
 describe('progress', () => {
@@ -55,7 +57,7 @@ describe('groupBudgets', () => {
 	const tree = [category(1, 'A', [category(2, 'a'), category(3, 'b')]), category(4, 'B'), category(5, 'C', [category(6, 'c')])];
 
 	it('follows the tree and keeps main categories with only sub budgets', () => {
-		const groups = groupBudgets([budget(6, '1'), budget(1, '10'), budget(3, '4')], tree);
+		const groups = groupBudgets([budget(6, '1'), budget(1, '10'), budget(3, '4')], tree, 'month');
 		expect(groups.map((g) => [g.main.id, g.index, g.own?.category_id, g.subs.map((b) => b.category_id)])).toEqual([
 			[1, 0, 1, [3]],
 			[5, 2, undefined, [6]]
@@ -63,9 +65,27 @@ describe('groupBudgets', () => {
 	});
 
 	it('notices sub budgets above the main one', () => {
-		expect(groupBudgets([budget(1, '10'), budget(2, '6'), budget(3, '4')], tree)[0].subsExceed).toBe(false);
-		expect(groupBudgets([budget(1, '10'), budget(2, '6'), budget(3, '4.01')], tree)[0].subsExceed).toBe(true);
-		expect(groupBudgets([budget(2, '6')], tree)[0].subsExceed).toBe(false);
+		expect(groupBudgets([budget(1, '10'), budget(2, '6'), budget(3, '4')], tree, 'month')[0].subsExceed).toBe(false);
+		expect(groupBudgets([budget(1, '10'), budget(2, '6'), budget(3, '4.01')], tree, 'month')[0].subsExceed).toBe(true);
+		expect(groupBudgets([budget(2, '6')], tree, 'month')[0].subsExceed).toBe(false);
+	});
+});
+
+describe('budgets of different periods', () => {
+	const tree = [category(1, 'A', [category(2, 'a'), category(3, 'b')])];
+	const budgets = [budget(1, '10'), budget(2, '600', 'year'), budget(3, '4')];
+
+	it('groups each period on its own and compares only within it', () => {
+		const [month] = groupBudgets(budgets, tree, 'month');
+		expect([month.own?.category_id, month.subs.map((b) => b.category_id), month.subsExceed]).toEqual([1, [3], false]);
+		const [year] = groupBudgets(budgets, tree, 'year');
+		expect([year.own, year.subs.map((b) => b.category_id), year.subsExceed]).toEqual([undefined, [2], false]);
+		expect(groupBudgets([budget(1, '10', 'year'), budget(2, '11', 'year')], tree, 'year')[0].subsExceed).toBe(true);
+	});
+
+	it('links yearly budgets to the transactions of all months', () => {
+		expect(transactionsLink(budget(3, '4'), '2026-11')).toBe('/transactions?month=2026-11&category_id=3');
+		expect(transactionsLink(budget(2, '6', 'year'), '2026-11')).toBe('/transactions?month=all&category_id=2');
 	});
 });
 
@@ -74,16 +94,30 @@ describe('budgetNote', () => {
 	const target = category(3, 'B', [category(4, 'same')]);
 	const income = category(5, 'In', [], 'income');
 
+	const monthly = (...ids: number[]) => new Map<number, BudgetPeriod>(ids.map((id) => [id, 'month']));
+
 	it('says when budgets are added up', () => {
-		expect(budgetNote('merge', source, target, new Set([1, 3])).combined).toBe(true);
-		expect(budgetNote('merge', source, target, new Set([2, 4])).combined).toBe(true);
-		expect(budgetNote('merge', source, target, new Set([1, 4])).combined).toBe(false);
-		expect(budgetNote('move', source, target, new Set([1, 3])).combined).toBe(false);
+		expect(budgetNote('merge', source, target, monthly(1, 3)).combined).toBe(true);
+		expect(budgetNote('merge', source, target, monthly(2, 4)).combined).toBe(true);
+		expect(budgetNote('merge', source, target, monthly(1, 4)).combined).toBe(false);
+		expect(budgetNote('move', source, target, monthly(1, 3)).combined).toBe(false);
+	});
+
+	it('says when the budget of the target applies because the periods differ', () => {
+		const periods = new Map<number, BudgetPeriod>([
+			[1, 'month'],
+			[3, 'year']
+		]);
+		expect(budgetNote('merge', source, target, periods)).toEqual({ combined: false, targetApplies: true, ignored: false });
+		expect(budgetNote('move', source, target, periods).targetApplies).toBe(false);
+		periods.set(2, 'year').set(4, 'year');
+		expect(budgetNote('merge', source, target, periods)).toMatchObject({ combined: true, targetApplies: true });
+		expect(budgetNote('merge', source, target, monthly(1, 3)).targetApplies).toBe(false);
 	});
 
 	it('says when a budget stops counting', () => {
-		expect(budgetNote('move', source, income, new Set([2]))).toEqual({ combined: false, ignored: true });
-		expect(budgetNote('merge', source, income, new Set([1, 5]))).toEqual({ combined: false, ignored: true });
-		expect(budgetNote('move', source, income, new Set([3])).ignored).toBe(false);
+		expect(budgetNote('move', source, income, monthly(2))).toEqual({ combined: false, targetApplies: false, ignored: true });
+		expect(budgetNote('merge', source, income, monthly(1, 5))).toEqual({ combined: false, targetApplies: false, ignored: true });
+		expect(budgetNote('move', source, income, monthly(3)).ignored).toBe(false);
 	});
 });

@@ -1,6 +1,6 @@
 /** Pure helpers for the budget pages. Amounts are compared in whole cents. */
 import { findNameConflict } from '#lib/categories/categories.ts';
-import type { Budget, Category } from '#lib/types.ts';
+import type { Budget, BudgetPeriod, Category } from '#lib/types.ts';
 
 const cents = (value: string | number) => Math.round(Number(value) * 100);
 
@@ -37,9 +37,14 @@ export interface BudgetGroup {
 	subsExceed: boolean;
 }
 
-/** Budgets grouped by main category, in the order of the category tree. */
-export function groupBudgets(budgets: Budget[], tree: Category[]): BudgetGroup[] {
-	const byId = new Map(budgets.map((b) => [b.category_id, b]));
+/** The transactions behind a budget. The list cannot be filtered by year, so yearly budgets show all months. */
+export function transactionsLink(budget: Budget, month: string): string {
+	return `/transactions?month=${budget.period === 'year' ? 'all' : month}&category_id=${budget.category_id}`;
+}
+
+/** Budgets of one period grouped by main category, in the order of the category tree. */
+export function groupBudgets(budgets: Budget[], tree: Category[], period: BudgetPeriod): BudgetGroup[] {
+	const byId = new Map(budgets.filter((b) => b.period === period).map((b) => [b.category_id, b]));
 	return tree.flatMap((main, index) => {
 		const own = byId.get(main.id);
 		const subs = main.children.flatMap((c) => byId.get(c.id) ?? []);
@@ -54,14 +59,17 @@ export function budgetNote(
 	action: 'move' | 'merge',
 	source: Category,
 	target: Category,
-	budgeted: ReadonlySet<number>
-): { combined: boolean; ignored: boolean } {
+	budgeted: ReadonlyMap<number, BudgetPeriod>
+): { combined: boolean; targetApplies: boolean; ignored: boolean } {
 	const has = [source, ...source.children].some((c) => budgeted.has(c.id));
 	const ignored = has && target.kind !== 'expense';
-	const both = (a: Category, b: Category | undefined) => !!b && budgeted.has(a.id) && budgeted.has(b.id);
-	const combined =
-		action === 'merge' &&
-		target.kind === 'expense' &&
-		(both(source, target) || source.children.some((c) => both(c, findNameConflict(target, c))));
-	return { combined, ignored };
+	// Categories with a budget on both sides of a merge
+	const pairs =
+		action === 'merge' && target.kind === 'expense'
+			? [[source, target] as const, ...source.children.map((c) => [c, findNameConflict(target, c)] as const)].flatMap(([a, b]) => {
+					const [from, to] = [budgeted.get(a.id), b && budgeted.get(b.id)];
+					return from && to ? [{ same: from === to }] : [];
+				})
+			: [];
+	return { combined: pairs.some((p) => p.same), targetApplies: pairs.some((p) => !p.same), ignored };
 }

@@ -438,11 +438,15 @@ export interface PayeeLogo {
 	version: string;
 }
 
+/** What the amount of a budget is for: a month or a calendar year */
+export type BudgetPeriod = 'month' | 'year';
+
 /** A budget that applies in a month, with its spending */
 export interface Budget {
 	category_id: number;
 	name: string;
 	parent_id: number | null;
+	period: BudgetPeriod;
 	amount: string;
 	/** What is left or overspent moves to the next month */
 	carry_over: boolean;
@@ -450,10 +454,12 @@ export interface Budget {
 	carried: string;
 	/** amount plus carried, can be zero or negative */
 	available: string;
-	/** Spending on shared accounts, the same for every user */
+	/** Spending on shared accounts, the same for every user. Yearly budgets count from January. */
 	spent: string;
 	/** Spending on the private accounts the user can see */
 	private_spent: string;
+	/** A subcategory with a yearly budget and spending in the month does not count here */
+	leaves_out_yearly: boolean;
 }
 
 export interface BudgetOverview {

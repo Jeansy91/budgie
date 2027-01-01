@@ -49,9 +49,14 @@
 			// The budget bars are an extra: without them the overview stays as it is
 			.catch(() => (budgetData = null));
 	});
-	// Budgets are about the whole household, so they are hidden for a single account
+	// Budgets are about the whole household, so they are hidden for a single account.
+	// The month view shows monthly budgets only.
 	let budgets = $derived(
-		new Map(accountId === '' && budgetData?.month === data?.month ? budgetData?.budgets.map((b) => [b.category_id, b]) : [])
+		new Map(
+			accountId === '' && budgetData?.month === data?.month
+				? budgetData?.budgets.filter((b) => b.period === 'month').map((b) => [b.category_id, b])
+				: []
+		)
 	);
 
 	const color = (c: CategorySum) => colorFor(c.category_id === null ? undefined : categoryIndex.get(c.category_id));
@@ -192,7 +197,7 @@
 											budget.private_spent
 										) !== 0
 											? `, ${t('budgets.withoutPrivate')}`
-											: ''}
+											: ''}{budget.leaves_out_yearly ? `, ${t('budgets.withoutYearly')}` : ''}
 									</span>
 								</div>
 							{/if}
