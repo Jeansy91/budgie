@@ -58,8 +58,8 @@ Die API passt die Datenbank beim Start an. Hast du das Repository geklont, holt 
 | Wert | Inhalt |
 |---|---|
 | `latest` | Das neueste [Release](https://github.com/Jeansy91/budgie/releases). Das ist die Voreinstellung. |
-| `0.5` | Das neueste Patch-Release von 0.5 |
-| `0.5.0` | Genau dieses Release |
+| `0.6` | Das neueste Patch-Release von 0.6 |
+| `0.6.0` | Genau dieses Release |
 | `edge` | Der aktuelle Entwicklungsstand |
 | `sha-89f1785` | Ein bestimmter Commit |
 

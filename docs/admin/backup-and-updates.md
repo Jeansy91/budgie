@@ -58,8 +58,8 @@ The API adapts the database when it starts. If you cloned the repository, `git p
 | Value | Contents |
 |---|---|
 | `latest` | The newest [release](https://github.com/Jeansy91/budgie/releases). This is the default. |
-| `0.5` | The newest patch release of 0.5 |
-| `0.5.0` | Exactly this release |
+| `0.6` | The newest patch release of 0.6 |
+| `0.6.0` | Exactly this release |
 | `edge` | The current development state |
 | `sha-89f1785` | A specific commit |
 

@@ -229,8 +229,8 @@ Budgie was built for ING first. The tests use a simulated bank, so reports about
 | Tag | Contents |
 |---|---|
 | `latest` | the newest release |
-| `0.5.0` | that exact release |
-| `0.5` | patch releases of 0.5 |
+| `0.6.0` | that exact release |
+| `0.6` | patch releases of 0.6 |
 | `edge` | the current `main` branch |
 | `sha-89f1785` | a specific commit |
 

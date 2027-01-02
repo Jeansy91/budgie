@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-02
+
+**Before you update:** make a [backup](https://github.com/Jeansy91/budgie/blob/main/docs/admin/backup-and-updates.md#back-up). Coming from 0.5.0, five database migrations run when the API starts, and they only run forward: the way back to an older version is a backup from before the update.
+
 ### Added
 
 - Two-factor sign-in and passkeys, both optional for each person under "Settings". Two-factor sign-in asks for a code from an authenticator app after the password, with ten recovery codes for a lost phone; it needs `BUDGIE_SECRET_KEY`. A passkey signs in alone, with fingerprint, face or device PIN, and needs HTTPS. Admins can reset the protection of other people. The `api` service now also gets `BUDGIE_ORIGIN`, so take over the new `docker-compose.yml` if you use passkeys with an unusual port. Adds a database migration.
@@ -16,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - Changing the password signs the person out on all other devices.
+- API: `POST /auth/login` returns `{second_factor_required, me}` instead of the user.
 - Minor and patch updates of backend and frontend dependencies and GitHub Actions, fast-check 5 for the frontend tests and Inter 6 on the website. The development dependency minimatch is updated to fix three security advisories.
 
 ### Fixed
@@ -148,7 +153,8 @@ First public release.
 - German and English user interface, light and dark mode, mobile layout.
 - Prebuilt `linux/amd64` images on GHCR (`budgie-api`, `budgie-web`) and a Docker Compose setup for Traefik.
 
-[Unreleased]: https://github.com/Jeansy91/budgie/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Jeansy91/budgie/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Jeansy91/budgie/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Jeansy91/budgie/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Jeansy91/budgie/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Jeansy91/budgie/compare/v0.2.0...v0.3.0
