@@ -15,7 +15,7 @@
     "@astrojs/starlight": "^0.43.4",
     "@fontsource-variable/inter": "^6.0.1",
     "astro": "^7.5.3",
-    "satteri": "^0.11.7"
+    "satteri": "^0.12.0"
   },
   "overrides": {
     "css-select": "^7.0.0",
