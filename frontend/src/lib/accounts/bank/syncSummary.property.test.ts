@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, it } from 'vitest';
 import { summarizeSync } from '#lib/accounts/bank/syncSummary.ts';
 import type { SyncResult } from '#lib/types.ts';

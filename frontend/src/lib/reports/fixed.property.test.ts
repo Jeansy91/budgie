@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { incomeShare, totals } from '#lib/reports/fixed.ts';
 import type { RecurringItem } from '#lib/types.ts';

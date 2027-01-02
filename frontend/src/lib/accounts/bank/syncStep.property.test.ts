@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, it } from 'vitest';
 import { SYNC_STEPS, isSyncActive, syncStepIndex } from '#lib/accounts/bank/syncStep.ts';
 

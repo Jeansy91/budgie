@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, it } from 'vitest';
 import { NONE_COLOR, PALETTE, avatarColor, colorFor, initials } from '#lib/colors.ts';
 
