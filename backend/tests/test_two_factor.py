@@ -367,7 +367,8 @@ def test_admin_reset(admin, clock):
     waiting, _ = login("kim")
     assert [u["protected"] for u in admin.get("/api/users").json()] == [False, True]
 
-    assert admin.delete(f"/api/users/{kim_id}/protection").status_code == 204
+    r = admin.delete(f"/api/users/{kim_id}/protection")
+    assert r.status_code == 204
     assert kim.get("/api/auth/me").status_code == 401
     assert second_factor(waiting, "123456").json()["detail"]["code"] == "login_expired"
     user = db_user("kim")
@@ -408,9 +409,14 @@ def test_admin_reset_refused(admin):
     sam, _ = login("sam")
     add_passkey(kim)
 
-    assert sam.delete(f"/api/users/{kim_id}/protection").status_code == 403
-    assert TestClient(app).delete(f"/api/users/{kim_id}/protection").status_code == 401
-    assert admin.delete(f"/api/users/{admin_id}/protection").status_code == 400
-    assert admin.delete(f"/api/users/{stranger.id}/protection").status_code == 404
-    assert admin.delete("/api/users/99999/protection").status_code == 404
+    r = sam.delete(f"/api/users/{kim_id}/protection")
+    assert r.status_code == 403
+    r = TestClient(app).delete(f"/api/users/{kim_id}/protection")
+    assert r.status_code == 401
+    r = admin.delete(f"/api/users/{admin_id}/protection")
+    assert r.status_code == 400
+    r = admin.delete(f"/api/users/{stranger.id}/protection")
+    assert r.status_code == 404
+    r = admin.delete("/api/users/99999/protection")
+    assert r.status_code == 404
     assert count(Passkey, "kim") == 1 and kim.get("/api/auth/me").status_code == 200

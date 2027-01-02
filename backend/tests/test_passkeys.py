@@ -250,9 +250,12 @@ def test_delete_passkey(admin):
     device, passkey_id = add_passkey(admin)
     add_user(admin)
     kim, _ = login("kim")
-    assert kim.delete(f"/api/auth/passkeys/{passkey_id}").status_code == 404
-    assert admin.delete("/api/auth/passkeys/99999").status_code == 404
-    assert admin.delete(f"/api/auth/passkeys/{passkey_id}").status_code == 204
+    r = kim.delete(f"/api/auth/passkeys/{passkey_id}")
+    assert r.status_code == 404
+    r = admin.delete("/api/auth/passkeys/99999")
+    assert r.status_code == 404
+    r = admin.delete(f"/api/auth/passkeys/{passkey_id}")
+    assert r.status_code == 204
     assert admin.get("/api/auth/security").json()["passkeys"] == []
     client = TestClient(app)
     assert sign_in(client, device.get(login_options(client))).status_code == 401
