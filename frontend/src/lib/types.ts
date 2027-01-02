@@ -18,6 +18,38 @@ export interface User {
 	username: string;
 	display_name: string;
 	is_admin: boolean;
+	/** Has two-factor sign-in or a passkey */
+	protected: boolean;
+}
+
+export interface SetupStatus {
+	needs_setup: boolean;
+	/** At least one passkey exists on this server */
+	passkey_login: boolean;
+}
+
+export type LoginResult = { second_factor_required: false; me: Me } | { second_factor_required: true; me: null };
+
+export interface Passkey {
+	id: number;
+	name: string;
+	created_at: string;
+	last_used_at: string | null;
+}
+
+export interface SecurityStatus {
+	/** False without BUDGIE_SECRET_KEY on the server */
+	totp_available: boolean;
+	totp_enabled: boolean;
+	recovery_codes_left: number;
+	passkeys: Passkey[];
+}
+
+export interface TotpSetup {
+	secret: string;
+	uri: string;
+	/** data:image/svg+xml URI */
+	qr_svg: string;
 }
 
 export interface Account {

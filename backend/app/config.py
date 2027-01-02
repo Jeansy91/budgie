@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     session_days: int = 30
     # Send the session cookie over HTTPS only. Set to false when serving without TLS.
     cookie_secure: bool = True
+    # Address Budgie is opened at, e.g. https://budgie.example.lan. Passkeys are bound to its host name.
+    # Empty = https:// plus the host name of the request's Host header, without its port.
+    # Set it if Budgie is opened on another port than 443.
+    origin: str = ""
     # Maximum size of an uploaded CSV file in bytes
     max_upload_bytes: int = 10 * 1024 * 1024
     # Maximum size of a receipt (PDF or photo) in bytes. Receipts are stored in the database.

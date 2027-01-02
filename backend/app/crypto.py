@@ -1,9 +1,12 @@
-"""Encryption of stored bank data (Fernet: AES-128-CBC + HMAC-SHA256).
+"""Encryption of stored secrets (Fernet: AES-128-CBC + HMAC-SHA256): bank data and TOTP secrets.
 
 The key is derived from `BUDGIE_SECRET_KEY` and is never stored in the
 database. Someone with only a database backup cannot read the data.
 By default the PIN is not stored. Only if the user opts into automatic
 fetching is it stored here encrypted too (see fints/autosync.py).
+
+The derivation context is named after FinTS, its first use. It stays, so existing data
+remains readable.
 """
 
 import base64

@@ -30,9 +30,43 @@ MESSAGES: dict[str, dict[str, str]] = {
     "auth.already_set_up": {"de": "Budgie ist bereits eingerichtet", "en": "Budgie is already set up"},
     "auth.invalid_login": {"de": "Nutzername oder Passwort falsch", "en": "Wrong username or password"},
     "auth.wrong_password": {"de": "Aktuelles Passwort falsch", "en": "Current password is wrong"},
+    "auth.wrong_code": {"de": "Falscher Code", "en": "Wrong code"},
+    "auth.login_expired": {
+        "de": "Anmeldung abgelaufen. Bitte gib dein Passwort erneut ein",
+        "en": "Sign-in expired. Please enter your password again",
+    },
+    "auth.second_factor_locked": {
+        "de": "Zu viele falsche Codes. Versuche es in 15 Minuten erneut",
+        "en": "Too many wrong codes. Try again in 15 minutes",
+    },
+    "auth.totp_unavailable": {
+        "de": "Zwei-Faktor-Anmeldung braucht BUDGIE_SECRET_KEY (mindestens 16 Zeichen)",
+        "en": "Two-factor authentication needs BUDGIE_SECRET_KEY (at least 16 characters)",
+    },
+    "auth.totp_already_enabled": {
+        "de": "Zwei-Faktor-Anmeldung ist bereits aktiv",
+        "en": "Two-factor authentication is already on",
+    },
+    "auth.totp_not_enabled": {"de": "Zwei-Faktor-Anmeldung ist nicht aktiv", "en": "Two-factor authentication is off"},
+    "auth.totp_not_set_up": {"de": "Bitte starte die Einrichtung erneut", "en": "Please start the setup again"},
+    "auth.passkey_failed": {"de": "Anmeldung mit Passkey fehlgeschlagen", "en": "Signing in with the passkey failed"},
+    "auth.passkey_register_failed": {
+        "de": "Der Passkey konnte nicht hinzugefügt werden",
+        "en": "The passkey could not be added",
+    },
+    "auth.passkey_exists": {"de": "Dieser Passkey ist bereits registriert", "en": "This passkey is already registered"},
+    "auth.passkey_not_found": {"de": "Passkey nicht gefunden", "en": "Passkey not found"},
+    "auth.passkey_origin": {
+        "de": "Passkeys sind unter dieser Adresse nicht verfügbar",
+        "en": "Passkeys are not available at this address",
+    },
     "users.username_taken": {"de": "Nutzername ist vergeben", "en": "Username is already taken"},
     "users.not_found": {"de": "Nutzer nicht gefunden", "en": "User not found"},
     "users.cannot_delete_self": {"de": "Du kannst dich nicht selbst löschen", "en": "You cannot delete yourself"},
+    "users.cannot_reset_self": {
+        "de": "Deinen eigenen Anmeldeschutz änderst du in den Einstellungen",
+        "en": "Change your own sign-in protection in the settings",
+    },
     # Accounts
     "accounts.not_found": {"de": "Konto nicht gefunden", "en": "Account not found"},
     "accounts.unknown_user": {"de": "Unbekannter Nutzer", "en": "Unknown user"},

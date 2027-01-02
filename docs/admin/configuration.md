@@ -13,7 +13,7 @@ docker compose up -d
 | `BUDGIE_VERSION` | `latest` | Which images are pulled, see [Backup and updates](backup-and-updates.md#versions) |
 | `POSTGRES_PASSWORD` | required | Password of the database |
 | `BUDGIE_HOST` | required | Host name of Budgie, without `https://` |
-| `BUDGIE_ORIGIN` | `https://` and the host name | Full address of the web interface. Only needed without HTTPS or with an unusual port. |
+| `BUDGIE_ORIGIN` | `https://` and the host name | Full address of the web interface. Only needed without HTTPS or with an unusual port. Passkeys are tied to it. |
 | `BUDGIE_COOKIE_SECURE` | `true` | Send the session cookie over HTTPS only |
 | `TRAEFIK_NETWORK` | `traefik` | Docker network of the reverse proxy |
 | `TRAEFIK_ENTRYPOINT` | `websecure` | Traefik entry point |
@@ -26,7 +26,7 @@ How to get these values is described under [Set up bank access](bank-access.md).
 | Variable | Default | Meaning |
 |---|---|---|
 | `BUDGIE_FINTS_PRODUCT_ID` | empty | Your FinTS product ID. Required for the bank sync. |
-| `BUDGIE_SECRET_KEY` | empty | Key that encrypts stored bank logins. Required for the bank sync. |
+| `BUDGIE_SECRET_KEY` | empty | Key that encrypts stored bank logins and the secrets of authenticator apps. Required for the bank sync and two-factor sign-in. |
 | `BUDGIE_FINTS_AUTO_SYNC` | `true` | Allow automatic fetching. `false` turns it off for the whole installation. |
 
 ## Categories and AI

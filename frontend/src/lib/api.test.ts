@@ -21,6 +21,20 @@ import {
 	logoutUser,
 	readReceipt,
 	receiptFileUrl,
+	addPasskey,
+	deletePasskey,
+	disableTotp,
+	enableTotp,
+	getPasskeyLoginOptions,
+	getPasskeyOptions,
+	getSecurity,
+	getSetupStatus,
+	login,
+	loginSecondFactor,
+	loginWithPasskey,
+	renewRecoveryCodes,
+	resetProtection,
+	setupTotp,
 	removeSplits,
 	saveBudgetSettings,
 	saveReceiptItems,
@@ -228,5 +242,33 @@ describe('shared endpoints', () => {
 			['PUT /api/budget-month/settings', true]
 		]);
 		expect(fetchMock.mock.calls[0][1].body).toBe(JSON.stringify(settings));
+	});
+});
+
+describe('sign-in protection', () => {
+	const credential = { id: 'abc' } as never;
+
+	it.each([
+		['GET', '/api/auth/setup', () => getSetupStatus(), undefined],
+		['POST', '/api/auth/login', () => login('anna', 'pw'), { username: 'anna', password: 'pw' }],
+		['POST', '/api/auth/login/second-factor', () => loginSecondFactor('123456'), { code: '123456' }],
+		['POST', '/api/auth/passkey/login/options', () => getPasskeyLoginOptions(), undefined],
+		['POST', '/api/auth/passkey/login', () => loginWithPasskey(credential), { credential }],
+		['GET', '/api/auth/security', () => getSecurity(), undefined],
+		['POST', '/api/auth/totp/setup', () => setupTotp('pw'), { password: 'pw' }],
+		['POST', '/api/auth/totp/enable', () => enableTotp('123456'), { code: '123456' }],
+		['POST', '/api/auth/totp/disable', () => disableTotp('pw'), { password: 'pw' }],
+		['POST', '/api/auth/recovery-codes', () => renewRecoveryCodes('pw'), { password: 'pw' }],
+		['POST', '/api/auth/passkeys/options', () => getPasskeyOptions('pw'), { password: 'pw' }],
+		['POST', '/api/auth/passkeys', () => addPasskey('Mac', credential), { name: 'Mac', credential }],
+		['DELETE', '/api/auth/passkeys/3', () => deletePasskey(3), undefined],
+		['DELETE', '/api/users/2/protection', () => resetProtection(2), undefined]
+	] as const)('%s %s', async (method, path, call, body) => {
+		fetchMock.mockResolvedValue(json({}));
+		await call();
+		const [url, init] = fetchMock.mock.calls[0];
+		expect(url).toBe(path);
+		expect(init.method).toBe(method);
+		expect(init.body && JSON.parse(init.body)).toEqual(body);
 	});
 });

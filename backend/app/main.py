@@ -8,6 +8,7 @@ from .config import get_settings
 from .fints import scheduler
 from .i18n import LocaleMiddleware
 from .routers import (
+    account_security,
     accounts,
     ai,
     auth,
@@ -47,6 +48,7 @@ app.add_middleware(LocaleMiddleware)
 api = APIRouter(prefix="/api")
 for module in (
     auth,
+    account_security,
     users,
     accounts,
     categories,

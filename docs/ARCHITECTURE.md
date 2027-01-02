@@ -146,6 +146,14 @@ Recurring payments (`GET /reports/recurring`) are detected on request and not st
 - Each account is either visible to all users or only to selected members.
 - Every user manages their own bank logins.
 
+### Signing in
+
+- **Password**, optionally followed by a **second factor** (TOTP, RFC 6238). The secret is encrypted with `BUDGIE_SECRET_KEY`; a code works once. Ten recovery codes are stored as hashes and need no key. After five wrong codes the second factor is locked for 15 minutes.
+- **Passkey** (WebAuthn, discoverable, user verification required): signs in alone, because it already combines the device with a fingerprint, face or PIN. The password stays as another way in.
+- Between the steps, a short-lived `budgie_challenge` cookie refers to a row in `auth_challenges`. A session starts only after the last step. WebAuthn challenges are used once.
+- Passkeys are bound to the host name of `BUDGIE_ORIGIN`, or to the host name of the request (HTTPS, standard port) if it is not set.
+- Changing any of this needs the current password, except removing a passkey. Admins can reset the protection of others, which also ends their sessions. Turning on the second factor or changing the password ends the other sessions of that person.
+
 ## Default categories
 
 Categories can be changed at any time in the UI. The default categories carry a stable key (`app/seed.py`) and are shown in the user's language (English names are listed in `app/seed.py`); the database stores the German names below. Once a category is renamed it keeps the name the user typed in every language, and categories the user creates are never translated.

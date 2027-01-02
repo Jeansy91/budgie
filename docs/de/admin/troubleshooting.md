@@ -88,6 +88,36 @@ db.commit()"
 
 Die Person sollte es danach unter **Einstellungen** ändern.
 
+### Ein Admin hat den zweiten Faktor verloren
+
+Anderen Personen hilft ein Admin unter [Einstellungen](users.md#handy-oder-passkey-verloren). Kommt kein Admin mehr hinein, schalte die Zwei-Faktor-Anmeldung auf dem Server aus; ersetz den Nutzernamen:
+
+```sh
+docker compose exec api python -c "
+from app.db import SessionLocal
+from app.models import User
+from app.protection import remove_protection
+db = SessionLocal()
+user = db.query(User).filter_by(username='alex').one()
+remove_protection(db, user)
+db.commit()"
+```
+
+Das entfernt auch die Passkeys und meldet die Person überall ab. Das Passwort bleibt.
+
+### Passkeys funktionieren nicht
+
+- **Der Knopf zum Hinzufügen fehlt:** Der Browser erlaubt Passkeys nur über HTTPS mit einem Zertifikat, dem er vertraut.
+- **Die Adresse passt nicht:** Passkeys gehören zu einem Hostnamen. Öffne Budgie unter der Adresse aus `BUDGIE_HOST`, oder setz `BUDGIE_ORIGIN`, wenn die Adresse einen Port hat.
+- **Der Hostname hat sich geändert:** Alte Passkeys gelten nicht mehr. Melde dich mit dem Passwort an, entfern sie und leg neue an.
+- **Du nutzt die IP-Adresse:** Passkeys brauchen einen Hostnamen, eine IP-Adresse reicht nicht.
+
+### Budgie nimmt den Code nicht an
+
+Die Uhren gehen auseinander. Der Code aus der App passt nur, wenn Handy und Server auf etwa 30 Sekunden übereinstimmen. Stell beide auf automatische Uhrzeit. Nimm bis dahin einen Wiederherstellungscode.
+
+Hat sich `BUDGIE_SECRET_KEY` geändert, gelten Codes aus der App auch nicht mehr. Melde dich mit einem Wiederherstellungscode an, schalte die Zwei-Faktor-Anmeldung aus und richte sie neu ein.
+
 ## Es klemmt noch immer?
 
 [Öffne ein Issue](https://github.com/Jeansy91/budgie/issues/new/choose) mit Version und Log, gern auf Deutsch. Entfern vorher Kontonummern, Namen und Beträge.

@@ -21,17 +21,21 @@ Sortieren, Texterkennung und Sprachmodell funktionieren ohne Internet. Die Logos
 | Banking-PIN | Nicht gespeichert. Nur beim automatischen Abruf, und dann mit demselben Schlüssel verschlüsselt |
 | TANs | Nicht gespeichert |
 | Passwörter der Nutzer | Als scrypt-Hash |
+| Geheimnis der Authenticator-App | Verschlüsselt mit `BUDGIE_SECRET_KEY` |
+| Wiederherstellungscodes | Als Hash |
+| Passkeys | Nur der öffentliche Schlüssel. Der private bleibt auf dem Gerät. |
 | Exporte von Amazon und PayPal | Nur, was eine Bestellung oder Zahlung ausmacht. Adressen, E-Mail-Adressen, Telefonnummern und Sendungsnummern werden übersprungen. |
 
 Eine gespeicherte PIN wird gelöscht, wenn die Person den automatischen Abruf ausschaltet, wenn sich der Zugang ändert und wenn die Bank sie ablehnt. Wer Datenbank und Schlüssel hat, könnte sie lesen.
 
 ## Nicht offen ins Internet
 
-Budgie ist für das Heimnetz gedacht. Es hat keinen Schutz gegen das Durchprobieren von Passwörtern und keinen zweiten Faktor. Nimm für den Zugriff von unterwegs ein VPN wie WireGuard.
+Budgie ist für das Heimnetz gedacht. Es hat keinen Schutz gegen das Durchprobieren von Passwörtern. Mit der [Zwei-Faktor-Anmeldung](../user/settings.md#zwei-faktor-anmeldung) nützt ein erratenes Passwort nichts, sie ist aber aus, bis eine Person sie einschaltet. Nimm für den Zugriff von unterwegs ein VPN wie WireGuard.
 
 ## Empfehlungen
 
 - Nutz auch zu Hause HTTPS und lass `BUDGIE_COOKIE_SECURE` auf `true`.
+- Schalte die Zwei-Faktor-Anmeldung ein, zumindest für Admins.
 - Nimm lange zufällige Werte für `POSTGRES_PASSWORD` und `BUDGIE_SECRET_KEY`.
 - Bewahre den Schlüssel und die Datenbanksicherung an verschiedenen Orten auf.
 - Bleib bei den Releases aktuell. Nur das neueste bekommt Sicherheitskorrekturen.

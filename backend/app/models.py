@@ -13,6 +13,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     Column,
     Date,
@@ -85,6 +86,14 @@ class BudgetPeriod(str, enum.Enum):
     year = "year"  # the calendar year
 
 
+class ChallengePurpose(str, enum.Enum):
+    """Which step a short-lived sign-in challenge belongs to."""
+
+    login_second_factor = "login_second_factor"
+    passkey_login = "passkey_login"
+    passkey_register = "passkey_register"
+
+
 class RuleField(str, enum.Enum):
     payee = "payee"  # counterparty, any direction
     recipient = "recipient"  # counterparty, outgoing only (amount < 0)
@@ -124,8 +133,57 @@ class User(Base):
     # UI language ("de", "en"); NULL = follow the browser
     language: Mapped[str | None] = mapped_column(String(5))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # TOTP secret, encrypted (app/crypto.py). Without totp_enabled_at the setup is not finished.
+    totp_secret_enc: Mapped[str | None] = mapped_column(Text)
+    totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Time step of the last accepted code; each code works once
+    totp_last_step: Mapped[int | None] = mapped_column(BigInteger)
+    second_factor_failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    second_factor_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Random WebAuthn user handle, created with the first passkey
+    webauthn_id: Mapped[bytes | None] = mapped_column(LargeBinary, unique=True)
 
     household: Mapped[Household] = relationship()
+
+
+class RecoveryCode(Base):
+    """One-time code replacing a TOTP code. Only its hash is stored."""
+
+    __tablename__ = "recovery_codes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+
+
+class Passkey(Base):
+    """A WebAuthn credential that signs its user in."""
+
+    __tablename__ = "passkeys"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    credential_id: Mapped[bytes] = mapped_column(LargeBinary, unique=True)
+    public_key: Mapped[bytes] = mapped_column(LargeBinary)
+    sign_count: Mapped[int] = mapped_column(BigInteger)
+    transports: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
+    # Host name the passkey was created for; it does not work on another one
+    rp_id: Mapped[str] = mapped_column(String(255))
+    name: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AuthChallenge(Base):
+    """State between two steps of a sign-in or passkey registration, see app/challenges.py."""
+
+    __tablename__ = "auth_challenges"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    purpose: Mapped[ChallengePurpose] = mapped_column(_enum(ChallengePurpose, "challenge_purpose"))
+    challenge: Mapped[bytes | None] = mapped_column(LargeBinary)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class UserSession(Base):

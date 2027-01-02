@@ -13,7 +13,7 @@ def upload(client, data: bytes, **form):
 
 
 def test_setup_only_once(admin):
-    assert admin.get("/api/auth/setup").json() == {"needs_setup": False}
+    assert admin.get("/api/auth/setup").json() == {"needs_setup": False, "passkey_login": False}
     r = admin.post("/api/auth/setup", json={"username": "zwei", "display_name": "Zwei", "password": "geheim123"})
     assert r.status_code == 409
 
@@ -24,6 +24,7 @@ def test_login_logout(admin):
     assert fresh.post("/api/auth/login", json={"username": "alex", "password": "falsch"}).status_code == 401
     r = fresh.post("/api/auth/login", json={"username": "ALEX", "password": "geheim123"})
     assert r.status_code == 200
+    assert r.json()["second_factor_required"] is False and r.json()["me"]["username"] == "alex"
     assert fresh.get("/api/auth/me").json()["household_name"] == "Familie Test"
     assert fresh.post("/api/auth/logout").status_code == 204
     assert fresh.get("/api/auth/me").status_code == 401

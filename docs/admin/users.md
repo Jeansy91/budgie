@@ -20,6 +20,7 @@ Tell the person the password. They can change it under **Settings › Change pas
 | Change categories, rules and settings | yes | yes |
 | Add own bank logins | yes | yes |
 | Add and delete people | no | yes |
+| Reset the sign-in protection of others | no | yes |
 
 An admin does not automatically see private accounts of others.
 
@@ -34,6 +35,14 @@ Rules and categories are still shared. The text of a rule can give away where so
 ## Bank logins are personal
 
 A bank login belongs to the person who added it. Others see the accounts it brings along if they are shared, but not the login. They cannot fetch with it.
+
+## Lost phone or passkey
+
+Everyone can protect their login with [two-factor sign-in and passkeys](../user/settings.md#two-factor-sign-in). If someone has lost the device and the recovery codes, an admin can help: choose **Reset sign-in protection** in the menu behind the person's name.
+
+This turns two-factor sign-in off, removes all passkeys and signs the person out everywhere. They then sign in with their password and can set everything up again. Make sure that the request really comes from that person.
+
+If the only admin is locked out, use the [command on the server](troubleshooting.md#an-admin-lost-the-second-factor).
 
 ## Delete a person
 
