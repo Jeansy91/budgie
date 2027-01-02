@@ -88,6 +88,36 @@ db.commit()"
 
 The person should then change it under **Settings**.
 
+### An admin lost the second factor
+
+Other people can be helped by an admin under [Settings](users.md#lost-phone-or-passkey). If no admin can sign in, turn two-factor sign-in off on the server; replace the username:
+
+```sh
+docker compose exec api python -c "
+from app.db import SessionLocal
+from app.models import User
+from app.protection import remove_protection
+db = SessionLocal()
+user = db.query(User).filter_by(username='alex').one()
+remove_protection(db, user)
+db.commit()"
+```
+
+This also removes the passkeys and signs the person out everywhere. The password stays.
+
+### Passkeys do not work
+
+- **There is no button to add one:** the browser only allows passkeys over HTTPS with a certificate it trusts.
+- **The address does not match:** passkeys belong to one host name. Open Budgie under the address from `BUDGIE_HOST`, or set `BUDGIE_ORIGIN` if the address has a port.
+- **The host name has changed:** old passkeys no longer work. Sign in with the password, remove them and add new ones.
+- **You use the IP address:** passkeys need a host name, an IP address is not enough.
+
+### Budgie does not accept a code
+
+The clocks differ. The code from the app only fits if phone and server agree to within about 30 seconds. Set both to automatic time. Until then, use a recovery code.
+
+If `BUDGIE_SECRET_KEY` has changed, codes from the app no longer work either. Sign in with a recovery code, turn two-factor sign-in off and set it up again.
+
 ## Still stuck?
 
 [Open an issue](https://github.com/Jeansy91/budgie/issues/new/choose) with the version and the log. Remove account numbers, names and amounts first.

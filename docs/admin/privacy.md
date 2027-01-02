@@ -21,17 +21,21 @@ Sorting, text recognition and the language model work without the internet. The 
 | Banking PIN | Not stored. Only with automatic fetching, and then encrypted with the same key |
 | TANs | Not stored |
 | Passwords of the users | As a scrypt hash |
+| Secret of the authenticator app | Encrypted with `BUDGIE_SECRET_KEY` |
+| Recovery codes | As a hash |
+| Passkeys | Only the public key. The private one stays on the device. |
 | Amazon and PayPal exports | Only what identifies an order or payment. Addresses, e-mail addresses, phone numbers and tracking numbers are skipped. |
 
 A stored PIN is deleted when the person turns automatic fetching off, when the login changes and when the bank rejects it. Whoever has both the database and the key could read it.
 
 ## Keep it off the internet
 
-Budgie is meant for the home network. It has no protection against password guessing and no second factor. For access on the go, use a VPN such as WireGuard.
+Budgie is meant for the home network. It has no protection against password guessing. [Two-factor sign-in](../user/settings.md#two-factor-sign-in) makes a guessed password useless, but it is off until a person turns it on. For access on the go, use a VPN such as WireGuard.
 
 ## Recommendations
 
 - Use HTTPS, also at home, and leave `BUDGIE_COOKIE_SECURE` at `true`.
+- Turn on two-factor sign-in, at least for admins.
 - Use long random values for `POSTGRES_PASSWORD` and `BUDGIE_SECRET_KEY`.
 - Store the key and the database backup in different places.
 - Keep up with releases. Only the newest one receives security fixes.

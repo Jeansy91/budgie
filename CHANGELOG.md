@@ -8,12 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Two-factor sign-in and passkeys, both optional for each person under "Settings". Two-factor sign-in asks for a code from an authenticator app after the password, with ten recovery codes for a lost phone; it needs `BUDGIE_SECRET_KEY`. A passkey signs in alone, with fingerprint, face or device PIN, and needs HTTPS. Admins can reset the protection of other people. The `api` service now also gets `BUDGIE_ORIGIN`, so take over the new `docker-compose.yml` if you use passkeys with an unusual port. Adds a database migration.
 - Reports: a new tab "Reports" in the overview shows the history of a category over twelve months, with the year before, the monthly budget, the average, the largest payees and a table of all figures. A second view, "Year", shows income, expenses and net of a calendar year and a table of all categories by month with totals and the change against the year before. A third view, "Fixed costs", lists the recurring payments detected from the transactions (monthly to yearly), what they cost per month, their share of the average income and lasting price changes; entries can be hidden for the household. Adds a database migration.
 - Monthly and yearly budgets per category: the overview has a new tab "Budgets" with what is left, what is overspent and what has no budget, and the month view shows a bar for main categories with a budget. Spending on shared accounts counts, private accounts are shown separately. A change applies from the chosen month on. Each monthly budget can optionally carry what is left or overspent over to the next month. A yearly budget counts the spending since January and has its own list; a subcategory with one does not count in the monthly budget of its main category. Adds database migrations.
 - A website and a GitHub wiki with an admin guide and a user guide in English and German, both built from `docs/`. It covers installation without Traefik, backup and restore, and resetting a forgotten password, none of which was documented before.
 
 ### Changed
 
+- Changing the password signs the person out on all other devices.
 - Minor and patch updates of backend and frontend dependencies and GitHub Actions, fast-check 5 for the frontend tests and Inter 6 on the website. The development dependency minimatch is updated to fix three security advisories.
 
 ### Fixed

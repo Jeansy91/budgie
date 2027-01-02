@@ -1,5 +1,6 @@
 import { goto } from '$app/navigation';
 import { getLocale, t } from '#lib/i18n/index.svelte.ts';
+import type { AuthenticationCredentialJSON, RegistrationCredentialJSON } from '#lib/auth/webauthn.ts';
 import type {
 	Account,
 	BankConnection,
@@ -23,7 +24,13 @@ import type {
 	TransactionBrief,
 	TransactionOrderLink,
 	TransferSettings,
-	User
+	User,
+	LoginResult,
+	Me,
+	Passkey,
+	SecurityStatus,
+	SetupStatus,
+	TotpSetup
 } from '#lib/types.ts';
 
 export class ApiError extends Error {
@@ -148,6 +155,43 @@ export const listConnections = () => api<BankConnection[]>('/fints/connections')
 export const updateConnection = (id: number, body: Record<string, unknown>) => api(`/fints/connections/${id}`, { method: 'PATCH', body });
 
 export const logoutUser = () => api('/auth/logout', { method: 'POST' });
+
+// --- Sign-in, two-factor and passkeys ------------------------------------------------------------
+
+export const getSetupStatus = () => api<SetupStatus>('/auth/setup');
+
+export const login = (username: string, password: string) =>
+	api<LoginResult>('/auth/login', { method: 'POST', body: { username, password } });
+
+/** A 6-digit code or a recovery code */
+export const loginSecondFactor = (code: string) => api<Me>('/auth/login/second-factor', { method: 'POST', body: { code } });
+
+export const getPasskeyLoginOptions = () => api<PublicKeyCredentialRequestOptionsJSON>('/auth/passkey/login/options', { method: 'POST' });
+
+export const loginWithPasskey = (credential: AuthenticationCredentialJSON) =>
+	api<Me>('/auth/passkey/login', { method: 'POST', body: { credential } });
+
+export const getSecurity = () => api<SecurityStatus>('/auth/security');
+
+export const setupTotp = (password: string) => api<TotpSetup>('/auth/totp/setup', { method: 'POST', body: { password } });
+
+export const enableTotp = (code: string) => api<{ recovery_codes: string[] }>('/auth/totp/enable', { method: 'POST', body: { code } });
+
+export const disableTotp = (password: string) => api<void>('/auth/totp/disable', { method: 'POST', body: { password } });
+
+export const renewRecoveryCodes = (password: string) =>
+	api<{ recovery_codes: string[] }>('/auth/recovery-codes', { method: 'POST', body: { password } });
+
+export const getPasskeyOptions = (password: string) =>
+	api<PublicKeyCredentialCreationOptionsJSON>('/auth/passkeys/options', { method: 'POST', body: { password } });
+
+export const addPasskey = (name: string, credential: RegistrationCredentialJSON) =>
+	api<Passkey>('/auth/passkeys', { method: 'POST', body: { name, credential } });
+
+export const deletePasskey = (id: number) => api<void>(`/auth/passkeys/${id}`, { method: 'DELETE' });
+
+/** Admin: removes two-factor sign-in and passkeys of another person and ends their sessions */
+export const resetProtection = (userId: number) => api<void>(`/users/${userId}/protection`, { method: 'DELETE' });
 
 // --- Settings ------------------------------------------------------------------------------------
 

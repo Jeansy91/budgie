@@ -20,6 +20,7 @@ Gib der Person das Passwort weiter. Sie kann es unter **Einstellungen › Passwo
 | Kategorien, Regeln und Einstellungen ändern | ja | ja |
 | Eigene Bankzugänge hinzufügen | ja | ja |
 | Personen hinzufügen und löschen | nein | ja |
+| Anmeldeschutz anderer zurücksetzen | nein | ja |
 
 Private Konten anderer sieht auch ein Admin nicht automatisch.
 
@@ -34,6 +35,14 @@ Regeln und Kategorien bleiben gemeinsam. Der Text einer Regel kann verraten, wo 
 ## Bankzugänge sind persönlich
 
 Ein Bankzugang gehört der Person, die ihn angelegt hat. Andere sehen die Konten daraus, wenn sie gemeinsam sind, aber nicht den Zugang. Damit abrufen können sie nicht.
+
+## Handy oder Passkey verloren
+
+Jede Person kann ihren Zugang mit [Zwei-Faktor-Anmeldung und Passkeys](../user/settings.md#zwei-faktor-anmeldung) schützen. Sind Gerät und Wiederherstellungscodes weg, kann ein Admin helfen: Wähl **Anmeldeschutz zurücksetzen** im Menü hinter dem Namen.
+
+Das schaltet die Zwei-Faktor-Anmeldung aus, entfernt alle Passkeys und meldet die Person überall ab. Sie meldet sich dann mit ihrem Passwort an und kann alles neu einrichten. Vergewissere dich, dass die Bitte wirklich von dieser Person kommt.
+
+Ist der einzige Admin ausgesperrt, nimm den [Befehl auf dem Server](troubleshooting.md#ein-admin-hat-den-zweiten-faktor-verloren).
 
 ## Person löschen
 

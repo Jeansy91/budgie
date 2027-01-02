@@ -1,9 +1,10 @@
 from fastapi import APIRouter, status
-from sqlalchemy import select
+from sqlalchemy import exists, or_, select
 
 from ..deps import DB, AdminUser, CurrentUser
 from ..i18n import http_error
-from ..models import User
+from ..models import Passkey, User
+from ..protection import remove_protection
 from ..schemas import UserIn, UserOut
 from ..security import hash_password
 
@@ -12,7 +13,9 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 @router.get("", response_model=list[UserOut])
 def list_users(db: DB, user: CurrentUser):
-    return db.scalars(select(User).where(User.household_id == user.household_id).order_by(User.id)).all()
+    protected = or_(User.totp_enabled_at.is_not(None), exists().where(Passkey.user_id == User.id))
+    rows = db.execute(select(User, protected).where(User.household_id == user.household_id).order_by(User.id))
+    return [UserOut.model_validate(u).model_copy(update={"protected": p}) for u, p in rows]
 
 
 @router.post("", response_model=UserOut, status_code=201)
@@ -40,4 +43,16 @@ def delete_user(user_id: int, db: DB, admin: AdminUser):
     if user.id == admin.id:
         raise http_error(status.HTTP_400_BAD_REQUEST, "users.cannot_delete_self")
     db.delete(user)
+    db.commit()
+
+
+@router.delete("/{user_id}/protection", status_code=204)
+def reset_protection(user_id: int, db: DB, admin: AdminUser):
+    """For someone who lost their device: removes TOTP and passkeys and ends their sessions."""
+    user = db.get(User, user_id)
+    if user is None or user.household_id != admin.household_id:
+        raise http_error(status.HTTP_404_NOT_FOUND, "users.not_found")
+    if user.id == admin.id:
+        raise http_error(status.HTTP_400_BAD_REQUEST, "users.cannot_reset_self")
+    remove_protection(db, user)
     db.commit()

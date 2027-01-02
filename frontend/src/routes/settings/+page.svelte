@@ -12,11 +12,13 @@
 		listCategories,
 		listUsers,
 		logoutUser,
+		resetProtection,
 		saveBudgetSettings,
 		saveTransferSettings
 	} from '#lib/api.ts';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { ActionMenu, Checkbox, Modal, PasswordInput, RadioGroup, Switch, SettingSubRow, type MenuItem } from '#lib/ui/index.ts';
+	import SecuritySettings from '#lib/settings/security/SecuritySettings.svelte';
 	import BudgetMonthSettings from '#lib/settings/BudgetMonthSettings.svelte';
 	import TransferSettingsForm from '#lib/settings/TransferSettings.svelte';
 	import DayStepper from '#lib/DayStepper.svelte';
@@ -156,8 +158,32 @@
 
 	let menuItems = $derived.by((): MenuItem[] => {
 		const user = menu?.user;
-		return user ? [{ label: t('common.delete'), danger: true, onselect: () => (doomed = user) }] : [];
+		if (!user) return [];
+		const reset = user.protected ? [{ label: t('settingsPage.resetProtection'), onselect: () => (unprotect = user) }] : [];
+		return [...reset, { label: t('common.delete'), danger: true, onselect: () => (doomed = user) }];
 	});
+
+	let unprotect = $state<User | null>(null);
+	let resetting = $state(false);
+
+	async function reset() {
+		if (!unprotect) return;
+		resetting = true;
+		try {
+			await resetProtection(unprotect.id);
+			done(t('settingsPage.protectionReset'));
+		} catch (e) {
+			fail(e);
+		}
+		await loadUsers();
+		unprotect = null;
+		resetting = false;
+	}
+
+	function done(message: string) {
+		error = '';
+		notice = message;
+	}
 
 	function open(which: 'budget' | 'transfers' | 'user' | 'password') {
 		formError = '';
@@ -368,6 +394,7 @@
 					{t('settings.change')}
 				</button>
 			</div>
+			<SecuritySettings onnotice={done} onerror={fail} />
 			<!-- With the sidebar the sign-out button is always at hand -->
 			<div class="item signout">
 				<strong class="text">{t('nav.logout')}</strong>
@@ -415,6 +442,14 @@
 	{/snippet}
 </Modal>
 
+<Modal open={unprotect !== null} title={t('settingsPage.resetProtection')} closable={!resetting} onclose={() => (unprotect = null)}>
+	<p class="break-anywhere">{t('settingsPage.resetProtectionText', { name: unprotect?.display_name ?? '' })}</p>
+	{#snippet footer()}
+		<button type="button" class="secondary" disabled={resetting} onclick={() => (unprotect = null)}>{t('common.cancel')}</button>
+		<button type="button" class="danger" disabled={resetting} onclick={reset}>{t('settingsPage.resetProtectionConfirm')}</button>
+	{/snippet}
+</Modal>
+
 <Modal open={dialog === 'password'} title={t('settings.changePassword')} backdropClose={false} onclose={() => (dialog = null)}>
 	<form id="change-password" class="fields" onsubmit={changePassword}>
 		<label>
@@ -453,20 +488,20 @@
 		margin: 0;
 		padding: 0;
 	}
-	.item {
+	/* The :global(:where()) rules also style the entries of SecuritySettings */
+	.settings :global(:where(.item)) {
 		display: flex;
 		align-items: center;
 		gap: 1rem;
 		min-height: 4.4rem;
 		padding: 0.85rem 1.25rem;
 	}
-	.entry + .entry,
-	.item + .item,
+	.settings :global(:where(.entry + .entry, .entry + .item, .item + .entry, .item + .item)),
 	li + li,
 	ul:not(:empty) + .item {
 		border-top: 1px solid var(--border);
 	}
-	.text {
+	.settings :global(:where(.text)) {
 		flex: 1;
 		display: flex;
 		flex-direction: column;
@@ -484,13 +519,13 @@
 		font-weight: 600;
 	}
 	/* Sub-settings hang below their switch, closer to it than to the next entry */
-	.subs {
+	.settings :global(:where(.subs)) {
 		margin: -0.35rem 1.25rem 0.9rem 2.25rem;
 		background: var(--surface-2);
 		border-radius: var(--radius-sm);
 		overflow: hidden;
 	}
-	.subs > :global(* + *) {
+	.settings :global(:where(.subs) > * + *) {
 		border-top: 1px solid var(--border);
 	}
 	.subs :global(.stepper) {
@@ -520,7 +555,7 @@
 		width: 2.75rem;
 		height: 2.75rem;
 	}
-	.item > button.secondary {
+	.settings :global(:where(.item) > button.secondary) {
 		min-height: 2.75rem;
 	}
 	.language {
@@ -544,10 +579,10 @@
 		.subtitle {
 			display: none;
 		}
-		.item {
+		.settings :global(:where(.item)) {
 			padding: 0.85rem 1rem;
 		}
-		.subs {
+		.settings :global(:where(.subs)) {
 			margin-inline: 1rem;
 		}
 		.language .text {

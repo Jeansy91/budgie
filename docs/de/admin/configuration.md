@@ -13,7 +13,7 @@ docker compose up -d
 | `BUDGIE_VERSION` | `latest` | Welche Images geladen werden, siehe [Sicherung und Updates](backup-and-updates.md#versionen) |
 | `POSTGRES_PASSWORD` | Pflicht | Passwort der Datenbank |
 | `BUDGIE_HOST` | Pflicht | Hostname von Budgie, ohne `https://` |
-| `BUDGIE_ORIGIN` | `https://` und der Hostname | Vollständige Adresse der Weboberfläche. Nur nötig ohne HTTPS oder mit ungewöhnlichem Port. |
+| `BUDGIE_ORIGIN` | `https://` und der Hostname | Vollständige Adresse der Weboberfläche. Nur nötig ohne HTTPS oder mit ungewöhnlichem Port. Passkeys sind daran gebunden. |
 | `BUDGIE_COOKIE_SECURE` | `true` | Sitzungs-Cookie nur über HTTPS senden |
 | `TRAEFIK_NETWORK` | `traefik` | Docker-Netzwerk des Reverse Proxys |
 | `TRAEFIK_ENTRYPOINT` | `websecure` | Entrypoint in Traefik |
@@ -26,7 +26,7 @@ Woher du diese Werte bekommst, steht unter [Bankzugriff einrichten](bank-access.
 | Variable | Voreinstellung | Bedeutung |
 |---|---|---|
 | `BUDGIE_FINTS_PRODUCT_ID` | leer | Deine FinTS-Produkt-ID. Pflicht für den Bankabruf. |
-| `BUDGIE_SECRET_KEY` | leer | Schlüssel für gespeicherte Bankzugänge. Pflicht für den Bankabruf. |
+| `BUDGIE_SECRET_KEY` | leer | Schlüssel für gespeicherte Bankzugänge und die Geheimnisse der Authenticator-Apps. Pflicht für den Bankabruf und die Zwei-Faktor-Anmeldung. |
 | `BUDGIE_FINTS_AUTO_SYNC` | `true` | Automatischen Abruf erlauben. `false` schaltet ihn für die ganze Installation aus. |
 
 ## Kategorien und KI

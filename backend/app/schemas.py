@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -49,14 +49,19 @@ class PasswordIn(BaseModel):
     new_password: str = Field(min_length=8, max_length=200)
 
 
-class UserOut(ORM):
+class UserBase(ORM):
     id: int
     username: str
     display_name: str
     is_admin: bool
 
 
-class MeOut(UserOut):
+class UserOut(UserBase):
+    # True: TOTP is on or there is at least one passkey
+    protected: bool = False
+
+
+class MeOut(UserBase):
     household_name: str
     # UI language; None = follow the browser
     language: Literal["de", "en"] | None = None
@@ -68,6 +73,54 @@ class MePatch(BaseModel):
 
 class SetupStatus(BaseModel):
     needs_setup: bool
+    # At least one passkey exists on this server
+    passkey_login: bool
+
+
+class LoginOut(BaseModel):
+    second_factor_required: bool
+    me: MeOut | None
+
+
+class CodeIn(BaseModel):
+    code: str = Field(max_length=100)
+
+
+class PasswordConfirmIn(BaseModel):
+    password: str
+
+
+class CredentialIn(BaseModel):
+    # JSON form of a PublicKeyCredential, verified by app/passkeys.py
+    credential: dict[str, Any]
+
+
+class PasskeyIn(CredentialIn):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+class PasskeyOut(ORM):
+    id: int
+    name: str
+    created_at: datetime
+    last_used_at: datetime | None
+
+
+class SecurityOut(BaseModel):
+    totp_available: bool
+    totp_enabled: bool
+    recovery_codes_left: int
+    passkeys: list[PasskeyOut]
+
+
+class TotpSetupOut(BaseModel):
+    secret: str
+    uri: str
+    qr_svg: str
+
+
+class RecoveryCodesOut(BaseModel):
+    recovery_codes: list[str]
 
 
 # --- Accounts -------------------------------------------------------------
